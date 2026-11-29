@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const {
     withProjectBuildGradle,
-    withAppBuildGradle,
     withGradleProperties,
     withDangerousMod,
 } = require('@expo/config-plugins')
@@ -9,9 +8,50 @@ const fs = require('node:fs')
 const path = require('node:path')
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+// EAS's 4 vCPU / 15.6 GB Android worker runs out of memory when ninja starts
+// a compiler per core in several CMake tasks at once: a Skia compile job
+// takes 2-3 GB. EAS's GRADLE_OPTS forces parallel=true and -Xmx4g, so the
+// limit is set per CMake task and per ninja pool, which GRADLE_OPTS doesn't touch.
+const MAX_PARALLEL_CMAKE_TASKS = 2
+const NATIVE_BUILD_LIMITS = `
+// @generated withCustomGradleConfig native build limits
+abstract class NativeBuildLimit implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}
+def nativeBuildLimit = gradle.sharedServices.registerIfAbsent("nativeBuildLimit", NativeBuildLimit) {
+    maxParallelUsages = ${MAX_PARALLEL_CMAKE_TASKS}
+}
+subprojects {
+    tasks.matching { it.name.startsWith("buildCMake") }.configureEach { usesService(nativeBuildLimit) }
+    ["com.android.library", "com.android.application"].each { androidPlugin ->
+        plugins.withId(androidPlugin) {
+            androidComponents.finalizeDsl { androidDsl ->
+                androidDsl.defaultConfig.externalNativeBuild.cmake.arguments.addAll([
+                    "-DCMAKE_JOB_POOLS=native_build=1",
+                    "-DCMAKE_JOB_POOL_COMPILE=native_build",
+                    "-DCMAKE_JOB_POOL_LINK=native_build"
+                ])
+            }
+        }
+    }
+}
+logger.lifecycle("Native build limits: parallel=\${gradle.startParameter.parallelProjectExecutionEnabled}, maxWorkers=\${gradle.startParameter.maxWorkerCount}, cmakeTasks=${MAX_PARALLEL_CMAKE_TASKS}, ninjaJobsPerTask=1, kotlin=\${findProperty('kotlin.compiler.execution.strategy')}")
+`
+
 module.exports = function withCustomGradleConfig(config) {
     // First, handle the build.gradle modifications with existing code
     config = withProjectBuildGradle(config, (config) => {
+        if (!config.modResults.contents.includes('native build limits')) {
+            // React Native's root plugin evaluates :app while it is applied,
+            // so the limits must be registered before the first root plugin.
+            const rootPlugin = /^apply plugin:/m
+            if (!rootPlugin.test(config.modResults.contents)) {
+                throw new Error('withCustomGradleConfig: no root "apply plugin:" line to place native build limits before')
+            }
+            config.modResults.contents = config.modResults.contents.replace(
+                rootPlugin,
+                `${NATIVE_BUILD_LIMITS}\napply plugin:`
+            )
+        }
+
         if (config.modResults.contents.includes('jvmTarget')) {
             return config // If it's already configured, skip
         }
@@ -128,6 +168,9 @@ ${newConfigurations}
         // Set the JVM arguments with increased memory settings
         setProperty('org.gradle.jvmargs', '-Xmx8g -XX:MaxMetaspaceSize=4096m -XX:+HeapDumpOnOutOfMemoryError');
         setProperty('org.gradle.parallel', 'true');
+        // Otherwise the app modules' Kotlin compile daemon keeps ~2.9 GB
+        // through the native build (included build-logic builds keep theirs).
+        setProperty('kotlin.compiler.execution.strategy', 'in-process');
         setProperty('org.gradle.daemon', 'true');
         setProperty('org.gradle.configureondemand', 'true');
         setProperty('org.gradle.caching', 'true');
