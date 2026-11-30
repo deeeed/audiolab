@@ -14,9 +14,10 @@ import {
     shapeFeature,
 } from './librosaParams'
 import {
-    ByteReader,
+    openUrlSource,
     readWavFrames,
     readWavLayout,
+    WavSource,
     wavFrameRange,
 } from './librosaWav'
 import { MAX_DURATION_MS } from './limits'
@@ -47,13 +48,10 @@ function toResult<A extends LibrosaAggregate>(
     return result
 }
 
-/**
- * Byte reader over the web input. A fetched file is kept as a Blob, so only the
- * header and the requested range are copied into memory.
- */
+/** Range-readable web input: a caller buffer is sliced, a URL is range-fetched. */
 async function openWebSource(
     options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
-): Promise<{ read: ByteReader; byteLength: number }> {
+): Promise<WavSource> {
     const buffer = options.arrayBuffer
     if (buffer) {
         return {
@@ -65,16 +63,7 @@ async function openWebSource(
     if (!options.fileUri) {
         throw new Error('Either fileUri or arrayBuffer must be provided')
     }
-    const response = await fetch(options.fileUri)
-    if (!response.ok) {
-        throw new Error(`Failed to fetch fileUri: ${response.statusText}`)
-    }
-    const blob = await response.blob()
-    return {
-        read: (offset, length) =>
-            blob.slice(offset, offset + length).arrayBuffer(),
-        byteLength: blob.size,
-    }
+    return openUrlSource(options.fileUri)
 }
 
 /**

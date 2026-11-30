@@ -711,25 +711,25 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
                     val maxDurationMs = (options["maxDurationMs"] as? Number)?.toLong()
                         ?: throw IllegalArgumentException("maxDurationMs is required")
 
+                    // .wav ranges are read as raw integer PCM (loadAudioRange); refuse
+                    // other encodings instead of misreading them.
+                    val wav = if (fileUri.lowercase().endsWith(".wav")) audioProcessor.wavLayout(fileUri) else null
+                    if (wav != null) {
+                        require(wav.encoding == 1 && wav.bitsPerSample in listOf(8, 16, 32)) {
+                            "Unsupported WAV encoding (format ${wav.encoding}, ${wav.bitsPerSample}-bit); use 8-, 16- or 32-bit integer PCM"
+                        }
+                    }
+
                     // Each bound applies on its own; the range is checked before decoding.
-                    val totalMs = audioDurationMs(fileUri)
+                    // WAV durations come from the header (the platform extractor
+                    // rejects valid files with padded odd-length chunks).
+                    val totalMs = wav?.durationMs ?: audioDurationMs(fileUri)
                     val startMs = (options["startTimeMs"] as? Number)?.toLong() ?: 0L
                     val requestedEndMs = (options["endTimeMs"] as? Number)?.toLong()
                     val endMs = (requestedEndMs ?: totalMs).coerceAtMost(totalMs)
                     require(startMs in 0 until endMs) { "Invalid time range" }
                     require(endMs - startMs <= maxDurationMs) {
                         "Audio range is ${endMs - startMs} ms; at most $maxDurationMs ms can be analysed per call. Pass startTimeMs/endTimeMs."
-                    }
-
-                    // .wav ranges are read as raw integer PCM (loadAudioRange); refuse
-                    // other encodings instead of misreading them.
-                    val wav = java.io.File(fileUri.removePrefix("file://"))
-                        .takeIf { fileUri.lowercase().endsWith(".wav") && it.exists() }
-                        ?.let { audioProcessor.readWavLayout(it) }
-                    if (wav != null) {
-                        require(wav.encoding == 1 && wav.bitsPerSample in listOf(8, 16, 32)) {
-                            "Unsupported WAV encoding (format ${wav.encoding}, ${wav.bitsPerSample}-bit); use 8-, 16- or 32-bit integer PCM"
-                        }
                     }
 
                     // Decode at the file's own sample rate, mono (like librosa.load(sr=None)).

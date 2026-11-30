@@ -1,4 +1,10 @@
-import { readWavFrames, readWavLayout, wavFrameRange } from '../librosaWav'
+import {
+    openUrlSource,
+    RangeFetch,
+    readWavFrames,
+    readWavLayout,
+    wavFrameRange,
+} from '../librosaWav'
 import { computeLibrosaFeatures, pcmToMono } from '../librosaWorkerCore'
 
 /** Builds a WAV with an extra chunk before `data`, like real recorders write. */
@@ -152,6 +158,68 @@ describe('WAV range reading', () => {
         await expect(readWavLayout(r.read, r.byteLength)).rejects.toThrow(
             'Unsupported'
         )
+    })
+})
+
+/** A fetch that serves `buffer`, honouring Range unless `ignoreRange`; counts body bytes. */
+function server(buffer: ArrayBuffer, ignoreRange = false) {
+    const served = { bytes: 0, requests: 0 }
+    const fetchFn: RangeFetch = async (_uri, init) => {
+        served.requests++
+        const range = init.headers.Range
+        const m = range && /bytes=(\d+)-(\d+)/.exec(range)
+        if (!m || ignoreRange) {
+            served.bytes += buffer.byteLength
+            return new Response(buffer, { status: 200 })
+        }
+        const start = Number(m[1])
+        const end = Math.min(Number(m[2]) + 1, buffer.byteLength)
+        served.bytes += end - start
+        return new Response(buffer.slice(start, end), {
+            status: 206,
+            headers: {
+                'Content-Range': `bytes ${start}-${end - 1}/${buffer.byteLength}`,
+            },
+        })
+    }
+    return { fetchFn, served }
+}
+
+describe('openUrlSource', () => {
+    // 20 s of 16-bit mono at 8 kHz = 320 kB, larger than the header probe.
+    const frames = Array.from({ length: 160000 }, (_, i) => [i % 1000])
+    const big = wav(frames, 8000, 16, 1)
+
+    it('downloads only the header probe and the requested range', async () => {
+        const { fetchFn, served } = server(big)
+        const source = await openUrlSource('https://x/a.wav', fetchFn)
+        const layout = await readWavLayout(source.read, source.byteLength)
+        const range = wavFrameRange(layout, 15000, 16000, 30000)
+        const bytes = await readWavFrames(source.read, layout, range)
+        expect(bytes.byteLength).toBe(16000)
+        expect(served.bytes).toBe(65536 + 16000)
+        expect(new DataView(bytes).getInt16(0, true)).toBe(120000 % 1000)
+    })
+
+    it('rejects an over-cap range after downloading only the probe', async () => {
+        const { fetchFn, served } = server(big)
+        const source = await openUrlSource('https://x/a.wav', fetchFn)
+        const layout = await readWavLayout(source.read, source.byteLength)
+        expect(() => wavFrameRange(layout, 0, null, 10000)).toThrow(
+            'at most 10000 ms'
+        )
+        expect(served).toEqual({ bytes: 65536, requests: 1 })
+    })
+
+    it('falls back to one full download when Range is ignored', async () => {
+        const { fetchFn, served } = server(big, true)
+        const source = await openUrlSource('https://x/a.wav', fetchFn)
+        const layout = await readWavLayout(source.read, source.byteLength)
+        const range = wavFrameRange(layout, 0, 1000, 30000)
+        expect(
+            (await readWavFrames(source.read, layout, range)).byteLength
+        ).toBe(16000)
+        expect(served).toEqual({ bytes: big.byteLength, requests: 1 })
     })
 })
 

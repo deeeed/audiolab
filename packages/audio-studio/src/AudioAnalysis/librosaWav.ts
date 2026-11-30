@@ -127,3 +127,65 @@ export function readWavFrames(
         range.frameCount * frameBytes
     )
 }
+
+/** A random-access view of the web input. */
+export interface WavSource {
+    read: ByteReader
+    byteLength: number
+}
+
+/** The subset of `fetch` used for range reads. */
+export type RangeFetch = (
+    uri: string,
+    init: { headers: Record<string, string> }
+) => Promise<Response>
+
+/** Header probe size: one request covers the RIFF chunks of typical files. */
+const PROBE_BYTES = 65536
+
+/**
+ * Opens a URL for range reads. Servers that honour HTTP `Range` (206) are
+ * read in pieces, so only the header and the requested samples are
+ * downloaded; otherwise the response is kept once as a Blob and sliced.
+ */
+export async function openUrlSource(
+    uri: string,
+    fetchFn: RangeFetch = fetch
+): Promise<WavSource> {
+    const probe = await fetchFn(uri, {
+        headers: { Range: `bytes=0-${PROBE_BYTES - 1}` },
+    })
+    if (!probe.ok) {
+        throw new Error(`Failed to fetch fileUri: ${probe.statusText}`)
+    }
+    if (probe.status !== 206) {
+        const blob = await probe.blob()
+        return {
+            read: (offset, length) =>
+                blob.slice(offset, offset + length).arrayBuffer(),
+            byteLength: blob.size,
+        }
+    }
+    const total = Number(
+        /\/(\d+)\s*$/.exec(probe.headers.get('Content-Range') ?? '')?.[1]
+    )
+    const head = await probe.arrayBuffer()
+    return {
+        read: async (offset, length) => {
+            if (offset + length <= head.byteLength) {
+                return head.slice(offset, offset + length)
+            }
+            const response = await fetchFn(uri, {
+                headers: { Range: `bytes=${offset}-${offset + length - 1}` },
+            })
+            if (response.status !== 206) {
+                throw new Error(
+                    `Range request for fileUri failed (HTTP ${response.status})`
+                )
+            }
+            return response.arrayBuffer()
+        },
+        // Unknown total ("bytes 0-65535/*"): bounded by the data chunk instead.
+        byteLength: Number.isFinite(total) ? total : Infinity,
+    }
+}

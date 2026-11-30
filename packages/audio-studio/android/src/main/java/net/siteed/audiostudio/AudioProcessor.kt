@@ -1449,15 +1449,19 @@ class AudioProcessor(private val filesDir: File) {
                 ?: File(filesDir, File(fileUri).name).takeIf { it.exists() }
                 ?: throw IllegalArgumentException("File not found: $fileUri")
 
-            val format = getAudioFormat(fileUri) ?: throw IllegalArgumentException("Could not determine audio format")
+            // Prefer the file's own header: it honours RIFF pad bytes (which the
+            // platform extractor does not) and bounds reads to the data chunk.
+            val layout = readWavLayout(file)?.takeIf { it.encoding == 1 }
+            val format = layout?.let { AudioFormat(it.sampleRate, it.channels, it.bitsPerSample) }
+                ?: getAudioFormat(fileUri)
+                ?: throw IllegalArgumentException("Could not determine audio format")
             val bytesPerFrame = format.channels * (format.bitDepth / 8)
-            // Stop at the data chunk, so trailing chunks (LIST/INFO) are not read as samples.
-            val available = (file.length() - headerSize).coerceAtLeast(0L)
-            val dataBytes = readWavLayout(file)?.dataSize?.coerceAtMost(available) ?: available
+            val dataOffset = layout?.dataOffset ?: headerSize.toLong()
+            val dataBytes = layout?.dataSize ?: (file.length() - dataOffset).coerceAtLeast(0L)
             val totalFrames = (dataBytes / bytesPerFrame).toInt()
             val startFrame = ((startTimeMs * format.sampleRate) / 1000).toInt().coerceIn(0, totalFrames)
             val endFrame = ((endTimeMs * format.sampleRate) / 1000).toInt().coerceIn(startFrame, totalFrames)
-            val startByte = headerSize + (startFrame * bytesPerFrame)
+            val startByte = dataOffset + (startFrame.toLong() * bytesPerFrame)
             val bytesToRead = (endFrame - startFrame) * bytesPerFrame
 
             LogUtils.d(CLASS_NAME, """
@@ -2055,9 +2059,28 @@ class AudioProcessor(private val filesDir: File) {
     /**
      * Sample layout of a RIFF/WAVE file. [encoding] is the WAV format tag, with
      * WAVE_FORMAT_EXTENSIBLE resolved to its sub-format (1 = integer PCM,
-     * 3 = float). [dataSize] is the data chunk length, or null when unknown.
+     * 3 = float). [dataOffset] is where the samples start; [dataSize] is the
+     * data chunk length, bounded by the file size (the rest of the file when a
+     * streaming writer left it unset).
      */
-    data class WavLayout(val encoding: Int, val bitsPerSample: Int, val dataSize: Long?)
+    data class WavLayout(
+        val encoding: Int,
+        val channels: Int,
+        val sampleRate: Int,
+        val bitsPerSample: Int,
+        val dataOffset: Long,
+        val dataSize: Long
+    ) {
+        val durationMs: Long
+            get() = dataSize / (channels * (bitsPerSample / 8)).coerceAtLeast(1) * 1000 / sampleRate
+    }
+
+    /** [readWavLayout] for a file URI, resolved like the range loader resolves it. */
+    fun wavLayout(fileUri: String): WavLayout? {
+        val path = fileUri.removePrefix("file://")
+        val file = File(path).takeIf { it.exists() } ?: File(filesDir, File(path).name).takeIf { it.exists() }
+        return file?.let { readWavLayout(it) }
+    }
 
     /** Reads [WavLayout] from the header, or null when [file] is not a WAV file. */
     fun readWavLayout(file: File): WavLayout? {
@@ -2067,6 +2090,8 @@ class AudioProcessor(private val filesDir: File) {
                 if (raf.read(header) != 12) return null
                 if (String(header, 0, 4) != "RIFF" || String(header, 8, 4) != "WAVE") return null
                 var encoding = -1
+                var channels = 0
+                var sampleRate = 0
                 var bits = 0
                 val chunk = ByteArray(8)
                 while (raf.read(chunk) == 8) {
@@ -2077,13 +2102,17 @@ class AudioProcessor(private val filesDir: File) {
                         if (raf.read(fmt) != fmt.size) return null
                         val le = ByteBuffer.wrap(fmt).order(ByteOrder.LITTLE_ENDIAN)
                         encoding = le.getShort(0).toInt() and 0xffff
+                        channels = le.getShort(2).toInt() and 0xffff
+                        sampleRate = le.getInt(4)
                         bits = le.getShort(14).toInt()
                         if (encoding == 0xfffe && fmt.size >= 26) encoding = le.getShort(24).toInt() and 0xffff
                         raf.seek(raf.filePointer - fmt.size)
                     } else if (id == "data") {
                         // Streaming writers leave the size at 0 or 0xFFFFFFFF until finalized.
-                        val known = size != 0L && size != 0xffffffffL
-                        return if (encoding < 0) null else WavLayout(encoding, bits, if (known) size else null)
+                        val rest = raf.length() - raf.filePointer
+                        val dataSize = if (size == 0L || size == 0xffffffffL) rest else minOf(size, rest)
+                        return if (encoding < 0 || channels < 1 || sampleRate <= 0) null
+                        else WavLayout(encoding, channels, sampleRate, bits, raf.filePointer, dataSize)
                     }
                     raf.seek(raf.filePointer + size + (size and 1L))
                 }
@@ -2170,8 +2199,10 @@ class AudioProcessor(private val filesDir: File) {
                     break
                 }
                 
-                headerSize += 8 + chunkSize  // Add chunk header and data size
-                inputStream.skip(chunkSize.toLong())  // Skip chunk data
+                // RIFF pads odd-length chunks to an even size.
+                val padded = chunkSize + (chunkSize and 1)
+                headerSize += 8 + padded  // Add chunk header and data size
+                inputStream.skip(padded.toLong())  // Skip chunk data
             }
             
             inputStream.close()
