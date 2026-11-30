@@ -293,6 +293,86 @@ export interface ExtractMelSpectrogramOptions {
     logger?: ConsoleLike
 }
 
+/** How {@link extractLibrosaFeatures} reduces each feature over time. */
+export type LibrosaAggregate = 'mean' | 'none'
+
+/**
+ * Options for {@link extractLibrosaFeatures}. Names and defaults follow
+ * librosa 0.11 so a Python feature pipeline can be reproduced on device.
+ *
+ * Audio is decoded at the file's own sample rate and mixed to mono, like
+ * `librosa.load(path, sr=None)`; it is never resampled. Check
+ * `result.sampleRate` if your model expects a specific rate. At most
+ * `MAX_DURATION_MS` (30 s) is analysed per call; web accepts WAV only.
+ *
+ * Fixed (librosa defaults, not configurable): Hann window, `center=True` with
+ * zero padding, Slaney mel scale and norm, `power_to_db(ref=1, amin=1e-10,
+ * top_db=80)` for MFCC, DCT-II `norm='ortho'`, chroma tuning estimated with
+ * `piptrack`, and tonnetz computed from `chroma_cqt` (C1, filter_scale=1).
+ */
+interface ExtractLibrosaFeaturesBaseOptions {
+    /** Path or URL of the audio file. */
+    fileUri?: string
+    /** Raw encoded audio (web only). */
+    arrayBuffer?: ArrayBuffer
+    /** `n_fft` (default 2048). */
+    nFft?: number
+    /** `hop_length` in samples (default `nFft / 4`). */
+    hopLength?: number
+    /** `win_length` in samples, centred in `nFft` (default `nFft`). */
+    winLength?: number
+    startTimeMs?: number
+    endTimeMs?: number
+    /** Features to compute; omitted features are skipped. */
+    features: {
+        /** `librosa.feature.mfcc(n_mfcc=20, n_mels=128, fmin=0, fmax=sr/2)` */
+        mfcc?: { nMfcc?: number; nMels?: number; fMin?: number; fMax?: number }
+        /** `librosa.feature.melspectrogram(n_mels=128, fmin=0, fmax=sr/2)`, power */
+        melSpectrogram?: { nMels?: number; fMin?: number; fMax?: number }
+        /** `librosa.feature.chroma_stft(S=|stft|, n_chroma=12)` */
+        chromaStft?: { nChroma?: number }
+        /** `librosa.feature.spectral_contrast(S=|stft|, n_bands=6, fmin=200, quantile=0.02)` */
+        spectralContrast?: { nBands?: number; fMin?: number; quantile?: number }
+        /**
+         * `librosa.feature.tonnetz(y, sr)` from `chroma_cqt(hop_length=512,
+         * n_octaves=7, bins_per_octave=36)`; frames follow this hop, not `hopLength`.
+         * `binsPerOctave` must be a positive multiple of 12 (12, 24, 36, ...) and
+         * `hopLength`/`nOctaves` positive; other values are rejected.
+         */
+        tonnetz?:
+            | boolean
+            | { hopLength?: number; nOctaves?: number; binsPerOctave?: number }
+    }
+    logger?: ConsoleLike
+}
+
+/**
+ * `aggregate: 'mean'` (default) returns one value per bin (`np.mean(X, axis=1)`);
+ * `aggregate: 'none'` returns every frame (`X.T`, `[frame][bin]`) and must be
+ * passed explicitly so the result type always matches the runtime shape.
+ */
+export type ExtractLibrosaFeaturesOptions<A extends LibrosaAggregate = 'mean'> =
+    ExtractLibrosaFeaturesBaseOptions &
+        (A extends 'none' ? { aggregate: 'none' } : { aggregate?: 'mean' })
+
+/** A feature value: one vector (`'mean'`) or a `[frame][bin]` matrix (`'none'`). */
+export type LibrosaFeatureValue<A extends LibrosaAggregate> = A extends 'none'
+    ? number[][]
+    : number[]
+
+/** librosa-compatible features returned by {@link extractLibrosaFeatures}. */
+export interface LibrosaFeatures<A extends LibrosaAggregate = 'mean'> {
+    sampleRate: number
+    /** Number of STFT frames in the analysed audio. */
+    numFrames: number
+    durationMs: number
+    mfcc?: LibrosaFeatureValue<A>
+    melSpectrogram?: LibrosaFeatureValue<A>
+    chromaStft?: LibrosaFeatureValue<A>
+    spectralContrast?: LibrosaFeatureValue<A>
+    tonnetz?: LibrosaFeatureValue<A>
+}
+
 /**
  * Result type for WASM-based audio feature extraction.
  */

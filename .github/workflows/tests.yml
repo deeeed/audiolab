@@ -107,6 +107,12 @@ jobs:
         env:
           APP_VARIANT: development
 
+      - name: Test audio-studio Android unit tests
+        working-directory: apps/playground/android
+        run: ./gradlew :siteed-audio-studio:testDebugUnitTest
+        env:
+          APP_VARIANT: development
+
       - name: Prepare Sherpa native test dependency
         run: |
           node packages/sherpa-onnx.rn/install.js

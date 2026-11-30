@@ -1,6 +1,16 @@
-// Version is inlined here — keep in sync with package.json when releasing.
-// The publish.sh script should bump this string alongside package.json.
-const WASM_VERSION = '3.0.2'
+// The default CDN URL uses the installed package's own version, read at runtime.
+// A self-reference by package name resolves the same from build/ (published
+// package) and src/ (workspace apps and unit tests).
+function readPackageVersion(): string {
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        return require('@siteed/audio-studio/package.json').version
+    } catch {
+        return 'latest'
+    }
+}
+const WASM_VERSION: string = readPackageVersion()
+
 // jsDelivr syncs from npm automatically within ~5 min of publish.
 // GitHub release fallback (attach mel-spectrogram.js as a release asset):
 //   https://github.com/deeeed/audiolab/releases/download/@siteed/audio-studio@VERSION/mel-spectrogram.js

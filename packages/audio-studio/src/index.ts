@@ -5,6 +5,7 @@ import {
     extractAudioAnalysis,
 } from './AudioAnalysis/extractAudioAnalysis'
 import { extractAudioData } from './AudioAnalysis/extractAudioData'
+import { extractLibrosaFeatures } from './AudioAnalysis/extractLibrosaFeatures'
 import {
     extractMelSpectrogram,
     MAX_DURATION_MS,
@@ -64,6 +65,7 @@ export {
     streamAudioData,
     getAudioDecodeCapabilities,
     extractMelSpectrogram,
+    extractLibrosaFeatures,
     initMelStreamingWasm,
     computeMelFrameWasm,
     MAX_DURATION_MS,

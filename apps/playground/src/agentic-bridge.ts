@@ -34,6 +34,7 @@ import {
     extractAudioData,
     extractAudioAnalysis,
     extractMelSpectrogram,
+    extractLibrosaFeatures,
     trimAudio,
     streamAudioData,
     getAudioDecodeCapabilities,
@@ -2298,6 +2299,93 @@ if (__DEV__) {
                             sampleValues: result.spectrogram
                                 .slice(0, 3)
                                 .map((row) => row.slice(0, 5)),
+                        },
+                    }
+                } catch (e) {
+                    _lastAsyncResult = { op, status: 'error', error: String(e) }
+                }
+            })()
+            return { op, status: 'pending' }
+        },
+
+        // Runs the librosa parity-fixture recipe on jfk.wav (the same file as
+        // packages/audio-studio/test-assets/jfk.wav) so device output can be
+        // diffed against cpp/tests/librosa-fixtures/jfk.expected.
+        // Pass a fileUri to run only the full-file recipe on another WAV.
+        testExtractLibrosaFeatures: (customFileUri?: string) => {
+            const op = 'extractLibrosaFeatures'
+            _lastAsyncResult = { op, status: 'pending' }
+            void (async () => {
+                try {
+                    const fileUri =
+                        customFileUri ?? (await loadJfkWavSampleFileUri())
+                    const recipe = {
+                        nFft: 1024,
+                        hopLength: 160,
+                        winLength: 400,
+                        features: {
+                            mfcc: { nMfcc: 40 },
+                            melSpectrogram: { nMels: 128 },
+                            chromaStft: { nChroma: 12 },
+                            spectralContrast: { nBands: 7, fMin: 100 },
+                            tonnetz: true,
+                        },
+                    }
+                    const started = Date.now()
+                    const full = await extractLibrosaFeatures({ fileUri, ...recipe })
+                    const elapsedMs = Date.now() - started
+                    if (customFileUri) {
+                        _lastAsyncResult = {
+                            op,
+                            status: 'success',
+                            result: {
+                                elapsedMs,
+                                sampleRate: full.sampleRate,
+                                durationMs: full.durationMs,
+                                numFrames: full.numFrames,
+                                mfcc_mean: full.mfcc,
+                                mel_mean: full.melSpectrogram,
+                                chroma_stft_mean: full.chromaStft,
+                                contrast_mean: full.spectralContrast,
+                                tonnetz_mean: full.tonnetz,
+                            },
+                        }
+                        return
+                    }
+                    const range = await extractLibrosaFeatures({
+                        fileUri,
+                        startTimeMs: 1000,
+                        endTimeMs: 5000,
+                        nFft: 1024,
+                        hopLength: 160,
+                        winLength: 400,
+                        features: { mfcc: { nMfcc: 40 } },
+                    })
+                    const longUri = await loadOsrLongWavSampleFileUri()
+                    let capError: string | null = null
+                    try {
+                        await extractLibrosaFeatures({ fileUri: longUri, ...recipe })
+                    } catch (e) {
+                        capError = e instanceof Error ? e.message : String(e)
+                    }
+                    _lastAsyncResult = {
+                        op,
+                        status: 'success',
+                        result: {
+                            elapsedMs,
+                            sampleRate: full.sampleRate,
+                            durationMs: full.durationMs,
+                            numFrames: full.numFrames,
+                            mfcc_mean: full.mfcc,
+                            mel_mean: full.melSpectrogram,
+                            chroma_stft_mean: full.chromaStft,
+                            contrast_mean: full.spectralContrast,
+                            tonnetz_mean: full.tonnetz,
+                            range: {
+                                durationMs: range.durationMs,
+                                numFrames: range.numFrames,
+                            },
+                            capError,
                         },
                     }
                 } catch (e) {

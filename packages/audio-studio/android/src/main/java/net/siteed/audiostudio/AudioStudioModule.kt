@@ -49,6 +49,20 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
         ) 
     }
 
+    /** Duration of an audio file in ms, read from its metadata without decoding. */
+    private fun audioDurationMs(fileUri: String): Long {
+        val context = appContext.reactContext ?: throw IllegalStateException("React context not available")
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, android.net.Uri.parse(fileUri))
+            return retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?: throw IllegalStateException("Unknown audio duration")
+        } finally {
+            retriever.release()
+        }
+    }
+
     @RequiresApi(Build.VERSION_CODES.R)
     override fun definition() = ModuleDefinition {
         // The module will be accessible from `requireNativeModule('AudioStudio')` in JavaScript.
@@ -680,6 +694,66 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
                     LogUtils.e(CLASS_NAME, "Failed to extract mel-spectrogram: ${e.message}")
                     LogUtils.e(CLASS_NAME, "Stack trace: ${e.stackTraceToString()}")
                     promise.reject("SPECTROGRAM_ERROR", e.message ?: "Unknown error", e)
+                }
+            }
+        }
+
+        AsyncFunction("extractLibrosaFeatures") { options: Map<String, Any>, promise: Promise ->
+            // Heavy DSP (STFT + CQT); keep it off the shared module executor.
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    val fileUri = options["fileUri"] as? String
+                        ?: throw IllegalArgumentException("fileUri is required")
+                    val params = (options["params"] as? List<*>)
+                        ?.map { (it as? Number)?.toFloat() ?: Float.NaN }
+                        ?.toFloatArray()
+                        ?: throw IllegalArgumentException("params is required")
+                    val maxDurationMs = (options["maxDurationMs"] as? Number)?.toLong()
+                        ?: throw IllegalArgumentException("maxDurationMs is required")
+
+                    // .wav ranges are read as raw integer PCM (loadAudioRange); refuse
+                    // other encodings instead of misreading them.
+                    val wav = if (fileUri.lowercase().endsWith(".wav")) audioProcessor.wavLayout(fileUri) else null
+                    if (wav != null) {
+                        require(wav.encoding == 1 && wav.bitsPerSample in listOf(8, 16, 32)) {
+                            "Unsupported WAV encoding (format ${wav.encoding}, ${wav.bitsPerSample}-bit); use 8-, 16- or 32-bit integer PCM"
+                        }
+                    }
+
+                    // Each bound applies on its own; the range is checked before decoding.
+                    // WAV durations come from the header (the platform extractor
+                    // rejects valid files with padded odd-length chunks).
+                    val totalMs = wav?.durationMs ?: audioDurationMs(fileUri)
+                    val startMs = (options["startTimeMs"] as? Number)?.toLong() ?: 0L
+                    val requestedEndMs = (options["endTimeMs"] as? Number)?.toLong()
+                    val endMs = (requestedEndMs ?: totalMs).coerceAtMost(totalMs)
+                    require(startMs in 0 until endMs) { "Invalid time range" }
+                    require(endMs - startMs <= maxDurationMs) {
+                        "Audio range is ${endMs - startMs} ms; at most $maxDurationMs ms can be analysed per call. Pass startTimeMs/endTimeMs."
+                    }
+
+                    // Decode at the file's own sample rate, mono (like librosa.load(sr=None)).
+                    // 32-bit output keeps the mono mix at float precision; a 16-bit round
+                    // trip re-quantizes samples and scales them by 32767/32768.
+                    val config = DecodingConfig(targetSampleRate = null, targetChannels = 1, targetBitDepth = 32)
+                    // Without endTimeMs read to the real end of the file: metadata
+                    // duration is whole ms and would drop the last partial ms.
+                    val loadEndMs = requestedEndMs ?: (totalMs + 1000)
+                    val audioData = audioProcessor.loadAudioRange(fileUri, startMs, loadEndMs, config)
+                        ?: throw IllegalStateException("Failed to load audio data")
+
+                    val result = audioProcessor.computeLibrosaFeatures(audioData, params)
+                        ?: throw IllegalArgumentException("Invalid parameters or audio too short for feature extraction")
+
+                    promise.resolve(
+                        result + mapOf(
+                            "sampleRate" to audioData.sampleRate,
+                            "durationMs" to audioData.durationMs
+                        )
+                    )
+                } catch (e: Exception) {
+                    LogUtils.e(CLASS_NAME, "Failed to extract librosa features: ${e.message}")
+                    promise.reject("LIBROSA_FEATURES_ERROR", e.message ?: "Unknown error", e)
                 }
             }
         }

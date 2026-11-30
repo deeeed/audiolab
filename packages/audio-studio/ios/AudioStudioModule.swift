@@ -977,7 +977,54 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
                 }
             }
         }
-        
+
+        AsyncFunction("extractLibrosaFeatures") { (options: [String: Any], promise: Promise) in
+            // Heavy DSP (STFT + CQT); keep it off the main thread.
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    guard let fileUri = options["fileUri"] as? String else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "fileUri is required"])
+                    }
+                    guard let params = options["params"] as? [NSNumber] else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "params is required"])
+                    }
+
+                    guard let maxDurationMs = bridgedFiniteDouble(options, "maxDurationMs"), maxDurationMs > 0 else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "maxDurationMs is required"])
+                    }
+                    // Mono mix of the requested range at the file's own rate (librosa.load(sr=None)).
+                    let (samples, sampleRate) = try loadMonoAudioRange(
+                        fileUri,
+                        startMs: bridgedFiniteDouble(options, "startTimeMs"),
+                        endMs: bridgedFiniteDouble(options, "endTimeMs"),
+                        maxDurationMs: maxDurationMs
+                    )
+
+                    let result = samples.withUnsafeBufferPointer { bufferPtr -> [AnyHashable: Any]? in
+                        guard let baseAddress = bufferPtr.baseAddress else { return nil }
+                        return LibrosaFeaturesWrapper.compute(
+                            withSamples: baseAddress,
+                            numSamples: Int32(samples.count),
+                            sampleRate: Int32(sampleRate),
+                            params: params
+                        )
+                    }
+                    guard let result = result else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid parameters or audio too short for feature extraction"])
+                    }
+
+                    promise.resolve([
+                        "stftFrames": result["stftFrames"] ?? 0,
+                        "features": result["features"] ?? [],
+                        "sampleRate": sampleRate,
+                        "durationMs": Double(samples.count) / Double(sampleRate) * 1000.0
+                    ] as [String: Any])
+                } catch {
+                    promise.reject("LIBROSA_FEATURES_ERROR", "Failed to extract librosa features: \(error.localizedDescription)")
+                }
+            }
+        }
+
         /// Gets available audio input devices with an optional refresh parameter
         /// - Parameters:
         ///   - options: Optional dictionary containing a refresh parameter
