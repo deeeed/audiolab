@@ -294,6 +294,54 @@ export interface ExtractMelSpectrogramOptions {
 }
 
 /**
+ * Options for {@link extractLibrosaFeatures}. Parameter names and defaults
+ * follow librosa (0.11), so a Python feature pipeline can be reproduced on
+ * device. Audio is decoded at the file's own sample rate and mixed to mono,
+ * like `librosa.load(path, sr=None)`.
+ */
+export interface ExtractLibrosaFeaturesOptions {
+    /** Path or URL of the audio file. */
+    fileUri?: string
+    /** Raw encoded audio (web only). */
+    arrayBuffer?: ArrayBuffer
+    /** FFT size (default: 2048). */
+    nFft?: number
+    /** Hop length in samples (default: nFft / 4). */
+    hopLength?: number
+    /** Window length in samples, centred in nFft (default: nFft). */
+    winLength?: number
+    startTimeMs?: number
+    endTimeMs?: number
+    /** Features to compute; each is averaged over frames (np.mean(X, axis=1)). */
+    features: {
+        /** librosa.feature.mfcc */
+        mfcc?: { nMfcc?: number; nMels?: number }
+        /** librosa.feature.melspectrogram (power) */
+        melSpectrogram?: { nMels?: number }
+        /** librosa.feature.chroma_stft(S=|stft|), tuning estimated */
+        chromaStft?: { nChroma?: number }
+        /** librosa.feature.spectral_contrast(S=|stft|) */
+        spectralContrast?: { nBands?: number; fmin?: number }
+        /** librosa.feature.tonnetz(y, sr) (chroma_cqt with librosa defaults) */
+        tonnetz?: boolean
+    }
+    logger?: ConsoleLike
+}
+
+/** Frame-mean librosa-compatible features. */
+export interface LibrosaFeatures {
+    sampleRate: number
+    /** Number of STFT frames that were averaged. */
+    numFrames: number
+    durationMs: number
+    mfcc?: number[]
+    melSpectrogram?: number[]
+    chromaStft?: number[]
+    spectralContrast?: number[]
+    tonnetz?: number[]
+}
+
+/**
  * Result type for WASM-based audio feature extraction.
  */
 export interface AudioFeaturesWasmResult {

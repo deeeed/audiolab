@@ -684,6 +684,57 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
             }
         }
 
+        AsyncFunction("extractLibrosaFeatures") { options: Map<String, Any>, promise: Promise ->
+            // Heavy DSP (STFT + CQT); keep it off the shared module executor.
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    val fileUri = options["fileUri"] as? String
+                        ?: throw IllegalArgumentException("fileUri is required")
+                    fun param(key: String): Int {
+                        val value = (options[key] as? Number)?.toInt()
+                        require(value != null && value >= 0) { "$key must be a non-negative integer" }
+                        return value
+                    }
+                    val startTimeMs = (options["startTimeMs"] as? Number)?.toLong()
+                    val endTimeMs = (options["endTimeMs"] as? Number)?.toLong()
+
+                    // Decode at the file's own sample rate, mono, 16-bit (like librosa.load(sr=None)).
+                    val config = DecodingConfig(targetSampleRate = null, targetChannels = 1, targetBitDepth = 16)
+                    val audioData = if (startTimeMs != null && endTimeMs != null) {
+                        audioProcessor.loadAudioRange(fileUri, startTimeMs, endTimeMs, config)
+                    } else {
+                        audioProcessor.loadAudioFromAnyFormat(fileUri, config)
+                    } ?: throw IllegalStateException("Failed to load audio data")
+
+                    val (numFrames, values) = audioProcessor.computeLibrosaFeatureMeans(
+                        audioData = audioData,
+                        nFft = param("nFft"),
+                        hopLength = param("hopLength"),
+                        winLength = param("winLength"),
+                        nMfcc = param("nMfcc"),
+                        mfccNMels = param("mfccNMels"),
+                        nMels = param("nMels"),
+                        nChroma = param("nChroma"),
+                        contrastBands = param("contrastBands"),
+                        contrastFmin = (options["contrastFmin"] as? Number)?.toFloat() ?: 200f,
+                        tonnetz = options["tonnetz"] as? Boolean ?: false
+                    ) ?: throw IllegalArgumentException("Invalid parameters or audio too short for feature extraction")
+
+                    promise.resolve(
+                        mapOf(
+                            "values" to values.toList(),
+                            "numFrames" to numFrames,
+                            "sampleRate" to audioData.sampleRate,
+                            "durationMs" to audioData.durationMs
+                        )
+                    )
+                } catch (e: Exception) {
+                    LogUtils.e(CLASS_NAME, "Failed to extract librosa features: ${e.message}")
+                    promise.reject("LIBROSA_FEATURES_ERROR", e.message ?: "Unknown error", e)
+                }
+            }
+        }
+
         OnDestroy {
             // Cancel in-flight prepare/trim/extract coroutines so promises
             // and event sends do not outlive the React context. Use

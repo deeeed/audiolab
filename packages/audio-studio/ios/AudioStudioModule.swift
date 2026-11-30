@@ -977,7 +977,74 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
                 }
             }
         }
-        
+
+        AsyncFunction("extractLibrosaFeatures") { (options: [String: Any], promise: Promise) in
+            // Heavy DSP (STFT + CQT); keep it off the main thread.
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    guard let fileUri = options["fileUri"] as? String else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "fileUri is required"])
+                    }
+                    func param(_ key: String) throws -> Int32 {
+                        guard let value = bridgedInt(options, key), value >= 0, value <= Int(Int32.max) else {
+                            throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "\(key) must be a non-negative integer"])
+                        }
+                        return Int32(value)
+                    }
+
+                    let audioData = try loadAudioFile(fileUri)
+                    let sampleRate = audioData.sampleRate
+                    var samples = audioData.samples
+                    switch BridgedNarrowing.timeRange(
+                        startMs: bridgedFiniteDouble(options, "startTimeMs"),
+                        endMs: bridgedFiniteDouble(options, "endTimeMs"),
+                        sampleRate: Double(sampleRate),
+                        availableSamples: samples.count
+                    ) {
+                    case .whole:
+                        break
+                    case .samples(let startSample, let endSample):
+                        samples = Array(samples[startSample..<endSample])
+                    case .invalid(let reason):
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid time range: \(reason)"])
+                    }
+
+                    var numFrames: Int32 = 0
+                    let values = try samples.withUnsafeBufferPointer { bufferPtr -> [NSNumber]? in
+                        guard let baseAddress = bufferPtr.baseAddress else { return nil }
+                        return LibrosaFeaturesWrapper.computeMeans(
+                            withSamples: baseAddress,
+                            numSamples: Int32(samples.count),
+                            sampleRate: Int32(sampleRate),
+                            nFft: try param("nFft"),
+                            hopLength: try param("hopLength"),
+                            winLength: try param("winLength"),
+                            nMfcc: try param("nMfcc"),
+                            mfccNMels: try param("mfccNMels"),
+                            nMels: try param("nMels"),
+                            nChroma: try param("nChroma"),
+                            contrastBands: try param("contrastBands"),
+                            contrastFmin: Float(bridgedFiniteDouble(options, "contrastFmin") ?? 200.0),
+                            tonnetz: options["tonnetz"] as? Bool ?? false,
+                            numFrames: &numFrames
+                        )
+                    }
+                    guard let values = values else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid parameters or audio too short for feature extraction"])
+                    }
+
+                    promise.resolve([
+                        "values": values,
+                        "numFrames": Int(numFrames),
+                        "sampleRate": sampleRate,
+                        "durationMs": Double(samples.count) / Double(sampleRate) * 1000.0
+                    ] as [String: Any])
+                } catch {
+                    promise.reject("LIBROSA_FEATURES_ERROR", "Failed to extract librosa features: \(error.localizedDescription)")
+                }
+            }
+        }
+
         /// Gets available audio input devices with an optional refresh parameter
         /// - Parameters:
         ///   - options: Optional dictionary containing a refresh parameter

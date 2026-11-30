@@ -345,6 +345,32 @@ class AudioProcessor(private val filesDir: File) {
     }
 
     /**
+     * librosa-compatible frame-mean features (see cpp/LibrosaFeatures.h).
+     * Returns the STFT frame count and the values ordered mfcc | melspectrogram |
+     * chroma_stft | spectral_contrast | tonnetz, or null on invalid parameters.
+     */
+    fun computeLibrosaFeatureMeans(
+        audioData: AudioData,
+        nFft: Int,
+        hopLength: Int,
+        winLength: Int,
+        nMfcc: Int,
+        mfccNMels: Int,
+        nMels: Int,
+        nChroma: Int,
+        contrastBands: Int,
+        contrastFmin: Float,
+        tonnetz: Boolean
+    ): Pair<Int, FloatArray>? {
+        val samples = convertToFloatArray(audioData.data, audioData.bitDepth)
+        val result = LibrosaFeaturesNative.computeMeans(
+            samples, audioData.sampleRate, nFft, hopLength, winLength, nMfcc, mfccNMels,
+            nMels, nChroma, contrastBands, contrastFmin, tonnetz
+        ) ?: return null
+        return Pair(result[0].toInt(), result.copyOfRange(1, result.size))
+    }
+
+    /**
      * Computes the features of the audio data.
      * @param segmentData The segment data.
      * @param sampleRate The sample rate of the audio data.

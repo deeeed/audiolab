@@ -20,6 +20,8 @@ emcc -O2 -std=c++17 -I"$CPP_DIR" -I"$CPP_DIR/kiss_fft" -c "$CPP_DIR/MelSpectrogr
 emcc -O2 -std=c++17 -I"$CPP_DIR" -I"$CPP_DIR/kiss_fft" -c "$CPP_DIR/MelSpectrogramBridge.cpp" -o "$TMP_DIR/MelSpectrogramBridge.o"
 emcc -O2 -std=c++17 -I"$CPP_DIR" -I"$CPP_DIR/kiss_fft" -c "$CPP_DIR/AudioFeatures.cpp" -o "$TMP_DIR/AudioFeatures.o"
 emcc -O2 -std=c++17 -I"$CPP_DIR" -I"$CPP_DIR/kiss_fft" -c "$CPP_DIR/AudioFeaturesBridge.cpp" -o "$TMP_DIR/AudioFeaturesBridge.o"
+emcc -O2 -std=c++17 -I"$CPP_DIR" -I"$CPP_DIR/kiss_fft" -c "$CPP_DIR/LibrosaFeatures.cpp" -o "$TMP_DIR/LibrosaFeatures.o"
+emcc -O2 -std=c++17 -I"$CPP_DIR" -I"$CPP_DIR/kiss_fft" -c "$CPP_DIR/LibrosaFeaturesBridge.cpp" -o "$TMP_DIR/LibrosaFeaturesBridge.o"
 
 # Link
 emcc \
@@ -29,10 +31,12 @@ emcc \
   "$TMP_DIR/MelSpectrogramBridge.o" \
   "$TMP_DIR/AudioFeatures.o" \
   "$TMP_DIR/AudioFeaturesBridge.o" \
+  "$TMP_DIR/LibrosaFeatures.o" \
+  "$TMP_DIR/LibrosaFeaturesBridge.o" \
   -O2 \
   -s MODULARIZE=1 \
   -s EXPORT_NAME="createMelSpectrogramModule" \
-  -s EXPORTED_FUNCTIONS='["_mel_spectrogram_compute","_mel_spectrogram_free","_mel_spectrogram_init","_mel_spectrogram_compute_frame","_mel_spectrogram_get_n_mels","_audio_features_compute","_audio_features_free","_audio_features_init","_audio_features_compute_frame","_audio_features_free_arrays","_audio_features_get_n_mfcc","_malloc","_free"]' \
+  -s EXPORTED_FUNCTIONS='["_mel_spectrogram_compute","_mel_spectrogram_free","_mel_spectrogram_init","_mel_spectrogram_compute_frame","_mel_spectrogram_get_n_mels","_audio_features_compute","_audio_features_free","_audio_features_init","_audio_features_compute_frame","_audio_features_free_arrays","_audio_features_get_n_mfcc","_librosa_features_output_size","_librosa_features_compute_means","_malloc","_free"]' \
   -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","getValue"]' \
   -s SINGLE_FILE=1 \
   -s ALLOW_MEMORY_GROWTH=1 \
