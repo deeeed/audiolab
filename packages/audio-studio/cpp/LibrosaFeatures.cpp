@@ -163,8 +163,9 @@ void powerToDb(Matrix& power, double amin, double topDb) {
     }
 }
 
-Matrix mfcc(const Matrix& stftMag, int sampleRate, int nFft, int nMfcc, int nMels) {
-    Matrix logMel = melSpectrogram(stftMag, sampleRate, nFft, nMels);
+Matrix mfcc(const Matrix& stftMag, int sampleRate, int nFft, int nMfcc, int nMels,
+            double fmin, double fmax) {
+    Matrix logMel = melSpectrogram(stftMag, sampleRate, nFft, nMels, fmin, fmax);
     powerToDb(logMel);
 
     // DCT-II with norm="ortho" along the mel axis, keep the first nMfcc.
@@ -616,20 +617,43 @@ Matrix cqtMagnitude(const std::vector<float>& y, int sampleRate, int hopLength, 
             alpha[k] = (p - 1.0) / (p + 1.0);
         }
     }
-    // No early downsampling is needed when the top filter cutoff is close to
-    // Nyquist; that is the case for the supported configurations (see test).
+    // filters.wavelet_lengths: highest filter cutoff, must stay below Nyquist.
+    const double hannBandwidth = 1.50018310546875;  // librosa window_bandwidth("hann")
+    double filterCutoff = 0.0;
+    for (int k = 0; k < nBins; ++k) {
+        filterCutoff = std::max(filterCutoff, freqs[k] * (1.0 + 0.5 * hannBandwidth * alpha[k]));
+    }
+    const double nyquist = sampleRate / 2.0;
+    if (filterCutoff > nyquist) return Matrix{};
+
+    // __early_downsample: decimate up front when the whole basis fits well
+    // below Nyquist and the hop length allows it.
+    std::vector<float> myY = y;
+    double baseSr = sampleRate;
+    int myHop = hopLength;
+    {
+        const int count1 = std::max(
+            0, static_cast<int>(std::ceil(std::log2(nyquist / filterCutoff))) - 1 - 1);
+        int twos = 0;
+        for (int h = hopLength; h > 0 && h % 2 == 0; h /= 2) ++twos;
+        const int count2 = std::max(0, twos - nOctaves + 1);
+        const int count = std::min(count1, count2);
+        for (int i = 0; i < count; ++i) myY = downsampleBy2(myY);
+        if (count > 0) {
+            myHop /= (1 << count);
+            baseSr /= (1 << count);
+        }
+    }
+    double mySr = baseSr;
 
     std::vector<std::vector<std::vector<std::complex<float>>>> responses;  // [octave][bin][frame]
-    std::vector<float> myY = y;
-    double mySr = sampleRate;
-    int myHop = hopLength;
     for (int oct = 0; oct < nOctaves; ++oct) {
         const int hi = nBins - nFilters * oct;
         const int lo = std::max(0, hi - nFilters);
         std::vector<double> freqsOct(freqs.begin() + lo, freqs.begin() + hi);
         std::vector<double> alphaOct(alpha.begin() + lo, alpha.begin() + hi);
         OctaveBasis basis = vqtFilterFft(mySr, freqsOct, alphaOct, 0.01);
-        const float rateScale = static_cast<float>(std::sqrt(sampleRate / mySr));
+        const float rateScale = static_cast<float>(std::sqrt(baseSr / mySr));
 
         // __cqt_response: stft(window="ones", center=True, pad_mode="constant").
         const int nFft = basis.nFft;
@@ -683,8 +707,8 @@ Matrix cqtMagnitude(const std::vector<float>& y, int sampleRate, int hopLength, 
         for (int b = 0; b < count; ++b) {
             const int dstBin = end - count + b;
             const auto& src = r[nOct - count + b];
-            // scale=True: divide by sqrt(filter length at the original rate).
-            const double len = (1.0 / alpha[dstBin]) * sampleRate / freqs[dstBin];
+            // scale=True: divide by sqrt(filter length at the (early-downsampled) rate).
+            const double len = (1.0 / alpha[dstBin]) * baseSr / freqs[dstBin];
             const double s = 1.0 / std::sqrt(len);
             for (int t = 0; t < maxCol; ++t) {
                 out.data[static_cast<size_t>(t) * nBins + dstBin] =

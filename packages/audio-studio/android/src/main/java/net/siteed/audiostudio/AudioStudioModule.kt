@@ -690,11 +690,10 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
                 try {
                     val fileUri = options["fileUri"] as? String
                         ?: throw IllegalArgumentException("fileUri is required")
-                    fun param(key: String): Int {
-                        val value = (options[key] as? Number)?.toInt()
-                        require(value != null && value >= 0) { "$key must be a non-negative integer" }
-                        return value
-                    }
+                    val params = (options["params"] as? List<*>)
+                        ?.map { (it as? Number)?.toFloat() ?: Float.NaN }
+                        ?.toFloatArray()
+                        ?: throw IllegalArgumentException("params is required")
                     val startTimeMs = (options["startTimeMs"] as? Number)?.toLong()
                     val endTimeMs = (options["endTimeMs"] as? Number)?.toLong()
 
@@ -706,24 +705,11 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
                         audioProcessor.loadAudioFromAnyFormat(fileUri, config)
                     } ?: throw IllegalStateException("Failed to load audio data")
 
-                    val (numFrames, values) = audioProcessor.computeLibrosaFeatureMeans(
-                        audioData = audioData,
-                        nFft = param("nFft"),
-                        hopLength = param("hopLength"),
-                        winLength = param("winLength"),
-                        nMfcc = param("nMfcc"),
-                        mfccNMels = param("mfccNMels"),
-                        nMels = param("nMels"),
-                        nChroma = param("nChroma"),
-                        contrastBands = param("contrastBands"),
-                        contrastFmin = (options["contrastFmin"] as? Number)?.toFloat() ?: 200f,
-                        tonnetz = options["tonnetz"] as? Boolean ?: false
-                    ) ?: throw IllegalArgumentException("Invalid parameters or audio too short for feature extraction")
+                    val result = audioProcessor.computeLibrosaFeatures(audioData, params)
+                        ?: throw IllegalArgumentException("Invalid parameters or audio too short for feature extraction")
 
                     promise.resolve(
-                        mapOf(
-                            "values" to values.toList(),
-                            "numFrames" to numFrames,
+                        result + mapOf(
                             "sampleRate" to audioData.sampleRate,
                             "durationMs" to audioData.durationMs
                         )

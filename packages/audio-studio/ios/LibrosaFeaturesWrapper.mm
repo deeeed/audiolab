@@ -1,5 +1,6 @@
 #import "LibrosaFeaturesWrapper.h"
 
+#include <cmath>
 #include <vector>
 
 // Include C++ implementation directly since CocoaPods doesn't compile
@@ -10,32 +11,38 @@
 
 @implementation LibrosaFeaturesWrapper
 
-+ (nullable NSArray<NSNumber *> *)computeMeansWithSamples:(const float *)samples
-                                               numSamples:(int)numSamples
-                                               sampleRate:(int)sampleRate
-                                                     nFft:(int)nFft
-                                                hopLength:(int)hopLength
-                                                winLength:(int)winLength
-                                                    nMfcc:(int)nMfcc
-                                                mfccNMels:(int)mfccNMels
-                                                    nMels:(int)nMels
-                                                  nChroma:(int)nChroma
-                                            contrastBands:(int)contrastBands
-                                             contrastFmin:(float)contrastFmin
-                                                  tonnetz:(BOOL)tonnetz
-                                                numFrames:(int *)numFrames
++ (nullable NSDictionary *)computeWithSamples:(const float *)samples
+                                   numSamples:(int)numSamples
+                                   sampleRate:(int)sampleRate
+                                       params:(NSArray<NSNumber *> *)params
 {
-    const int size = librosa_features_output_size(nMfcc, nMels, nChroma, contrastBands, tonnetz ? 1 : 0);
-    std::vector<float> out(size > 0 ? size : 1);
-    const int frames = librosa_features_compute_means(samples, numSamples, sampleRate, nFft,
-                                                      hopLength, winLength, nMfcc, mfccNMels,
-                                                      nMels, nChroma, contrastBands, contrastFmin,
-                                                      tonnetz ? 1 : 0, out.data());
-    if (frames < 0) return nil;
-    if (numFrames) *numFrames = frames;
-    NSMutableArray<NSNumber *> *result = [NSMutableArray arrayWithCapacity:size];
-    for (int i = 0; i < size; ++i) [result addObject:@(out[i])];
-    return result;
+    std::vector<float> p(LIBROSA_PARAM_COUNT, NAN);
+    for (NSUInteger i = 0; i < params.count && i < LIBROSA_PARAM_COUNT; ++i) {
+        p[i] = params[i].floatValue;
+    }
+    LibrosaFeaturesResult *result =
+        librosa_features_compute(samples, numSamples, sampleRate, p.data(), LIBROSA_PARAM_COUNT);
+    if (!result) return nil;
+
+    NSMutableArray *features = [NSMutableArray arrayWithCapacity:LIBROSA_FEATURE_COUNT];
+    for (int f = 0; f < LIBROSA_FEATURE_COUNT; ++f) {
+        const float *data = librosa_features_data(result, f);
+        if (!data) {
+            [features addObject:[NSNull null]];
+            continue;
+        }
+        const int frames = librosa_features_num_frames(result, f);
+        const int bins = librosa_features_num_bins(result, f);
+        NSMutableArray<NSNumber *> *values = [NSMutableArray arrayWithCapacity:frames * bins];
+        for (int i = 0; i < frames * bins; ++i) [values addObject:@(data[i])];
+        [features addObject:@{ @"numFrames": @(frames), @"numBins": @(bins), @"values": values }];
+    }
+    NSDictionary *out = @{
+        @"stftFrames": @(librosa_features_stft_frames(result)),
+        @"features": features
+    };
+    librosa_features_free(result);
+    return out;
 }
 
 @end

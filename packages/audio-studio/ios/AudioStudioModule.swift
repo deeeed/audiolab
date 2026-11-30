@@ -985,11 +985,8 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
                     guard let fileUri = options["fileUri"] as? String else {
                         throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "fileUri is required"])
                     }
-                    func param(_ key: String) throws -> Int32 {
-                        guard let value = bridgedInt(options, key), value >= 0, value <= Int(Int32.max) else {
-                            throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "\(key) must be a non-negative integer"])
-                        }
-                        return Int32(value)
+                    guard let params = options["params"] as? [NSNumber] else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "params is required"])
                     }
 
                     let audioData = try loadAudioFile(fileUri)
@@ -1009,33 +1006,22 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
                         throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid time range: \(reason)"])
                     }
 
-                    var numFrames: Int32 = 0
-                    let values = try samples.withUnsafeBufferPointer { bufferPtr -> [NSNumber]? in
+                    let result = samples.withUnsafeBufferPointer { bufferPtr -> [AnyHashable: Any]? in
                         guard let baseAddress = bufferPtr.baseAddress else { return nil }
-                        return LibrosaFeaturesWrapper.computeMeans(
+                        return LibrosaFeaturesWrapper.compute(
                             withSamples: baseAddress,
                             numSamples: Int32(samples.count),
                             sampleRate: Int32(sampleRate),
-                            nFft: try param("nFft"),
-                            hopLength: try param("hopLength"),
-                            winLength: try param("winLength"),
-                            nMfcc: try param("nMfcc"),
-                            mfccNMels: try param("mfccNMels"),
-                            nMels: try param("nMels"),
-                            nChroma: try param("nChroma"),
-                            contrastBands: try param("contrastBands"),
-                            contrastFmin: Float(bridgedFiniteDouble(options, "contrastFmin") ?? 200.0),
-                            tonnetz: options["tonnetz"] as? Bool ?? false,
-                            numFrames: &numFrames
+                            params: params
                         )
                     }
-                    guard let values = values else {
+                    guard let result = result else {
                         throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid parameters or audio too short for feature extraction"])
                     }
 
                     promise.resolve([
-                        "values": values,
-                        "numFrames": Int(numFrames),
+                        "stftFrames": result["stftFrames"] ?? 0,
+                        "features": result["features"] ?? [],
                         "sampleRate": sampleRate,
                         "durationMs": Double(samples.count) / Double(sampleRate) * 1000.0
                     ] as [String: Any])

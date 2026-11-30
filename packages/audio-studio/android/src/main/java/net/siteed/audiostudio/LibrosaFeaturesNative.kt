@@ -1,28 +1,14 @@
 package net.siteed.audiostudio
 
-/** JNI bridge to the librosa-compatible C++ feature extractor (cpp/LibrosaFeatures). */
+/** JNI bridge to the librosa-compatible C++ feature extractor (cpp/LibrosaFeaturesBridge.h). */
 object LibrosaFeaturesNative {
     init {
         System.loadLibrary("audio-studio-cpp")
     }
 
     /**
-     * Frame-mean features ordered mfcc | melspectrogram | chroma_stft |
-     * spectral_contrast | tonnetz (skipped features omitted), prefixed with the
-     * STFT frame count: [numFrames, values...]. Returns null on invalid input.
+     * [params] follows the LibrosaParam order. Returns null on invalid input, else
+     * [stftFrames, then per LibrosaFeature: numFrames, numBins, values...].
      */
-    external fun computeMeans(
-        samples: FloatArray,
-        sampleRate: Int,
-        nFft: Int,
-        hopLength: Int,
-        winLength: Int,
-        nMfcc: Int,
-        mfccNMels: Int,
-        nMels: Int,
-        nChroma: Int,
-        contrastBands: Int,
-        contrastFmin: Float,
-        tonnetz: Boolean
-    ): FloatArray?
+    external fun compute(samples: FloatArray, sampleRate: Int, params: FloatArray): FloatArray?
 }

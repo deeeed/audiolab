@@ -41,8 +41,9 @@ Matrix melSpectrogram(const Matrix& stftMag, int sampleRate, int nFft, int nMels
 // librosa.power_to_db(S, ref=1.0, amin=1e-10, top_db=80.0), in place.
 void powerToDb(Matrix& power, double amin = 1e-10, double topDb = 80.0);
 
-// librosa.feature.mfcc(y, n_mfcc, ...) with default n_mels=128, DCT-II ortho.
-Matrix mfcc(const Matrix& stftMag, int sampleRate, int nFft, int nMfcc, int nMels = 128);
+// librosa.feature.mfcc(y, n_mfcc, n_mels, fmin, fmax), DCT-II ortho, no lifter.
+Matrix mfcc(const Matrix& stftMag, int sampleRate, int nFft, int nMfcc, int nMels = 128,
+            double fmin = 0.0, double fmax = -1.0 /* sr/2 */);
 
 // librosa.estimate_tuning(S=stftMag, sr, bins_per_octave), using piptrack with
 // its defaults (fmin=150, fmax=4000, threshold=0.1) and resolution=0.01.

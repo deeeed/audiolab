@@ -293,52 +293,79 @@ export interface ExtractMelSpectrogramOptions {
     logger?: ConsoleLike
 }
 
+/** How {@link extractLibrosaFeatures} reduces each feature over time. */
+export type LibrosaAggregate = 'mean' | 'none'
+
 /**
- * Options for {@link extractLibrosaFeatures}. Parameter names and defaults
- * follow librosa (0.11), so a Python feature pipeline can be reproduced on
- * device. Audio is decoded at the file's own sample rate and mixed to mono,
- * like `librosa.load(path, sr=None)`.
+ * Options for {@link extractLibrosaFeatures}. Names and defaults follow
+ * librosa 0.11 so a Python feature pipeline can be reproduced on device.
+ *
+ * Audio is decoded at the file's own sample rate and mixed to mono, like
+ * `librosa.load(path, sr=None)`; it is never resampled. Check
+ * `result.sampleRate` if your model expects a specific rate.
+ *
+ * Fixed (librosa defaults, not configurable): Hann window, `center=True` with
+ * zero padding, Slaney mel scale and norm, `power_to_db(ref=1, amin=1e-10,
+ * top_db=80)` for MFCC, DCT-II `norm='ortho'`, chroma tuning estimated with
+ * `piptrack`, and tonnetz computed from `chroma_cqt` (C1, filter_scale=1).
  */
-export interface ExtractLibrosaFeaturesOptions {
+export interface ExtractLibrosaFeaturesOptions<
+    A extends LibrosaAggregate = LibrosaAggregate,
+> {
     /** Path or URL of the audio file. */
     fileUri?: string
     /** Raw encoded audio (web only). */
     arrayBuffer?: ArrayBuffer
-    /** FFT size (default: 2048). */
+    /** `n_fft` (default 2048). */
     nFft?: number
-    /** Hop length in samples (default: nFft / 4). */
+    /** `hop_length` in samples (default `nFft / 4`). */
     hopLength?: number
-    /** Window length in samples, centred in nFft (default: nFft). */
+    /** `win_length` in samples, centred in `nFft` (default `nFft`). */
     winLength?: number
     startTimeMs?: number
     endTimeMs?: number
-    /** Features to compute; each is averaged over frames (np.mean(X, axis=1)). */
+    /**
+     * `'mean'` (default): one value per bin, `np.mean(X, axis=1)`.
+     * `'none'`: every frame, `X.T` (`[frame][bin]`).
+     */
+    aggregate?: A
+    /** Features to compute; omitted features are skipped. */
     features: {
-        /** librosa.feature.mfcc */
-        mfcc?: { nMfcc?: number; nMels?: number }
-        /** librosa.feature.melspectrogram (power) */
-        melSpectrogram?: { nMels?: number }
-        /** librosa.feature.chroma_stft(S=|stft|), tuning estimated */
+        /** `librosa.feature.mfcc(n_mfcc=20, n_mels=128, fmin=0, fmax=sr/2)` */
+        mfcc?: { nMfcc?: number; nMels?: number; fMin?: number; fMax?: number }
+        /** `librosa.feature.melspectrogram(n_mels=128, fmin=0, fmax=sr/2)`, power */
+        melSpectrogram?: { nMels?: number; fMin?: number; fMax?: number }
+        /** `librosa.feature.chroma_stft(S=|stft|, n_chroma=12)` */
         chromaStft?: { nChroma?: number }
-        /** librosa.feature.spectral_contrast(S=|stft|) */
-        spectralContrast?: { nBands?: number; fmin?: number }
-        /** librosa.feature.tonnetz(y, sr) (chroma_cqt with librosa defaults) */
-        tonnetz?: boolean
+        /** `librosa.feature.spectral_contrast(S=|stft|, n_bands=6, fmin=200, quantile=0.02)` */
+        spectralContrast?: { nBands?: number; fMin?: number; quantile?: number }
+        /**
+         * `librosa.feature.tonnetz(y, sr)` from `chroma_cqt(hop_length=512,
+         * n_octaves=7, bins_per_octave=36)`; frames follow this hop, not `hopLength`.
+         */
+        tonnetz?:
+            | boolean
+            | { hopLength?: number; nOctaves?: number; binsPerOctave?: number }
     }
     logger?: ConsoleLike
 }
 
-/** Frame-mean librosa-compatible features. */
-export interface LibrosaFeatures {
+/** A feature value: one vector (`'mean'`) or a `[frame][bin]` matrix (`'none'`). */
+export type LibrosaFeatureValue<A extends LibrosaAggregate> = A extends 'none'
+    ? number[][]
+    : number[]
+
+/** librosa-compatible features returned by {@link extractLibrosaFeatures}. */
+export interface LibrosaFeatures<A extends LibrosaAggregate = 'mean'> {
     sampleRate: number
-    /** Number of STFT frames that were averaged. */
+    /** Number of STFT frames in the analysed audio. */
     numFrames: number
     durationMs: number
-    mfcc?: number[]
-    melSpectrogram?: number[]
-    chromaStft?: number[]
-    spectralContrast?: number[]
-    tonnetz?: number[]
+    mfcc?: LibrosaFeatureValue<A>
+    melSpectrogram?: LibrosaFeatureValue<A>
+    chromaStft?: LibrosaFeatureValue<A>
+    spectralContrast?: LibrosaFeatureValue<A>
+    tonnetz?: LibrosaFeatureValue<A>
 }
 
 /**

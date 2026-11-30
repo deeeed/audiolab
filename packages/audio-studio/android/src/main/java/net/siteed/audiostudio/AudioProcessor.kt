@@ -345,29 +345,28 @@ class AudioProcessor(private val filesDir: File) {
     }
 
     /**
-     * librosa-compatible frame-mean features (see cpp/LibrosaFeatures.h).
-     * Returns the STFT frame count and the values ordered mfcc | melspectrogram |
-     * chroma_stft | spectral_contrast | tonnetz, or null on invalid parameters.
+     * librosa-compatible features (see cpp/LibrosaFeaturesBridge.h). [params]
+     * follows the LibrosaParam order. Returns null on invalid parameters, else
+     * a JS-ready map with stftFrames and one entry per LibrosaFeature (or null).
      */
-    fun computeLibrosaFeatureMeans(
-        audioData: AudioData,
-        nFft: Int,
-        hopLength: Int,
-        winLength: Int,
-        nMfcc: Int,
-        mfccNMels: Int,
-        nMels: Int,
-        nChroma: Int,
-        contrastBands: Int,
-        contrastFmin: Float,
-        tonnetz: Boolean
-    ): Pair<Int, FloatArray>? {
+    fun computeLibrosaFeatures(audioData: AudioData, params: FloatArray): Map<String, Any?>? {
         val samples = convertToFloatArray(audioData.data, audioData.bitDepth)
-        val result = LibrosaFeaturesNative.computeMeans(
-            samples, audioData.sampleRate, nFft, hopLength, winLength, nMfcc, mfccNMels,
-            nMels, nChroma, contrastBands, contrastFmin, tonnetz
-        ) ?: return null
-        return Pair(result[0].toInt(), result.copyOfRange(1, result.size))
+        val flat = LibrosaFeaturesNative.compute(samples, audioData.sampleRate, params) ?: return null
+        var pos = 1
+        val features = mutableListOf<Map<String, Any>?>()
+        while (pos + 1 < flat.size) {
+            val frames = flat[pos].toInt()
+            val bins = flat[pos + 1].toInt()
+            pos += 2
+            if (frames == 0) {
+                features.add(null)
+                continue
+            }
+            val values = flat.copyOfRange(pos, pos + frames * bins)
+            pos += frames * bins
+            features.add(mapOf("numFrames" to frames, "numBins" to bins, "values" to values.toList()))
+        }
+        return mapOf("stftFrames" to flat[0].toInt(), "features" to features)
     }
 
     /**

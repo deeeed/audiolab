@@ -2,54 +2,43 @@ import AudioStudioModule from '../AudioStudioModule'
 import { isWeb } from '../constants'
 import {
     ExtractLibrosaFeaturesOptions,
+    LibrosaAggregate,
     LibrosaFeatures,
+    LibrosaFeatureValue,
 } from './AudioAnalysis.types'
+import { computeLibrosaFeaturesWasm } from './librosaFeaturesWasm'
 import {
-    computeLibrosaFeaturesWasm,
-    LibrosaParams,
-} from './librosaFeaturesWasm'
+    buildLibrosaParams,
+    LIBROSA_FEATURES,
+    RawLibrosaFeature,
+    shapeFeature,
+} from './librosaParams'
 import { cleanNativeOptions } from '../utils/cleanNativeOptions'
 import { getWavFileInfo } from '../utils/getWavFileInfo'
 
-function resolveParams(options: ExtractLibrosaFeaturesOptions): LibrosaParams {
-    const nFft = options.nFft ?? 2048
-    const { mfcc, melSpectrogram, chromaStft, spectralContrast, tonnetz } =
-        options.features
-    return {
-        nFft,
-        hopLength: options.hopLength ?? Math.floor(nFft / 4),
-        winLength: options.winLength ?? nFft,
-        nMfcc: mfcc ? (mfcc.nMfcc ?? 20) : 0,
-        mfccNMels: mfcc?.nMels ?? 128,
-        nMels: melSpectrogram ? (melSpectrogram.nMels ?? 128) : 0,
-        nChroma: chromaStft ? (chromaStft.nChroma ?? 12) : 0,
-        contrastBands: spectralContrast ? (spectralContrast.nBands ?? 6) : 0,
-        contrastFmin: spectralContrast?.fmin ?? 200,
-        tonnetz: tonnetz === true,
+/** Turns raw bridge output into named, shaped features. */
+function toResult<A extends LibrosaAggregate>(
+    raw: { stftFrames: number; features: (RawLibrosaFeature | null)[] },
+    sampleRate: number,
+    durationMs: number,
+    aggregate: A
+): LibrosaFeatures<A> {
+    const result: LibrosaFeatures<A> = {
+        sampleRate,
+        numFrames: raw.stftFrames,
+        durationMs,
     }
-}
-
-/** Split the flat native/WASM output (fixed order) into named features. */
-function splitValues(
-    values: ArrayLike<number>,
-    p: LibrosaParams
-): Omit<LibrosaFeatures, 'sampleRate' | 'numFrames' | 'durationMs'> {
-    const out: Omit<
-        LibrosaFeatures,
-        'sampleRate' | 'numFrames' | 'durationMs'
-    > = {}
-    let pos = 0
-    const take = (n: number) => {
-        const slice = Array.from(values).slice(pos, pos + n)
-        pos += n
-        return slice
-    }
-    if (p.nMfcc > 0) out.mfcc = take(p.nMfcc)
-    if (p.nMels > 0) out.melSpectrogram = take(p.nMels)
-    if (p.nChroma > 0) out.chromaStft = take(p.nChroma)
-    if (p.contrastBands > 0) out.spectralContrast = take(p.contrastBands + 1)
-    if (p.tonnetz) out.tonnetz = take(6)
-    return out
+    LIBROSA_FEATURES.forEach((name, index) => {
+        const feature = raw.features[index]
+        if (feature) {
+            // shapeFeature returns the vector/matrix form selected by `aggregate`.
+            result[name] = shapeFeature(
+                feature,
+                aggregate
+            ) as LibrosaFeatureValue<A>
+        }
+    })
+    return result
 }
 
 /** Decode to mono float PCM at the file's own sample rate (web). */
@@ -110,32 +99,33 @@ async function decodeWeb(
  * WASM on web). Results match librosa 0.11 to float precision; see
  * cpp/tests/librosa_parity_test.cpp.
  */
-export async function extractLibrosaFeatures(
-    options: ExtractLibrosaFeaturesOptions
-): Promise<LibrosaFeatures> {
-    const params = resolveParams(options)
+export async function extractLibrosaFeatures<
+    A extends LibrosaAggregate = 'mean',
+>(options: ExtractLibrosaFeaturesOptions<A>): Promise<LibrosaFeatures<A>> {
+    const aggregate = (options.aggregate ?? 'mean') as A
+    const params = buildLibrosaParams(options)
 
     if (isWeb) {
         const { samples, sampleRate } = await decodeWeb(options)
-        const { numFrames, values } = await computeLibrosaFeaturesWasm(
+        const raw = await computeLibrosaFeaturesWasm(
             samples,
             sampleRate,
             params
         )
-        return {
+        return toResult(
+            raw,
             sampleRate,
-            numFrames,
-            durationMs: (samples.length / sampleRate) * 1000,
-            ...splitValues(values, params),
-        }
+            (samples.length / sampleRate) * 1000,
+            aggregate
+        )
     }
 
     if (!options.fileUri) {
         throw new Error('fileUri is required on native platforms')
     }
-    const result: {
-        values: number[]
-        numFrames: number
+    const raw: {
+        stftFrames: number
+        features: (RawLibrosaFeature | null)[]
         sampleRate: number
         durationMs: number
     } = await AudioStudioModule.extractLibrosaFeatures(
@@ -144,13 +134,8 @@ export async function extractLibrosaFeatures(
             fileUri: options.fileUri,
             startTimeMs: options.startTimeMs,
             endTimeMs: options.endTimeMs,
-            ...params,
+            params,
         })
     )
-    return {
-        sampleRate: result.sampleRate,
-        numFrames: result.numFrames,
-        durationMs: result.durationMs,
-        ...splitValues(result.values, params),
-    }
+    return toResult(raw, raw.sampleRate, raw.durationMs, aggregate)
 }

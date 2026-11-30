@@ -36,30 +36,20 @@ export interface AudioFeaturesWasmModule extends MelSpectrogramWasmModule {
     _audio_features_get_n_mfcc(): number
 }
 
-/** librosa-compatible feature exports in the same WASM module. */
+/** librosa-compatible feature exports (cpp/LibrosaFeaturesBridge.h) in the same WASM module. */
 export interface LibrosaFeaturesWasmModule extends AudioFeaturesWasmModule {
-    _librosa_features_output_size(
-        nMfcc: number,
-        nMels: number,
-        nChroma: number,
-        contrastBands: number,
-        tonnetz: number
-    ): number
-
-    _librosa_features_compute_means(
+    /** Returns a result pointer, or 0 on invalid input. */
+    _librosa_features_compute(
         samples: number,
         numSamples: number,
         sampleRate: number,
-        nFft: number,
-        hopLength: number,
-        winLength: number,
-        nMfcc: number,
-        mfccNMels: number,
-        nMels: number,
-        nChroma: number,
-        contrastBands: number,
-        contrastFmin: number,
-        tonnetz: number,
-        out: number
+        params: number,
+        numParams: number
     ): number
+    _librosa_features_num_frames(result: number, feature: number): number
+    _librosa_features_num_bins(result: number, feature: number): number
+    /** Pointer to row-major float32 values, or 0 when not requested. */
+    _librosa_features_data(result: number, feature: number): number
+    _librosa_features_stft_frames(result: number): number
+    _librosa_features_free(result: number): void
 }

@@ -59,8 +59,30 @@ def features(y: np.ndarray) -> dict[str, np.ndarray]:
     tuning_cqt = librosa.estimate_tuning(y=y, sr=SR, bins_per_octave=36)
     chroma_cqt = librosa.feature.chroma_cqt(y=y, sr=SR)
     tonnetz = librosa.feature.tonnetz(y=y, sr=SR)
+    # Non-default parameters exposed by extractLibrosaFeatures.
+    mel_band = librosa.feature.melspectrogram(
+        y=y, sr=SR, n_fft=N_FFT, hop_length=HOP, win_length=WIN, n_mels=64, fmin=300.0, fmax=6000.0
+    )
+    mfcc_band = librosa.feature.mfcc(
+        y=y, sr=SR, n_mfcc=13, n_fft=N_FFT, hop_length=HOP, win_length=WIN, n_mels=40,
+        fmin=300.0, fmax=6000.0,
+    )
+    contrast_q = librosa.feature.spectral_contrast(
+        S=stft_mag, sr=SR, n_fft=N_FFT, hop_length=HOP, n_bands=N_BANDS, fmin=FMIN_CONTRAST,
+        quantile=0.05,
+    )
+    # hop 1024 with 5 octaves triggers librosa's early downsampling.
+    tonnetz_custom = librosa.feature.tonnetz(y=y, sr=SR, hop_length=1024, n_octaves=5)
     return {
         "num_samples": np.array([len(y)]),
+        "mel_fmin300_fmax6000_mean": mel_band.mean(axis=1),
+        "mfcc13_fmin300_fmax6000_mean": mfcc_band.mean(axis=1),
+        "contrast_q005_mean": contrast_q.mean(axis=1),
+        "tonnetz_hop1024_oct5_mean": tonnetz_custom.mean(axis=1),
+        "tonnetz_hop1024_oct5_frames": np.array([tonnetz_custom.shape[1]]),
+        "mfcc_frame10": mfcc[:, 10],
+        "tonnetz_frame3": tonnetz[:, 3],
+        "tonnetz_frames": np.array([tonnetz.shape[1]]),
         "stft_frames": np.array([stft_mag.shape[1]]),
         "stft_mag_mean": stft_mag.mean(axis=1),
         "tuning_stft": np.array([tuning_stft]),

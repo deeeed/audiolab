@@ -10,6 +10,7 @@ c++ -std=c++17 -O2 -Wall -Wextra \
   -I"$PKG/cpp" \
   "$PKG/cpp/tests/librosa_parity_test.cpp" \
   "$PKG/cpp/LibrosaFeatures.cpp" \
+  "$PKG/cpp/LibrosaFeaturesBridge.cpp" \
   "$BUILD/kiss_fft.o" "$BUILD/kiss_fftr.o" \
   -o "$BUILD/librosa_parity_test"
 OUT="$BUILD/librosa_parity_test"

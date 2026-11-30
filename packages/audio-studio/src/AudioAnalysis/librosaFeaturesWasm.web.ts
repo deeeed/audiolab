@@ -1,52 +1,56 @@
 import type { LibrosaFeaturesWasmModule } from './audio-features-wasm'
-import type { LibrosaParams } from './librosaFeaturesWasm'
+import { LIBROSA_FEATURES, RawLibrosaFeature } from './librosaParams'
 import { getWasmModule } from './wasmLoader.web'
-
-export type { LibrosaParams } from './librosaFeaturesWasm'
 
 /** Runs the librosa-compatible C++ feature extractor via WASM. */
 export async function computeLibrosaFeaturesWasm(
     samples: Float32Array,
     sampleRate: number,
-    p: LibrosaParams
-): Promise<{ numFrames: number; values: Float32Array }> {
+    params: number[]
+): Promise<{ stftFrames: number; features: (RawLibrosaFeature | null)[] }> {
     const Module = (await getWasmModule()) as LibrosaFeaturesWasmModule
-    const size = Module._librosa_features_output_size(
-        p.nMfcc,
-        p.nMels,
-        p.nChroma,
-        p.contrastBands,
-        p.tonnetz ? 1 : 0
-    )
-    const inPtr = Module._malloc(samples.length * 4)
-    const outPtr = Module._malloc(Math.max(size, 1) * 4)
+    const samplesPtr = Module._malloc(samples.length * 4)
+    const paramsPtr = Module._malloc(params.length * 4)
+    let result = 0
     try {
-        Module.HEAPF32.set(samples, inPtr >> 2)
-        const numFrames = Module._librosa_features_compute_means(
-            inPtr,
+        Module.HEAPF32.set(samples, samplesPtr >> 2)
+        Module.HEAPF32.set(params, paramsPtr >> 2)
+        result = Module._librosa_features_compute(
+            samplesPtr,
             samples.length,
             sampleRate,
-            p.nFft,
-            p.hopLength,
-            p.winLength,
-            p.nMfcc,
-            p.mfccNMels,
-            p.nMels,
-            p.nChroma,
-            p.contrastBands,
-            p.contrastFmin,
-            p.tonnetz ? 1 : 0,
-            outPtr
+            paramsPtr,
+            params.length
         )
-        if (numFrames < 0) {
+        if (!result) {
             throw new Error(
                 'Invalid parameters or audio too short for feature extraction'
             )
         }
-        const values = Module.HEAPF32.slice(outPtr >> 2, (outPtr >> 2) + size)
-        return { numFrames, values }
+        const features = LIBROSA_FEATURES.map((_, feature) => {
+            const dataPtr = Module._librosa_features_data(result, feature)
+            if (!dataPtr) return null
+            const numFrames = Module._librosa_features_num_frames(
+                result,
+                feature
+            )
+            const numBins = Module._librosa_features_num_bins(result, feature)
+            return {
+                numFrames,
+                numBins,
+                values: Module.HEAPF32.slice(
+                    dataPtr >> 2,
+                    (dataPtr >> 2) + numFrames * numBins
+                ),
+            }
+        })
+        return {
+            stftFrames: Module._librosa_features_stft_frames(result),
+            features,
+        }
     } finally {
-        Module._free(inPtr)
-        Module._free(outPtr)
+        if (result) Module._librosa_features_free(result)
+        Module._free(samplesPtr)
+        Module._free(paramsPtr)
     }
 }

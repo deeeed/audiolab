@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../LibrosaFeatures.h"
+#include "../LibrosaFeaturesBridge.h"
 
 using audiostudio::librosa::Matrix;
 using audiostudio::librosa::SpectrogramConfig;
@@ -113,6 +114,31 @@ bool compare(const std::string& fixture, const Check& c, const std::vector<doubl
     return ok;
 }
 
+// Runs the C bridge and returns one feature as doubles (or {} when missing).
+std::vector<double> viaBridge(const std::vector<float>& y, std::vector<float> params,
+                              LibrosaFeature feature, int* frames = nullptr) {
+    params.resize(LIBROSA_PARAM_COUNT, NAN);
+    LibrosaFeaturesResult* r = librosa_features_compute(y.data(), static_cast<int>(y.size()),
+                                                        kSr, params.data(), LIBROSA_PARAM_COUNT);
+    std::vector<double> out;
+    if (!r) return out;
+    const int n = librosa_features_num_frames(r, feature) * librosa_features_num_bins(r, feature);
+    const float* d = librosa_features_data(r, feature);
+    if (frames) *frames = librosa_features_num_frames(r, feature);
+    for (int i = 0; d && i < n; ++i) out.push_back(d[i]);
+    librosa_features_free(r);
+    return out;
+}
+
+std::vector<float> baseParams(bool mean) {
+    std::vector<float> p(LIBROSA_PARAM_COUNT, NAN);
+    p[LIBROSA_PARAM_N_FFT] = kNFft;
+    p[LIBROSA_PARAM_HOP_LENGTH] = kHop;
+    p[LIBROSA_PARAM_WIN_LENGTH] = kWin;
+    p[LIBROSA_PARAM_AGGREGATE_MEAN] = mean ? 1 : 0;
+    return p;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -147,7 +173,52 @@ int main(int argc, char** argv) {
         const Matrix chromaCqt = audiostudio::librosa::chromaCqt(y, kSr);
         const Matrix tonnetz = audiostudio::librosa::tonnetzFromChroma(chromaCqt);
 
+        // Through the C bridge, with non-default parameters.
+        auto pMel = baseParams(true);
+        pMel[LIBROSA_PARAM_MEL_N_MELS] = 64;
+        pMel[LIBROSA_PARAM_MEL_FMIN] = 300;
+        pMel[LIBROSA_PARAM_MEL_FMAX] = 6000;
+        auto pMfcc = baseParams(true);
+        pMfcc[LIBROSA_PARAM_MFCC_N_MFCC] = 13;
+        pMfcc[LIBROSA_PARAM_MFCC_N_MELS] = 40;
+        pMfcc[LIBROSA_PARAM_MFCC_FMIN] = 300;
+        pMfcc[LIBROSA_PARAM_MFCC_FMAX] = 6000;
+        auto pContrast = baseParams(true);
+        pContrast[LIBROSA_PARAM_CONTRAST_N_BANDS] = 7;
+        pContrast[LIBROSA_PARAM_CONTRAST_FMIN] = 100;
+        pContrast[LIBROSA_PARAM_CONTRAST_QUANTILE] = 0.05f;
+        auto pTonnetz = baseParams(true);
+        pTonnetz[LIBROSA_PARAM_TONNETZ] = 1;
+        pTonnetz[LIBROSA_PARAM_TONNETZ_HOP_LENGTH] = 1024;
+        pTonnetz[LIBROSA_PARAM_TONNETZ_N_OCTAVES] = 5;
+        // aggregate "none": per-frame values.
+        auto pFramesMfcc = baseParams(false);
+        pFramesMfcc[LIBROSA_PARAM_MFCC_N_MFCC] = kNMfcc;
+        auto pFramesTonnetz = baseParams(false);
+        pFramesTonnetz[LIBROSA_PARAM_TONNETZ] = 1;
+        int mfccFrames = 0, tonnetzFrames = 0;
+        const auto allMfcc = viaBridge(y, pFramesMfcc, LIBROSA_FEATURE_MFCC, &mfccFrames);
+        const auto allTonnetz = viaBridge(y, pFramesTonnetz, LIBROSA_FEATURE_TONNETZ, &tonnetzFrames);
+        auto frame = [](const std::vector<double>& m, int bins, int t) {
+            if (m.size() < static_cast<size_t>((t + 1) * bins)) return std::vector<double>{};
+            return std::vector<double>(m.begin() + t * bins, m.begin() + (t + 1) * bins);
+        };
+        int customTonnetzFrames = 0;
+        std::vector<double> customTonnetz =
+            viaBridge(y, pTonnetz, LIBROSA_FEATURE_TONNETZ);
+        auto pCustomFrames = pTonnetz;
+        pCustomFrames[LIBROSA_PARAM_AGGREGATE_MEAN] = 0;
+        viaBridge(y, pCustomFrames, LIBROSA_FEATURE_TONNETZ, &customTonnetzFrames);
+
         std::map<std::string, std::vector<double>> actual = {
+            {"mel_fmin300_fmax6000_mean", viaBridge(y, pMel, LIBROSA_FEATURE_MEL_SPECTROGRAM)},
+            {"mfcc13_fmin300_fmax6000_mean", viaBridge(y, pMfcc, LIBROSA_FEATURE_MFCC)},
+            {"contrast_q005_mean", viaBridge(y, pContrast, LIBROSA_FEATURE_SPECTRAL_CONTRAST)},
+            {"tonnetz_hop1024_oct5_mean", customTonnetz},
+            {"tonnetz_hop1024_oct5_frames", {static_cast<double>(customTonnetzFrames)}},
+            {"mfcc_frame10", frame(allMfcc, kNMfcc, 10)},
+            {"tonnetz_frame3", frame(allTonnetz, 6, 3)},
+            {"tonnetz_frames", {static_cast<double>(tonnetzFrames)}},
             {"stft_frames", {static_cast<double>(mag.numFrames)}},
             {"stft_mag_mean", audiostudio::librosa::frameMean(mag)},
             {"mel_mean", audiostudio::librosa::frameMean(mel)},
@@ -162,7 +233,16 @@ int main(int argc, char** argv) {
             {"chroma_cqt_mean", audiostudio::librosa::frameMean(chromaCqt)},
             {"tonnetz_mean", audiostudio::librosa::frameMean(tonnetz)},
         };
+        (void)mfccFrames;
         const std::vector<Check> checks = {
+            {"mel_fmin300_fmax6000_mean", 1e-8, 1e-4},
+            {"mfcc13_fmin300_fmax6000_mean", 1e-3, 1e-4},
+            {"contrast_q005_mean", 1e-2, 1e-4},
+            {"tonnetz_hop1024_oct5_mean", 1e-3, 1e-3},
+            {"tonnetz_hop1024_oct5_frames", 0.0, 0.0},
+            {"mfcc_frame10", 1e-3, 1e-4},
+            {"tonnetz_frame3", 1e-3, 1e-3},
+            {"tonnetz_frames", 0.0, 0.0},
             {"stft_frames", 0.0, 0.0},
             {"stft_mag_mean", 1e-5, 1e-4},
             {"mel_mean", 1e-8, 1e-4},
