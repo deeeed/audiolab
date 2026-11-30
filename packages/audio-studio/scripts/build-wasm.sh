@@ -37,7 +37,7 @@ emcc \
   -s MODULARIZE=1 \
   -s EXPORT_NAME="createMelSpectrogramModule" \
   -s EXPORTED_FUNCTIONS='["_mel_spectrogram_compute","_mel_spectrogram_free","_mel_spectrogram_init","_mel_spectrogram_compute_frame","_mel_spectrogram_get_n_mels","_audio_features_compute","_audio_features_free","_audio_features_init","_audio_features_compute_frame","_audio_features_free_arrays","_audio_features_get_n_mfcc","_librosa_features_compute","_librosa_features_num_frames","_librosa_features_num_bins","_librosa_features_data","_librosa_features_stft_frames","_librosa_features_free","_malloc","_free"]' \
-  -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","getValue"]' \
+  -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","getValue","HEAPF32","HEAPU8"]' \
   -s SINGLE_FILE=1 \
   -s ALLOW_MEMORY_GROWTH=1 \
   -s ENVIRONMENT='web,worker' \
