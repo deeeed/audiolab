@@ -2,8 +2,9 @@
 # Build and run the LibrosaFeatures parity test on the host (macOS/Linux).
 set -euo pipefail
 PKG="$(cd "$(dirname "$0")/../.." && pwd)"
-BUILD="${TMPDIR:-/tmp}/librosa_parity_build"
-mkdir -p "$BUILD"
+# Private build dir per run, so concurrent checkouts never share binaries.
+BUILD="$(mktemp -d "${TMPDIR:-/tmp}/librosa_parity.XXXXXX")"
+trap 'rm -rf "$BUILD"' EXIT
 cc -O2 -c "$PKG/cpp/kiss_fft/kiss_fft.c" -o "$BUILD/kiss_fft.o"
 cc -O2 -c "$PKG/cpp/kiss_fft/kiss_fftr.c" -o "$BUILD/kiss_fftr.o"
 c++ -std=c++17 -O2 -Wall -Wextra \

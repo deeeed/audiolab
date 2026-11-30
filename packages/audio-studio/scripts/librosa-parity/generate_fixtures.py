@@ -73,8 +73,13 @@ def features(y: np.ndarray) -> dict[str, np.ndarray]:
     )
     # hop 1024 with 5 octaves triggers librosa's early downsampling.
     tonnetz_custom = librosa.feature.tonnetz(y=y, sr=SR, hop_length=1024, n_octaves=5)
+    # n_mfcc > n_mels: librosa returns n_mels coefficients.
+    mfcc_wide = librosa.feature.mfcc(
+        y=y, sr=SR, n_mfcc=40, n_fft=N_FFT, hop_length=HOP, win_length=WIN, n_mels=32
+    )
     return {
         "num_samples": np.array([len(y)]),
+        "mfcc40_nmels32_mean": mfcc_wide.mean(axis=1),
         "mel_fmin300_fmax6000_mean": mel_band.mean(axis=1),
         "mfcc13_fmin300_fmax6000_mean": mfcc_band.mean(axis=1),
         "contrast_q005_mean": contrast_q.mean(axis=1),

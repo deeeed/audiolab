@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `extractLibrosaFeatures` computes librosa-compatible MFCC, mel spectrogram, `chroma_stft`, spectral contrast and tonnetz on iOS, Android and web from one C++ implementation. Names and defaults follow librosa 0.11, `aggregate: 'mean' | 'none'` returns frame means or every frame, and the results match librosa to float precision (`scripts/librosa-parity/run_parity_test.sh`), so models trained on librosa features in Python can run on device.
+- `extractLibrosaFeatures` computes librosa-compatible MFCC, mel spectrogram, `chroma_stft`, spectral contrast and tonnetz on iOS, Android and web from one C++ implementation. Names and defaults follow librosa 0.11, `aggregate: 'mean' | 'none'` returns frame means or every frame, and the results match librosa to float precision (`scripts/librosa-parity/run_parity_test.sh`), so models trained on librosa features in Python can run on device. Audio is mixed to mono at its own sample rate (never resampled); at most `MAX_DURATION_MS` (30 s) is analysed per call, and web accepts WAV input only.
 
 ### Fixed
 
-- The default WASM CDN URL now uses the package's own version. `WASM_VERSION` was edited by hand and had stayed at 3.0.2, so newer releases loaded an older `mel-spectrogram.js`; it is now generated from `package.json` before build, typecheck and test, and by `prepack` after the release bump.
+- The default WASM CDN URL now uses the installed package's version, read from `package.json` at runtime. `WASM_VERSION` was edited by hand and had stayed at 3.0.2, so newer releases loaded an older `mel-spectrogram.js`.
 - `scripts/build-wasm.sh` exports `HEAPF32` and `HEAPU8` explicitly. Recent Emscripten no longer attaches heap views to the module, so rebuilding the WASM broke every web path that reads `Module.HEAPF32`.
 
 - Android recording notifications no longer render as a blank row when `showWaveformInNotification` is off, the default. The custom `RemoteViews` layout sets no text colour and centres its rows in a height the collapsed template clips on Android 12+, so the title, text and duration were drawn but not visible. Without the waveform the notification now uses the standard template, which carries the same title, text and duration; with the waveform the custom layout is unchanged.

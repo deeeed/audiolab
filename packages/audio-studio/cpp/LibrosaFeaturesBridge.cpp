@@ -64,6 +64,10 @@ LibrosaFeaturesResult* librosa_features_compute(const float* samples, int numSam
     };
 
     const int nMfcc = static_cast<int>(p(LIBROSA_PARAM_MFCC_N_MFCC, 0));
+    if (nMfcc > 0 && p(LIBROSA_PARAM_MFCC_N_MELS, 128) < 1) {
+        delete result;
+        return nullptr;
+    }
     if (nMfcc > 0) {
         store(LIBROSA_FEATURE_MFCC,
               mfcc(mag, sampleRate, nFft, nMfcc, static_cast<int>(p(LIBROSA_PARAM_MFCC_N_MELS, 128)),
@@ -88,16 +92,25 @@ LibrosaFeaturesResult* librosa_features_compute(const float* samples, int numSam
             delete result;
             return nullptr;
         }
-        store(LIBROSA_FEATURE_SPECTRAL_CONTRAST,
-              spectralContrast(mag, sampleRate, nFft, nBands, cfmin, quantile));
+        Matrix contrast = spectralContrast(mag, sampleRate, nFft, nBands, cfmin, quantile);
+        if (contrast.numFrames == 0) {  // a band has no frequency bins
+            delete result;
+            return nullptr;
+        }
+        store(LIBROSA_FEATURE_SPECTRAL_CONTRAST, std::move(contrast));
     }
 
     if (p(LIBROSA_PARAM_TONNETZ, 0) != 0) {
+        const int cqtHop = static_cast<int>(p(LIBROSA_PARAM_TONNETZ_HOP_LENGTH, 512));
+        const int nOctaves = static_cast<int>(p(LIBROSA_PARAM_TONNETZ_N_OCTAVES, 7));
+        const int binsPerOctave = static_cast<int>(p(LIBROSA_PARAM_TONNETZ_BINS_PER_OCTAVE, 36));
+        // librosa.chroma_cqt requires bins_per_octave to be a multiple of n_chroma (12).
+        if (cqtHop <= 0 || nOctaves <= 0 || binsPerOctave < 12 || binsPerOctave % 12 != 0) {
+            delete result;
+            return nullptr;
+        }
         const std::vector<float> y(samples, samples + numSamples);
-        const Matrix chroma = chromaCqt(y, sampleRate,
-                                        static_cast<int>(p(LIBROSA_PARAM_TONNETZ_HOP_LENGTH, 512)),
-                                        12, static_cast<int>(p(LIBROSA_PARAM_TONNETZ_N_OCTAVES, 7)),
-                                        static_cast<int>(p(LIBROSA_PARAM_TONNETZ_BINS_PER_OCTAVE, 36)));
+        const Matrix chroma = chromaCqt(y, sampleRate, cqtHop, 12, nOctaves, binsPerOctave);
         if (chroma.numFrames == 0) {  // CQT basis would exceed Nyquist
             delete result;
             return nullptr;

@@ -66,6 +66,8 @@ build/cjs/AudioAnalysis/librosaFeaturesWasm.web.js
 build/cjs/AudioAnalysis/librosaFeaturesWasm.web.js.map
 build/cjs/AudioAnalysis/librosaParams.js
 build/cjs/AudioAnalysis/librosaParams.js.map
+build/cjs/AudioAnalysis/limits.js
+build/cjs/AudioAnalysis/limits.js.map
 build/cjs/AudioAnalysis/melSpectrogramWasm.js
 build/cjs/AudioAnalysis/melSpectrogramWasm.js.map
 build/cjs/AudioAnalysis/melSpectrogramWasm.web.js
@@ -74,8 +76,6 @@ build/cjs/AudioAnalysis/wasmConfig.js
 build/cjs/AudioAnalysis/wasmConfig.js.map
 build/cjs/AudioAnalysis/wasmLoader.web.js
 build/cjs/AudioAnalysis/wasmLoader.web.js.map
-build/cjs/AudioAnalysis/wasmVersion.generated.js
-build/cjs/AudioAnalysis/wasmVersion.generated.js.map
 build/cjs/AudioDeviceManager.js
 build/cjs/AudioDeviceManager.js.map
 build/cjs/AudioRecorder.provider.js
@@ -173,6 +173,8 @@ build/esm/AudioAnalysis/librosaFeaturesWasm.web.js
 build/esm/AudioAnalysis/librosaFeaturesWasm.web.js.map
 build/esm/AudioAnalysis/librosaParams.js
 build/esm/AudioAnalysis/librosaParams.js.map
+build/esm/AudioAnalysis/limits.js
+build/esm/AudioAnalysis/limits.js.map
 build/esm/AudioAnalysis/melSpectrogramWasm.js
 build/esm/AudioAnalysis/melSpectrogramWasm.js.map
 build/esm/AudioAnalysis/melSpectrogramWasm.web.js
@@ -181,8 +183,6 @@ build/esm/AudioAnalysis/wasmConfig.js
 build/esm/AudioAnalysis/wasmConfig.js.map
 build/esm/AudioAnalysis/wasmLoader.web.js
 build/esm/AudioAnalysis/wasmLoader.web.js.map
-build/esm/AudioAnalysis/wasmVersion.generated.js
-build/esm/AudioAnalysis/wasmVersion.generated.js.map
 build/esm/AudioDeviceManager.js
 build/esm/AudioDeviceManager.js.map
 build/esm/AudioRecorder.provider.js
@@ -280,6 +280,8 @@ build/types/AudioAnalysis/librosaFeaturesWasm.web.d.ts
 build/types/AudioAnalysis/librosaFeaturesWasm.web.d.ts.map
 build/types/AudioAnalysis/librosaParams.d.ts
 build/types/AudioAnalysis/librosaParams.d.ts.map
+build/types/AudioAnalysis/limits.d.ts
+build/types/AudioAnalysis/limits.d.ts.map
 build/types/AudioAnalysis/melSpectrogramWasm.d.ts
 build/types/AudioAnalysis/melSpectrogramWasm.d.ts.map
 build/types/AudioAnalysis/melSpectrogramWasm.web.d.ts
@@ -288,8 +290,6 @@ build/types/AudioAnalysis/wasmConfig.d.ts
 build/types/AudioAnalysis/wasmConfig.d.ts.map
 build/types/AudioAnalysis/wasmLoader.web.d.ts
 build/types/AudioAnalysis/wasmLoader.web.d.ts.map
-build/types/AudioAnalysis/wasmVersion.generated.d.ts
-build/types/AudioAnalysis/wasmVersion.generated.d.ts.map
 build/types/AudioDeviceManager.d.ts
 build/types/AudioDeviceManager.d.ts.map
 build/types/AudioRecorder.provider.d.ts

@@ -9,6 +9,11 @@ export async function computeLibrosaFeaturesWasm(
     params: number[]
 ): Promise<{ stftFrames: number; features: (RawLibrosaFeature | null)[] }> {
     const Module = (await getWasmModule()) as LibrosaFeaturesWasmModule
+    if (typeof Module._librosa_features_compute !== 'function') {
+        throw new Error(
+            'The loaded audio-studio WASM predates extractLibrosaFeatures. Serve the mel-spectrogram.js shipped with this package version and call setMelSpectrogramWasmUrl().'
+        )
+    }
     const samplesPtr = Module._malloc(samples.length * 4)
     const paramsPtr = Module._malloc(params.length * 4)
     let result = 0

@@ -1,6 +1,15 @@
-// WASM_VERSION is generated from package.json (scripts/write-wasm-version.js)
-// at build/typecheck/test time and again by `prepack` after the release bump.
-import { WASM_VERSION } from './wasmVersion.generated'
+// The default CDN URL uses the installed package's own version, read at runtime.
+// Bundlers resolve this single static path from build/{cjs,esm}/AudioAnalysis,
+// three levels below package.json (src/ is only used by unit tests).
+function readPackageVersion(): string {
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        return require('../../../package.json').version
+    } catch {
+        return 'latest'
+    }
+}
+const WASM_VERSION: string = readPackageVersion()
 
 // jsDelivr syncs from npm automatically within ~5 min of publish.
 // GitHub release fallback (attach mel-spectrogram.js as a release asset):

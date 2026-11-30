@@ -989,22 +989,16 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
                         throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "params is required"])
                     }
 
-                    let audioData = try loadAudioFile(fileUri)
-                    let sampleRate = audioData.sampleRate
-                    var samples = audioData.samples
-                    switch BridgedNarrowing.timeRange(
+                    guard let maxDurationMs = bridgedFiniteDouble(options, "maxDurationMs"), maxDurationMs > 0 else {
+                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "maxDurationMs is required"])
+                    }
+                    // Mono mix of the requested range at the file's own rate (librosa.load(sr=None)).
+                    let (samples, sampleRate) = try loadMonoAudioRange(
+                        fileUri,
                         startMs: bridgedFiniteDouble(options, "startTimeMs"),
                         endMs: bridgedFiniteDouble(options, "endTimeMs"),
-                        sampleRate: Double(sampleRate),
-                        availableSamples: samples.count
-                    ) {
-                    case .whole:
-                        break
-                    case .samples(let startSample, let endSample):
-                        samples = Array(samples[startSample..<endSample])
-                    case .invalid(let reason):
-                        throw NSError(domain: "AudioStudio", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid time range: \(reason)"])
-                    }
+                        maxDurationMs: maxDurationMs
+                    )
 
                     let result = samples.withUnsafeBufferPointer { bufferPtr -> [AnyHashable: Any]? in
                         guard let baseAddress = bufferPtr.baseAddress else { return nil }

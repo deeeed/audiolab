@@ -1,4 +1,7 @@
-import type { ExtractLibrosaFeaturesOptions } from './AudioAnalysis.types'
+import type {
+    ExtractLibrosaFeaturesOptions,
+    LibrosaAggregate,
+} from './AudioAnalysis.types'
 
 /**
  * Index order of the flat params array (mirrors `LibrosaParam` in
@@ -39,7 +42,7 @@ export type LibrosaFeatureName = (typeof LIBROSA_FEATURES)[number]
 
 /** Resolves options to the flat params array, applying librosa defaults. */
 export function buildLibrosaParams(
-    options: ExtractLibrosaFeaturesOptions
+    options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
 ): number[] {
     const nFft = options.nFft ?? 2048
     const { mfcc, melSpectrogram, chromaStft, spectralContrast, tonnetz } =

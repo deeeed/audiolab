@@ -166,6 +166,8 @@ void powerToDb(Matrix& power, double amin, double topDb) {
 Matrix mfcc(const Matrix& stftMag, int sampleRate, int nFft, int nMfcc, int nMels,
             double fmin, double fmax) {
     Matrix logMel = melSpectrogram(stftMag, sampleRate, nFft, nMels, fmin, fmax);
+    // librosa slices an n_mels-point DCT, so it returns at most n_mels coefficients.
+    nMfcc = std::min(nMfcc, nMels);
     powerToDb(logMel);
 
     // DCT-II with norm="ortho" along the mel axis, keep the first nMfcc.
@@ -403,14 +405,19 @@ Matrix spectralContrast(const Matrix& stftMag, int sampleRate, int nFft, int nBa
                 last = k;
             }
         }
-        if (first < 0) continue;
+        if (first < 0) return Matrix{};  // librosa raises IndexError here
         int lo = first, hi = last;    // inclusive selection
         if (b > 0) lo = first - 1;
         if (b == nBands) hi = numBins - 1;
         const int count = hi - lo + 1;  // np.sum(current_band)
         int used = count;
         if (b < nBands) used -= 1;      // sub_band[..., :-1, :]
-        const int q = std::max(1, static_cast<int>(std::nearbyint(quantile * count)));
+        // A band with no bins (e.g. low sample rate / tiny nFft) has no peak or
+        // valley; librosa yields NaN there, we reject the parameters instead.
+        if (used <= 0) return Matrix{};
+        // numpy slicing clamps [:q] / [-q:] to the band size.
+        const int q = std::min(
+            used, std::max(1, static_cast<int>(std::nearbyint(quantile * count))));
 
         sub.resize(used);
         for (int t = 0; t < numFrames; ++t) {

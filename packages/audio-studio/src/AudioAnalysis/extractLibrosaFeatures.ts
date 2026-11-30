@@ -13,6 +13,7 @@ import {
     RawLibrosaFeature,
     shapeFeature,
 } from './librosaParams'
+import { MAX_DURATION_MS } from './limits'
 import { cleanNativeOptions } from '../utils/cleanNativeOptions'
 import { getWavFileInfo } from '../utils/getWavFileInfo'
 
@@ -41,9 +42,17 @@ function toResult<A extends LibrosaAggregate>(
     return result
 }
 
+function assertDuration(durationMs: number) {
+    if (durationMs > MAX_DURATION_MS) {
+        throw new Error(
+            `Audio range is ${Math.round(durationMs)} ms; at most ${MAX_DURATION_MS} ms can be analysed per call. Pass startTimeMs/endTimeMs.`
+        )
+    }
+}
+
 /** Decode to mono float PCM at the file's own sample rate (web). */
 async function decodeWeb(
-    options: ExtractLibrosaFeaturesOptions
+    options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
 ): Promise<{ samples: Float32Array; sampleRate: number }> {
     let encoded = options.arrayBuffer
     if (!encoded) {
@@ -57,15 +66,18 @@ async function decodeWeb(
         encoded = await response.arrayBuffer()
     }
 
-    // Browsers resample to the AudioContext rate; decode WAV at its own rate so
-    // samples match librosa.load(sr=None) exactly.
-    let sampleRate: number | undefined
+    // Browsers resample decoded audio to the AudioContext rate and cannot report
+    // a compressed file's source rate, so only WAV (whose header gives the rate)
+    // keeps the no-resampling contract.
+    let sampleRate: number
     try {
         sampleRate = (await getWavFileInfo(encoded)).sampleRate
     } catch {
-        sampleRate = undefined // not a WAV: use the context's default rate
+        throw new Error(
+            'extractLibrosaFeatures on web supports WAV input only; convert other formats to WAV first'
+        )
     }
-    const ctx = new AudioContext(sampleRate ? { sampleRate } : undefined)
+    const ctx = new AudioContext({ sampleRate })
     try {
         const buffer = await ctx.decodeAudioData(encoded.slice(0))
         const channels = buffer.numberOfChannels
@@ -86,6 +98,7 @@ async function decodeWeb(
         if (start < 0 || start >= end) {
             throw new Error('Invalid time range')
         }
+        assertDuration(((end - start) / rate) * 1000)
         return { samples: mono.subarray(start, end), sampleRate: rate }
     } finally {
         await ctx.close()
@@ -93,11 +106,13 @@ async function decodeWeb(
 }
 
 /**
- * Computes librosa-compatible audio features (frame means) on device.
+ * Computes librosa-compatible audio features on device, as frame means
+ * (`aggregate: 'mean'`, default) or per frame (`aggregate: 'none'`).
  *
  * Uses the same C++ implementation on all platforms (native on iOS/Android,
  * WASM on web). Results match librosa 0.11 to float precision; see
- * cpp/tests/librosa_parity_test.cpp.
+ * cpp/tests/librosa_parity_test.cpp. At most {@link MAX_DURATION_MS} of audio
+ * is analysed per call; web accepts WAV input only.
  */
 export async function extractLibrosaFeatures<
     A extends LibrosaAggregate = 'mean',
@@ -134,6 +149,7 @@ export async function extractLibrosaFeatures<
             fileUri: options.fileUri,
             startTimeMs: options.startTimeMs,
             endTimeMs: options.endTimeMs,
+            maxDurationMs: MAX_DURATION_MS,
             params,
         })
     )

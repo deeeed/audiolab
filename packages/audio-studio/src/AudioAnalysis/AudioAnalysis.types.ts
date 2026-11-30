@@ -302,16 +302,15 @@ export type LibrosaAggregate = 'mean' | 'none'
  *
  * Audio is decoded at the file's own sample rate and mixed to mono, like
  * `librosa.load(path, sr=None)`; it is never resampled. Check
- * `result.sampleRate` if your model expects a specific rate.
+ * `result.sampleRate` if your model expects a specific rate. At most
+ * `MAX_DURATION_MS` (30 s) is analysed per call; web accepts WAV only.
  *
  * Fixed (librosa defaults, not configurable): Hann window, `center=True` with
  * zero padding, Slaney mel scale and norm, `power_to_db(ref=1, amin=1e-10,
  * top_db=80)` for MFCC, DCT-II `norm='ortho'`, chroma tuning estimated with
  * `piptrack`, and tonnetz computed from `chroma_cqt` (C1, filter_scale=1).
  */
-export interface ExtractLibrosaFeaturesOptions<
-    A extends LibrosaAggregate = LibrosaAggregate,
-> {
+interface ExtractLibrosaFeaturesBaseOptions {
     /** Path or URL of the audio file. */
     fileUri?: string
     /** Raw encoded audio (web only). */
@@ -324,11 +323,6 @@ export interface ExtractLibrosaFeaturesOptions<
     winLength?: number
     startTimeMs?: number
     endTimeMs?: number
-    /**
-     * `'mean'` (default): one value per bin, `np.mean(X, axis=1)`.
-     * `'none'`: every frame, `X.T` (`[frame][bin]`).
-     */
-    aggregate?: A
     /** Features to compute; omitted features are skipped. */
     features: {
         /** `librosa.feature.mfcc(n_mfcc=20, n_mels=128, fmin=0, fmax=sr/2)` */
@@ -349,6 +343,15 @@ export interface ExtractLibrosaFeaturesOptions<
     }
     logger?: ConsoleLike
 }
+
+/**
+ * `aggregate: 'mean'` (default) returns one value per bin (`np.mean(X, axis=1)`);
+ * `aggregate: 'none'` returns every frame (`X.T`, `[frame][bin]`) and must be
+ * passed explicitly so the result type always matches the runtime shape.
+ */
+export type ExtractLibrosaFeaturesOptions<A extends LibrosaAggregate = 'mean'> =
+    ExtractLibrosaFeaturesBaseOptions &
+        (A extends 'none' ? { aggregate: 'none' } : { aggregate?: 'mean' })
 
 /** A feature value: one vector (`'mean'`) or a `[frame][bin]` matrix (`'none'`). */
 export type LibrosaFeatureValue<A extends LibrosaAggregate> = A extends 'none'

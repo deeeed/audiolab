@@ -100,7 +100,10 @@ bool compare(const std::string& fixture, const Check& c, const std::vector<doubl
         const double err = std::fabs(actual[i] - expected[i]);
         const double allowed = c.absTol + c.relTol * std::fabs(expected[i]);
         maxAbs = std::max(maxAbs, err);
-        const double ratio = err / allowed;
+        // Non-finite values always fail; zero tolerance means exact equality.
+        const double ratio = !std::isfinite(actual[i])  ? INFINITY
+                             : allowed == 0.0          ? (err == 0.0 ? 0.0 : INFINITY)
+                                                       : err / allowed;
         if (ratio > worstRatio) {
             worstRatio = ratio;
             worstIdx = i;
@@ -210,7 +213,34 @@ int main(int argc, char** argv) {
         pCustomFrames[LIBROSA_PARAM_AGGREGATE_MEAN] = 0;
         viaBridge(y, pCustomFrames, LIBROSA_FEATURE_TONNETZ, &customTonnetzFrames);
 
+        auto pWideMfcc = baseParams(true);
+        pWideMfcc[LIBROSA_PARAM_MFCC_N_MFCC] = 40;
+        pWideMfcc[LIBROSA_PARAM_MFCC_N_MELS] = 32;
+
+        // Invalid parameters must be rejected (NULL), never read out of bounds.
+        auto rejects = [&](std::vector<float> params, const char* what) {
+            params.resize(LIBROSA_PARAM_COUNT, NAN);
+            LibrosaFeaturesResult* r = librosa_features_compute(
+                y.data(), static_cast<int>(y.size()), kSr, params.data(), LIBROSA_PARAM_COUNT);
+            const bool ok = r == nullptr;
+            if (r) librosa_features_free(r);
+            std::printf("  %s rejects %s\n", ok ? "ok  " : "FAIL", what);
+            return ok;
+        };
+        auto pEmptyBand = baseParams(true);
+        pEmptyBand[LIBROSA_PARAM_N_FFT] = 128;  // 125 Hz bins: first contrast band is DC only
+        pEmptyBand[LIBROSA_PARAM_HOP_LENGTH] = 32;
+        pEmptyBand[LIBROSA_PARAM_WIN_LENGTH] = 128;
+        pEmptyBand[LIBROSA_PARAM_CONTRAST_N_BANDS] = 6;
+        pEmptyBand[LIBROSA_PARAM_CONTRAST_FMIN] = 100;
+        auto pBadCqt = baseParams(true);
+        pBadCqt[LIBROSA_PARAM_TONNETZ] = 1;
+        pBadCqt[LIBROSA_PARAM_TONNETZ_BINS_PER_OCTAVE] = 8;
+        allOk &= rejects(pEmptyBand, "an empty spectral contrast band");
+        allOk &= rejects(pBadCqt, "tonnetz bins_per_octave=8");
+
         std::map<std::string, std::vector<double>> actual = {
+            {"mfcc40_nmels32_mean", viaBridge(y, pWideMfcc, LIBROSA_FEATURE_MFCC)},
             {"mel_fmin300_fmax6000_mean", viaBridge(y, pMel, LIBROSA_FEATURE_MEL_SPECTROGRAM)},
             {"mfcc13_fmin300_fmax6000_mean", viaBridge(y, pMfcc, LIBROSA_FEATURE_MFCC)},
             {"contrast_q005_mean", viaBridge(y, pContrast, LIBROSA_FEATURE_SPECTRAL_CONTRAST)},
@@ -235,6 +265,7 @@ int main(int argc, char** argv) {
         };
         (void)mfccFrames;
         const std::vector<Check> checks = {
+            {"mfcc40_nmels32_mean", 1e-3, 1e-4},
             {"mel_fmin300_fmax6000_mean", 1e-8, 1e-4},
             {"mfcc13_fmin300_fmax6000_mean", 1e-3, 1e-4},
             {"contrast_q005_mean", 1e-2, 1e-4},

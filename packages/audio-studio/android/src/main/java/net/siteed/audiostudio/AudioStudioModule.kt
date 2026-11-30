@@ -50,6 +50,20 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
+    /** Duration of an audio file in ms, read from its metadata without decoding. */
+    private fun audioDurationMs(fileUri: String): Long {
+        val context = appContext.reactContext ?: throw IllegalStateException("React context not available")
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, android.net.Uri.parse(fileUri))
+            return retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?: throw IllegalStateException("Unknown audio duration")
+        } finally {
+            retriever.release()
+        }
+    }
+
     override fun definition() = ModuleDefinition {
         // The module will be accessible from `requireNativeModule('AudioStudio')` in JavaScript.
         Name("AudioStudio")
@@ -694,16 +708,22 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
                         ?.map { (it as? Number)?.toFloat() ?: Float.NaN }
                         ?.toFloatArray()
                         ?: throw IllegalArgumentException("params is required")
-                    val startTimeMs = (options["startTimeMs"] as? Number)?.toLong()
-                    val endTimeMs = (options["endTimeMs"] as? Number)?.toLong()
+                    val maxDurationMs = (options["maxDurationMs"] as? Number)?.toLong()
+                        ?: throw IllegalArgumentException("maxDurationMs is required")
+
+                    // Each bound applies on its own; the range is checked before decoding.
+                    val totalMs = audioDurationMs(fileUri)
+                    val startMs = (options["startTimeMs"] as? Number)?.toLong() ?: 0L
+                    val endMs = ((options["endTimeMs"] as? Number)?.toLong() ?: totalMs).coerceAtMost(totalMs)
+                    require(startMs in 0 until endMs) { "Invalid time range" }
+                    require(endMs - startMs <= maxDurationMs) {
+                        "Audio range is ${endMs - startMs} ms; at most $maxDurationMs ms can be analysed per call. Pass startTimeMs/endTimeMs."
+                    }
 
                     // Decode at the file's own sample rate, mono, 16-bit (like librosa.load(sr=None)).
                     val config = DecodingConfig(targetSampleRate = null, targetChannels = 1, targetBitDepth = 16)
-                    val audioData = if (startTimeMs != null && endTimeMs != null) {
-                        audioProcessor.loadAudioRange(fileUri, startTimeMs, endTimeMs, config)
-                    } else {
-                        audioProcessor.loadAudioFromAnyFormat(fileUri, config)
-                    } ?: throw IllegalStateException("Failed to load audio data")
+                    val audioData = audioProcessor.loadAudioRange(fileUri, startMs, endMs, config)
+                        ?: throw IllegalStateException("Failed to load audio data")
 
                     val result = audioProcessor.computeLibrosaFeatures(audioData, params)
                         ?: throw IllegalArgumentException("Invalid parameters or audio too short for feature extraction")
