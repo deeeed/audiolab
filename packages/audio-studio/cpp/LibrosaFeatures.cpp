@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
+#include <cstdint>
 
 #include "kiss_fft/kiss_fftr.h"
 
@@ -441,6 +443,322 @@ Matrix spectralContrast(const Matrix& stftMag, int sampleRate, int nFft, int nBa
     out.numBins = nOut;
     out.data.resize(static_cast<size_t>(numFrames) * nOut);
     for (size_t i = 0; i < out.data.size(); ++i) out.data[i] = static_cast<float>(peak[i] - valley[i]);
+    return out;
+}
+
+namespace {
+
+double besselI0(double x) {
+    double sum = 1.0, term = 1.0;
+    const double q = x * x / 4.0;
+    for (int k = 1; k < 64; ++k) {
+        term *= q / (static_cast<double>(k) * k);
+        sum += term;
+        if (term < sum * 1e-17) break;
+    }
+    return sum;
+}
+
+// Linear-phase low-pass for 2:1 decimation, matching soxr "HQ" specification:
+// passband edge 0.913 and stopband edge 1.0 of the output Nyquist, ~125 dB.
+const std::vector<double>& halfbandFilter() {
+    static const std::vector<double> taps = [] {
+        const double passEnd = 0.913, stopBegin = 1.0, attenuationDb = 125.0;
+        const double fc = 0.25 * (passEnd + stopBegin) / 2.0;    // cycles/sample (input)
+        const double transition = 0.25 * (stopBegin - passEnd);  // cycles/sample (input)
+        const double beta = 0.1102 * (attenuationDb - 8.7);
+        int n = static_cast<int>(
+            std::ceil((attenuationDb - 7.95) / (2.285 * 2.0 * kPi * transition)));
+        const int half = n / 2 + 1;
+        std::vector<double> h(2 * half + 1);
+        double sum = 0.0;
+        for (int k = -half; k <= half; ++k) {
+            const double x = 2.0 * fc * k;
+            const double sinc = k == 0 ? 1.0 : std::sin(kPi * x) / (kPi * x);
+            const double r = static_cast<double>(k) / half;
+            const double kaiser = besselI0(beta * std::sqrt(std::max(0.0, 1.0 - r * r))) /
+                                  besselI0(beta);
+            h[k + half] = 2.0 * fc * sinc * kaiser;
+            sum += h[k + half];
+        }
+        for (double& v : h) v /= sum;  // unity DC gain
+        return h;
+    }();
+    return taps;
+}
+
+// Wavelet basis for one octave, already FFT'd, scaled and sparsified
+// (librosa __vqt_filter_fft with hop_length=None). Rows are [nFft/2 + 1] bins.
+struct OctaveBasis {
+    int nFft = 0;
+    std::vector<std::vector<std::complex<float>>> rows;
+};
+
+OctaveBasis vqtFilterFft(double sr, const std::vector<double>& freqs,
+                         const std::vector<double>& alpha, double sparsity) {
+    const size_t n = freqs.size();
+    std::vector<double> lengths(n);
+    double maxLen = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        lengths[i] = (1.0 / alpha[i]) * sr / freqs[i];  // filter_scale=1, gamma=0
+        maxLen = std::max(maxLen, lengths[i]);
+    }
+    OctaveBasis out;
+    out.nFft = static_cast<int>(std::pow(2.0, std::ceil(std::log2(maxLen))));
+    const int nFft = out.nFft;
+    const int numBins = nFft / 2 + 1;
+
+    std::vector<kiss_fft_cpx> timeBuf(nFft), freqBuf(nFft);
+    kiss_fft_cfg cfg = kiss_fft_alloc(nFft, 0, nullptr, nullptr);
+    out.rows.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+        const double ilen = lengths[i];
+        const long start = static_cast<long>(std::floor(-ilen / 2.0));
+        const long stop = static_cast<long>(std::floor(ilen / 2.0));
+        const int len = static_cast<int>(stop - start);
+        // phasor * periodic hann(len), L1-normalized, then complex64.
+        std::vector<std::complex<double>> sig(len);
+        double l1 = 0.0;
+        for (int j = 0; j < len; ++j) {
+            const double angle = static_cast<double>(start + j) * 2.0 * kPi * freqs[i] / sr;
+            const double w = 0.5 - 0.5 * std::cos(2.0 * kPi * j / len);
+            sig[j] = std::complex<double>(std::cos(angle), std::sin(angle)) * w;
+            l1 += std::abs(sig[j]);
+        }
+        const double scale = ilen / nFft;  // basis *= lengths / n_fft
+        const int lpad = (nFft - len) / 2;
+        for (int j = 0; j < nFft; ++j) timeBuf[j].r = timeBuf[j].i = 0.0f;
+        for (int j = 0; j < len; ++j) {
+            const std::complex<float> v(static_cast<float>(sig[j].real() / l1),
+                                        static_cast<float>(sig[j].imag() / l1));
+            timeBuf[lpad + j].r = static_cast<float>(v.real() * scale);
+            timeBuf[lpad + j].i = static_cast<float>(v.imag() * scale);
+        }
+        kiss_fft(cfg, timeBuf.data(), freqBuf.data());
+
+        // util.sparsify_rows(quantile=sparsity).
+        std::vector<double> mags(numBins);
+        double norm = 0.0;
+        for (int k = 0; k < numBins; ++k) {
+            mags[k] = std::hypot(static_cast<double>(freqBuf[k].r), static_cast<double>(freqBuf[k].i));
+            norm += mags[k];
+        }
+        std::vector<double> sorted = mags;
+        std::sort(sorted.begin(), sorted.end());
+        double cumulative = 0.0;
+        double thresholdMag = sorted[0];
+        for (int k = 0; k < numBins; ++k) {
+            cumulative += sorted[k] / norm;
+            if (!(cumulative < sparsity)) {
+                thresholdMag = sorted[k];
+                break;
+            }
+        }
+        out.rows[i].assign(numBins, std::complex<float>(0.0f, 0.0f));
+        for (int k = 0; k < numBins; ++k) {
+            if (mags[k] >= thresholdMag) {
+                out.rows[i][k] = std::complex<float>(freqBuf[k].r, freqBuf[k].i);
+            }
+        }
+    }
+    kiss_fft_free(cfg);
+    return out;
+}
+
+}  // namespace
+
+std::vector<float> downsampleBy2(const std::vector<float>& y) {
+    const std::vector<double>& h = halfbandFilter();
+    const int half = static_cast<int>(h.size() / 2);
+    const long n = static_cast<long>(y.size());
+    const long m = (n + 1) / 2;  // ceil(n * 0.5)
+    const double gain = std::sqrt(2.0);  // scale=True: y_hat /= sqrt(1/2)
+    std::vector<float> out(m);
+    for (long j = 0; j < m; ++j) {
+        double acc = 0.0;
+        const long center = 2 * j;
+        const long kLo = std::max<long>(-half, center - (n - 1));
+        const long kHi = std::min<long>(half, center);
+        for (long k = kLo; k <= kHi; ++k) acc += h[k + half] * y[center - k];
+        out[j] = static_cast<float>(acc * gain);
+    }
+    return out;
+}
+
+Matrix cqtMagnitude(const std::vector<float>& y, int sampleRate, int hopLength, double fmin,
+                    int nBins, int binsPerOctave, bool tuningIsKnown, double tuning) {
+    if (fmin <= 0) fmin = 32.70319566257483;  // note_to_hz("C1")
+    if (!tuningIsKnown) {
+        // estimate_tuning(y=y, sr, bins_per_octave): piptrack on |stft| with
+        // n_fft=2048, hop=512, win=2048.
+        const Matrix mag = stftMagnitude(y.data(), y.size(), SpectrogramConfig{sampleRate, 2048, 512, 2048});
+        tuning = estimateTuning(mag, sampleRate, 2048, binsPerOctave);
+    }
+    const int nOctaves = static_cast<int>(std::ceil(static_cast<double>(nBins) / binsPerOctave));
+    const int nFilters = std::min(binsPerOctave, nBins);
+    const double fminTuned = fmin * std::pow(2.0, tuning / binsPerOctave);
+
+    std::vector<double> freqs(nBins);
+    for (int k = 0; k < nBins; ++k) {
+        freqs[k] = fminTuned * std::pow(2.0, static_cast<double>(k) / binsPerOctave);
+    }
+    // filters._relative_bandwidth
+    std::vector<double> alpha(nBins);
+    {
+        std::vector<double> bpo(nBins);
+        std::vector<double> logf(nBins);
+        for (int k = 0; k < nBins; ++k) logf[k] = std::log2(freqs[k]);
+        bpo[0] = 1.0 / (logf[1] - logf[0]);
+        bpo[nBins - 1] = 1.0 / (logf[nBins - 1] - logf[nBins - 2]);
+        for (int k = 1; k < nBins - 1; ++k) bpo[k] = 2.0 / (logf[k + 1] - logf[k - 1]);
+        for (int k = 0; k < nBins; ++k) {
+            const double p = std::pow(2.0, 2.0 / bpo[k]);
+            alpha[k] = (p - 1.0) / (p + 1.0);
+        }
+    }
+    // No early downsampling is needed when the top filter cutoff is close to
+    // Nyquist; that is the case for the supported configurations (see test).
+
+    std::vector<std::vector<std::vector<std::complex<float>>>> responses;  // [octave][bin][frame]
+    std::vector<float> myY = y;
+    double mySr = sampleRate;
+    int myHop = hopLength;
+    for (int oct = 0; oct < nOctaves; ++oct) {
+        const int hi = nBins - nFilters * oct;
+        const int lo = std::max(0, hi - nFilters);
+        std::vector<double> freqsOct(freqs.begin() + lo, freqs.begin() + hi);
+        std::vector<double> alphaOct(alpha.begin() + lo, alpha.begin() + hi);
+        OctaveBasis basis = vqtFilterFft(mySr, freqsOct, alphaOct, 0.01);
+        const float rateScale = static_cast<float>(std::sqrt(sampleRate / mySr));
+
+        // __cqt_response: stft(window="ones", center=True, pad_mode="constant").
+        const int nFft = basis.nFft;
+        const int numBins = nFft / 2 + 1;
+        const size_t pad = static_cast<size_t>(nFft / 2);
+        const size_t padded = myY.size() + 2 * pad;
+        const int frames = padded < static_cast<size_t>(nFft) ? 0 : static_cast<int>(1 + (padded - nFft) / myHop);
+        kiss_fftr_cfg cfg = kiss_fftr_alloc(nFft, 0, nullptr, nullptr);
+        std::vector<kiss_fft_scalar> frame(nFft);
+        std::vector<kiss_fft_cpx> spec(numBins);
+        std::vector<std::vector<std::complex<float>>> resp(basis.rows.size(),
+                                                           std::vector<std::complex<float>>(frames));
+        for (int t = 0; t < frames; ++t) {
+            const long start = static_cast<long>(t) * myHop - static_cast<long>(pad);
+            for (int i = 0; i < nFft; ++i) {
+                const long idx = start + i;
+                frame[i] = (idx >= 0 && idx < static_cast<long>(myY.size())) ? myY[idx] : 0.0f;
+            }
+            kiss_fftr(cfg, frame.data(), spec.data());
+            for (size_t b = 0; b < basis.rows.size(); ++b) {
+                std::complex<double> acc(0.0, 0.0);
+                const auto& row = basis.rows[b];
+                for (int k = 0; k < numBins; ++k) {
+                    if (row[k] == std::complex<float>(0.0f, 0.0f)) continue;
+                    acc += std::complex<double>(row[k]) * std::complex<double>(spec[k].r, spec[k].i);
+                }
+                resp[b][t] = std::complex<float>(acc * static_cast<double>(rateScale));
+            }
+        }
+        kiss_fftr_free(cfg);
+        responses.push_back(std::move(resp));
+
+        if (myHop % 2 == 0) {
+            myHop /= 2;
+            mySr /= 2.0;
+            myY = downsampleBy2(myY);
+        }
+    }
+
+    // __trim_stack: octave 0 holds the top bins.
+    int maxCol = INT32_MAX;
+    for (const auto& r : responses) maxCol = std::min(maxCol, static_cast<int>(r[0].size()));
+    Matrix out;
+    out.numFrames = maxCol;
+    out.numBins = nBins;
+    out.data.assign(static_cast<size_t>(maxCol) * nBins, 0.0f);
+    int end = nBins;
+    for (const auto& r : responses) {
+        const int nOct = static_cast<int>(r.size());
+        const int count = std::min(end, nOct);
+        for (int b = 0; b < count; ++b) {
+            const int dstBin = end - count + b;
+            const auto& src = r[nOct - count + b];
+            // scale=True: divide by sqrt(filter length at the original rate).
+            const double len = (1.0 / alpha[dstBin]) * sampleRate / freqs[dstBin];
+            const double s = 1.0 / std::sqrt(len);
+            for (int t = 0; t < maxCol; ++t) {
+                out.data[static_cast<size_t>(t) * nBins + dstBin] =
+                    static_cast<float>(std::abs(std::complex<double>(src[t])) * s);
+            }
+        }
+        end -= nOct;
+    }
+    return out;
+}
+
+Matrix chromaCqt(const std::vector<float>& y, int sampleRate, int hopLength, int nChroma,
+                 int nOctaves, int binsPerOctave) {
+    const int nBins = nOctaves * binsPerOctave;
+    const Matrix C = cqtMagnitude(y, sampleRate, hopLength, 0.0, nBins, binsPerOctave);
+
+    // filters.cq_to_chroma with fmin=C1 (no roll) and n_merge bins per chroma,
+    // shifted by -n_merge//2 so each chroma is centred on its pitch.
+    const int nMerge = binsPerOctave / nChroma;
+    std::vector<int> chromaOf(nBins);
+    for (int b = 0; b < nBins; ++b) {
+        const int j = (b % binsPerOctave + nMerge / 2) % binsPerOctave;
+        chromaOf[b] = j / nMerge;
+    }
+    const float tiny = 1.17549435e-38f;
+    Matrix out;
+    out.numFrames = C.numFrames;
+    out.numBins = nChroma;
+    out.data.assign(static_cast<size_t>(C.numFrames) * nChroma, 0.0f);
+    std::vector<double> acc(nChroma);
+    for (int t = 0; t < C.numFrames; ++t) {
+        std::fill(acc.begin(), acc.end(), 0.0);
+        const float* c = &C.data[static_cast<size_t>(t) * nBins];
+        for (int b = 0; b < nBins; ++b) acc[chromaOf[b]] += c[b];
+        float* row = &out.data[static_cast<size_t>(t) * nChroma];
+        float maxAbs = 0.0f;
+        for (int k = 0; k < nChroma; ++k) {
+            row[k] = static_cast<float>(acc[k]);
+            maxAbs = std::max(maxAbs, std::fabs(row[k]));
+        }
+        const float length = maxAbs < tiny ? 1.0f : maxAbs;  // normalize(norm=inf)
+        for (int k = 0; k < nChroma; ++k) row[k] /= length;
+    }
+    return out;
+}
+
+Matrix tonnetzFromChroma(const Matrix& chroma) {
+    const int nChroma = chroma.numBins;
+    const double scale[6] = {7.0 / 6, 7.0 / 6, 3.0 / 2, 3.0 / 2, 2.0 / 3, 2.0 / 3};
+    const double R[6] = {1, 1, 1, 1, 0.5, 0.5};
+    std::vector<double> phi(6 * static_cast<size_t>(nChroma));
+    for (int p = 0; p < 6; ++p) {
+        for (int c = 0; c < nChroma; ++c) {
+            double v = scale[p] * (12.0 * c / nChroma);
+            if (p % 2 == 0) v -= 0.5;
+            phi[static_cast<size_t>(p) * nChroma + c] = R[p] * std::cos(kPi * v);
+        }
+    }
+    const float tiny = 1.17549435e-38f;
+    Matrix out;
+    out.numFrames = chroma.numFrames;
+    out.numBins = 6;
+    out.data.assign(static_cast<size_t>(chroma.numFrames) * 6, 0.0f);
+    for (int t = 0; t < chroma.numFrames; ++t) {
+        const float* c = &chroma.data[static_cast<size_t>(t) * nChroma];
+        double l1 = 0.0;
+        for (int k = 0; k < nChroma; ++k) l1 += std::fabs(c[k]);
+        if (l1 < tiny) l1 = 1.0;  // normalize(norm=1)
+        for (int p = 0; p < 6; ++p) {
+            double acc = 0.0;
+            for (int k = 0; k < nChroma; ++k) acc += phi[static_cast<size_t>(p) * nChroma + k] * (c[k] / l1);
+            out.data[static_cast<size_t>(t) * 6 + p] = static_cast<float>(acc);
+        }
+    }
     return out;
 }
 

@@ -144,6 +144,8 @@ int main(int argc, char** argv) {
         const Matrix chroma = audiostudio::librosa::chromaStft(mag, kSr, kNFft, 12);
         const Matrix contrast =
             audiostudio::librosa::spectralContrast(mag, kSr, kNFft, 7, 100.0);
+        const Matrix chromaCqt = audiostudio::librosa::chromaCqt(y, kSr);
+        const Matrix tonnetz = audiostudio::librosa::tonnetzFromChroma(chromaCqt);
 
         std::map<std::string, std::vector<double>> actual = {
             {"stft_frames", {static_cast<double>(mag.numFrames)}},
@@ -153,6 +155,12 @@ int main(int argc, char** argv) {
             {"tuning_stft", {audiostudio::librosa::estimateTuning(mag, kSr, kNFft, 12)}},
             {"chroma_stft_mean", audiostudio::librosa::frameMean(chroma)},
             {"contrast_mean", audiostudio::librosa::frameMean(contrast)},
+            {"tuning_cqt",
+             {audiostudio::librosa::estimateTuning(
+                 audiostudio::librosa::stftMagnitude(y.data(), y.size(), {kSr, 2048, 512, 2048}),
+                 kSr, 2048, 36)}},
+            {"chroma_cqt_mean", audiostudio::librosa::frameMean(chromaCqt)},
+            {"tonnetz_mean", audiostudio::librosa::frameMean(tonnetz)},
         };
         const std::vector<Check> checks = {
             {"stft_frames", 0.0, 0.0},
@@ -164,6 +172,9 @@ int main(int argc, char** argv) {
             // dB of near-silent bands amplifies float32-vs-float64 FFT noise
             // (kiss_fft is float32, numpy uses float64); 0.01 dB is negligible.
             {"contrast_mean", 1e-2, 1e-4},
+            {"tuning_cqt", 1e-9, 0.0},
+            {"chroma_cqt_mean", 1e-3, 1e-3},
+            {"tonnetz_mean", 1e-3, 1e-3},
         };
         for (const auto& c : checks) {
             allOk &= compare(name, c, actual[c.key], expected[c.key]);
