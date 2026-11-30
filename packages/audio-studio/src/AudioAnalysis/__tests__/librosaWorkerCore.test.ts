@@ -162,11 +162,17 @@ describe('WAV range reading', () => {
 })
 
 /** A fetch that serves `buffer`, honouring Range unless `ignoreRange`; counts body bytes. */
-function server(buffer: ArrayBuffer, ignoreRange = false) {
+function server(
+    buffer: ArrayBuffer,
+    ignoreRange = false,
+    hideTotal = false,
+    refuseRange = false
+) {
     const served = { bytes: 0, requests: 0 }
     const fetchFn: RangeFetch = async (_uri, init) => {
         served.requests++
         const range = init.headers.Range
+        if (range && refuseRange) throw new TypeError('Failed to fetch')
         const m = range && /bytes=(\d+)-(\d+)/.exec(range)
         if (!m || ignoreRange) {
             served.bytes += buffer.byteLength
@@ -178,7 +184,9 @@ function server(buffer: ArrayBuffer, ignoreRange = false) {
         return new Response(buffer.slice(start, end), {
             status: 206,
             headers: {
-                'Content-Range': `bytes ${start}-${end - 1}/${buffer.byteLength}`,
+                'Content-Range': `bytes ${start}-${end - 1}/${
+                    hideTotal ? '*' : buffer.byteLength
+                }`,
             },
         })
     }
@@ -220,6 +228,35 @@ describe('openUrlSource', () => {
             (await readWavFrames(source.read, layout, range)).byteLength
         ).toBe(16000)
         expect(served).toEqual({ bytes: big.byteLength, requests: 1 })
+    })
+
+    it('reads the whole body when the total size is hidden', async () => {
+        // An unset data size (streamed WAV) must still resolve to the real end.
+        const streamed = big.slice(0)
+        new DataView(streamed).setUint32(
+            new Uint8Array(streamed).findIndex(
+                (_, i, a) =>
+                    a[i] === 100 &&
+                    a[i + 1] === 97 &&
+                    a[i + 2] === 116 &&
+                    a[i + 3] === 97
+            ) + 4,
+            0,
+            true
+        )
+        const { fetchFn, served } = server(streamed, false, true)
+        const source = await openUrlSource('https://x/a.wav', fetchFn)
+        const layout = await readWavLayout(source.read, source.byteLength)
+        const range = wavFrameRange(layout, 0, null, 30000)
+        expect(range.frameCount).toBe(160000)
+        expect(served.bytes).toBe(65536 + big.byteLength)
+    })
+
+    it('retries without Range when the ranged request is refused', async () => {
+        const { fetchFn, served } = server(big, false, false, true)
+        const source = await openUrlSource('https://x/a.wav', fetchFn)
+        expect(source.byteLength).toBe(big.byteLength)
+        expect(served.requests).toBe(2)
     })
 })
 

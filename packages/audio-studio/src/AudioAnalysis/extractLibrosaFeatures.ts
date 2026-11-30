@@ -100,8 +100,13 @@ export async function extractLibrosaFeatures(
             options.endTimeMs ?? null,
             MAX_DURATION_MS
         )
+        const bytes = await readWavFrames(read, layout, range)
+        // Duration of the complete frames actually read.
+        const frames = Math.floor(
+            bytes.byteLength / ((layout.bits / 8) * layout.channels)
+        )
         const raw = await computeLibrosaFeaturesWeb({
-            bytes: await readWavFrames(read, layout, range),
+            bytes,
             format: layout.format,
             bits: layout.bits,
             channels: layout.channels,
@@ -111,7 +116,7 @@ export async function extractLibrosaFeatures(
         return toResult(
             raw,
             layout.sampleRate,
-            (range.frameCount / layout.sampleRate) * 1000,
+            (frames / layout.sampleRate) * 1000,
             aggregate
         )
     }

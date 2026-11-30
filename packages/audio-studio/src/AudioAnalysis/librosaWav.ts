@@ -140,6 +140,14 @@ export type RangeFetch = (
     init: { headers: Record<string, string> }
 ) => Promise<Response>
 
+function blobSource(blob: Blob): WavSource {
+    return {
+        read: (offset, length) =>
+            blob.slice(offset, offset + length).arrayBuffer(),
+        byteLength: blob.size,
+    }
+}
+
 /** Header probe size: one request covers the RIFF chunks of typical files. */
 const PROBE_BYTES = 65536
 
@@ -152,23 +160,31 @@ export async function openUrlSource(
     uri: string,
     fetchFn: RangeFetch = fetch
 ): Promise<WavSource> {
-    const probe = await fetchFn(uri, {
-        headers: { Range: `bytes=0-${PROBE_BYTES - 1}` },
-    })
+    const fetchWhole = async (): Promise<WavSource> => {
+        const response = await fetchFn(uri, { headers: {} })
+        if (!response.ok) {
+            throw new Error(`Failed to fetch fileUri: ${response.statusText}`)
+        }
+        return blobSource(await response.blob())
+    }
+    let probe: Response
+    try {
+        probe = await fetchFn(uri, {
+            headers: { Range: `bytes=0-${PROBE_BYTES - 1}` },
+        })
+    } catch {
+        // e.g. a cross-origin server whose CORS policy refuses a Range header.
+        return fetchWhole()
+    }
     if (!probe.ok) {
         throw new Error(`Failed to fetch fileUri: ${probe.statusText}`)
     }
-    if (probe.status !== 206) {
-        const blob = await probe.blob()
-        return {
-            read: (offset, length) =>
-                blob.slice(offset, offset + length).arrayBuffer(),
-            byteLength: blob.size,
-        }
-    }
+    if (probe.status !== 206) return blobSource(await probe.blob())
     const total = Number(
         /\/(\d+)\s*$/.exec(probe.headers.get('Content-Range') ?? '')?.[1]
     )
+    // Range reads need the file size; a cross-origin response may hide it.
+    if (!Number.isFinite(total)) return fetchWhole()
     const head = await probe.arrayBuffer()
     return {
         read: async (offset, length) => {
@@ -185,7 +201,6 @@ export async function openUrlSource(
             }
             return response.arrayBuffer()
         },
-        // Unknown total ("bytes 0-65535/*"): bounded by the data chunk instead.
-        byteLength: Number.isFinite(total) ? total : Infinity,
+        byteLength: total,
     }
 }
