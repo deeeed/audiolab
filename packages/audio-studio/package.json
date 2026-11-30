@@ -69,6 +69,8 @@
         "!ios/AudioStudioTests/**",
         "!ios/tests",
         "!ios/tests/**",
+        "!cpp/tests",
+        "!cpp/tests/**",
         "!android/src/androidTest",
         "!android/src/androidTest/**",
         "!android/src/test",

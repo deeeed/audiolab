@@ -6,10 +6,10 @@ import {
     LIBROSA_FEATURES,
     LIBROSA_PARAMS,
     shapeFeature,
-} from './librosaParams'
+} from '../librosaParams'
 
 const header = fs.readFileSync(
-    path.join(__dirname, '../../cpp/LibrosaFeaturesBridge.h'),
+    path.join(__dirname, '../../../cpp/LibrosaFeaturesBridge.h'),
     'utf8'
 )
 
