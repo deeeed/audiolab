@@ -82,7 +82,7 @@
     ],
     "scripts": {
         "build:wasm": "bash scripts/build-wasm.sh",
-        "build": "rimraf build && yarn build:types && yarn build:cjs && yarn build:esm && yarn build:plugin && cp -r prebuilt/ build/cjs/prebuilt && cp -r prebuilt/ build/esm/prebuilt",
+        "build": "node scripts/write-wasm-version.js && rimraf build && yarn build:types && yarn build:cjs && yarn build:esm && yarn build:plugin && cp -r prebuilt/ build/cjs/prebuilt && cp -r prebuilt/ build/esm/prebuilt",
         "build:cjs": "tsc -p tsconfig.cjs.json",
         "build:esm": "tsc -p tsconfig.esm.json",
         "build:types": "tsc -p tsconfig.types.json",
@@ -92,7 +92,7 @@
         "clean": "expo-module clean && rimraf build plugin/build",
         "lint": "expo-module lint",
         "lint:fix": "expo-module lint --fix",
-        "test": "expo-module test",
+        "test": "node scripts/write-wasm-version.js && expo-module test",
         "test:plugin": "jest --runInBand plugin/src/index.test.ts",
         "test:android": "yarn test:android:unit && yarn test:android:instrumented",
         "test:android:unit": "cd ../../apps/playground/android && ./gradlew :siteed-audio-studio:test",
@@ -100,7 +100,7 @@
         "test:android:unit:watch": "cd ../../apps/playground/android && ./gradlew :siteed-audio-studio:test --continuous",
         "test:ios": "xcodebuild test -scheme AudioStudio-Package -destination \"platform=iOS Simulator,name=${IOS_SIMULATOR:-audiolab-1}\"",
         "test:coverage": "cd ../../apps/playground/android && ./gradlew :siteed-audio-studio:jacocoTestReport",
-        "typecheck": "tsc --noEmit",
+        "typecheck": "node scripts/write-wasm-version.js && tsc --noEmit",
         "docgen": "typedoc src/index.ts --plugin typedoc-plugin-markdown --readme none --out ../../documentation_site/docs/api-reference/API && node ../../scripts/escape-mdx-generics.js ../../documentation_site/docs/api-reference",
         "prepare": "yarn build && node -e \"require('fs').renameSync('./plugin/build/index.d.ts', './plugin/build/index.d.cts')\"",
         "prepublishOnly.disabled": "expo-module prepublishOnly",
@@ -118,7 +118,8 @@
         "android:device": "cd ../../apps/playground && yarn android:device",
         "android:device:launch": "cd ../../apps/playground && yarn android:device:launch",
         "summarize:stream-long": "node scripts/summarize-stream-long.mjs",
-        "test:ios:build": "cd ../../apps/playground/ios && xcodebuild -workspace AudioDevPlayground.xcworkspace -scheme AudioDevPlayground -destination 'generic/platform=iOS Simulator' build"
+        "test:ios:build": "cd ../../apps/playground/ios && xcodebuild -workspace AudioDevPlayground.xcworkspace -scheme AudioDevPlayground -destination 'generic/platform=iOS Simulator' build",
+        "prepack": "yarn prepare"
     },
     "devDependencies": {
         "@expo/config-plugins": "~58.0.11",

@@ -1,6 +1,7 @@
-// Version is inlined here — keep in sync with package.json when releasing.
-// The publish.sh script should bump this string alongside package.json.
-const WASM_VERSION = '3.0.2'
+// WASM_VERSION is generated from package.json (scripts/write-wasm-version.js)
+// at build/typecheck/test time and again by `prepack` after the release bump.
+import { WASM_VERSION } from './wasmVersion.generated'
+
 // jsDelivr syncs from npm automatically within ~5 min of publish.
 // GitHub release fallback (attach mel-spectrogram.js as a release asset):
 //   https://github.com/deeeed/audiolab/releases/download/@siteed/audio-studio@VERSION/mel-spectrogram.js
