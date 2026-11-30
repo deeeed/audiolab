@@ -1,10 +1,10 @@
 // The default CDN URL uses the installed package's own version, read at runtime.
-// Bundlers resolve this single static path from build/{cjs,esm}/AudioAnalysis,
-// three levels below package.json (src/ is only used by unit tests).
+// A self-reference by package name resolves the same from build/ (published
+// package) and src/ (workspace apps and unit tests).
 function readPackageVersion(): string {
     try {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        return require('../../../package.json').version
+        return require('@siteed/audio-studio/package.json').version
     } catch {
         return 'latest'
     }

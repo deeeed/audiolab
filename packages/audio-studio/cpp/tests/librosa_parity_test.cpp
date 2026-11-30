@@ -190,6 +190,10 @@ int main(int argc, char** argv) {
         pContrast[LIBROSA_PARAM_CONTRAST_N_BANDS] = 7;
         pContrast[LIBROSA_PARAM_CONTRAST_FMIN] = 100;
         pContrast[LIBROSA_PARAM_CONTRAST_QUANTILE] = 0.05f;
+        auto pContrast99 = baseParams(true);
+        pContrast99[LIBROSA_PARAM_CONTRAST_N_BANDS] = 7;
+        pContrast99[LIBROSA_PARAM_CONTRAST_FMIN] = 100;
+        pContrast99[LIBROSA_PARAM_CONTRAST_QUANTILE] = 0.99f;
         auto pTonnetz = baseParams(true);
         pTonnetz[LIBROSA_PARAM_TONNETZ] = 1;
         pTonnetz[LIBROSA_PARAM_TONNETZ_HOP_LENGTH] = 1024;
@@ -244,6 +248,7 @@ int main(int argc, char** argv) {
             {"mel_fmin300_fmax6000_mean", viaBridge(y, pMel, LIBROSA_FEATURE_MEL_SPECTROGRAM)},
             {"mfcc13_fmin300_fmax6000_mean", viaBridge(y, pMfcc, LIBROSA_FEATURE_MFCC)},
             {"contrast_q005_mean", viaBridge(y, pContrast, LIBROSA_FEATURE_SPECTRAL_CONTRAST)},
+            {"contrast_q099_mean", viaBridge(y, pContrast99, LIBROSA_FEATURE_SPECTRAL_CONTRAST)},
             {"tonnetz_hop1024_oct5_mean", customTonnetz},
             {"tonnetz_hop1024_oct5_frames", {static_cast<double>(customTonnetzFrames)}},
             {"mfcc_frame10", frame(allMfcc, kNMfcc, 10)},
@@ -269,6 +274,7 @@ int main(int argc, char** argv) {
             {"mel_fmin300_fmax6000_mean", 1e-8, 1e-4},
             {"mfcc13_fmin300_fmax6000_mean", 1e-3, 1e-4},
             {"contrast_q005_mean", 1e-2, 1e-4},
+            {"contrast_q099_mean", 1e-2, 1e-4},
             {"tonnetz_hop1024_oct5_mean", 1e-3, 1e-3},
             {"tonnetz_hop1024_oct5_frames", 0.0, 0.0},
             {"mfcc_frame10", 1e-3, 1e-4},

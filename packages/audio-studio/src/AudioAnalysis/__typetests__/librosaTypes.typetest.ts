@@ -1,23 +1,41 @@
-// Compile-time checks for extractLibrosaFeatures (run by `yarn typecheck`).
+// Compile-time checks for extractLibrosaFeatures (run by `yarn typecheck`;
+// never executed).
 import type {
     ExtractLibrosaFeaturesOptions,
     LibrosaFeatures,
 } from '../AudioAnalysis.types'
+import type { extractLibrosaFeatures } from '../extractLibrosaFeatures'
 
+declare const extract: typeof extractLibrosaFeatures
 const features = { mfcc: {} }
 
-// Per-frame results require the explicit discriminant.
+export async function callSites() {
+    // Default: frame means (vectors).
+    const means = await extract({ fileUri: 'a.wav', features })
+    const meanValue: number | undefined = means.mfcc?.[0]
+
+    // aggregate 'none' is inferred at the call site: [frame][bin] matrices.
+    const frames = await extract({
+        fileUri: 'a.wav',
+        aggregate: 'none',
+        features,
+    })
+    const frameValue: number[] | undefined = frames.mfcc?.[0]
+
+    // @ts-expect-error mean results are vectors, not matrices
+    const notAMatrix: number[] | undefined = means.mfcc?.[0]
+
+    return { meanValue, frameValue, notAMatrix }
+}
+
+// A declared per-frame options object requires the explicit discriminant.
 // @ts-expect-error aggregate: 'none' must be passed explicitly
 export const missingNone: ExtractLibrosaFeaturesOptions<'none'> = { features }
 export const explicitNone: ExtractLibrosaFeaturesOptions<'none'> = {
     features,
     aggregate: 'none',
 }
-export const defaultMean: ExtractLibrosaFeaturesOptions = { features }
 
 declare const meanResult: LibrosaFeatures<'mean'>
-declare const frameResult: LibrosaFeatures<'none'>
-export const meanValue: number | undefined = meanResult.mfcc?.[0]
-export const frameValue: number[] | undefined = frameResult.mfcc?.[0]
 // @ts-expect-error mean results are vectors, not matrices
-export const notAMatrix: number[] | undefined = meanResult.mfcc?.[0]
+export const notAMatrix2: number[] | undefined = meanResult.mfcc?.[0]

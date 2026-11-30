@@ -336,6 +336,8 @@ interface ExtractLibrosaFeaturesBaseOptions {
         /**
          * `librosa.feature.tonnetz(y, sr)` from `chroma_cqt(hop_length=512,
          * n_octaves=7, bins_per_octave=36)`; frames follow this hop, not `hopLength`.
+         * `binsPerOctave` must be a positive multiple of 12 (12, 24, 36, ...) and
+         * `hopLength`/`nOctaves` positive; other values are rejected.
          */
         tonnetz?:
             | boolean

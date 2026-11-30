@@ -79,6 +79,12 @@ scripts/agentic/app-state.sh eval "__AGENTIC__.getLastResult()"
 scripts/agentic/app-state.sh eval "__AGENTIC__.testExtractMelSpectrogram()"
 sleep 5
 scripts/agentic/app-state.sh eval "__AGENTIC__.getLastResult()"
+
+# extractLibrosaFeatures: jfk.wav with the parity-fixture recipe, a 1-5 s range,
+# and the 30 s cap (diff against packages/audio-studio/cpp/tests/librosa-fixtures/jfk.expected)
+scripts/agentic/app-state.sh eval "__AGENTIC__.testExtractLibrosaFeatures()"
+# wait, then:
+scripts/agentic/app-state.sh eval "__AGENTIC__.getLastResult()"
 ```
 
 Each returns `{ op, status: 'pending' }` immediately. Poll `getLastResult()` for `status: 'success'` or `status: 'error'`. Always check `native-logs.sh android` for Kotlin bridge crashes after running these.

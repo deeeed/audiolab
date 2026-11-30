@@ -6,7 +6,7 @@ import {
     LibrosaFeatures,
     LibrosaFeatureValue,
 } from './AudioAnalysis.types'
-import { computeLibrosaFeaturesWasm } from './librosaFeaturesWasm'
+import { computeLibrosaFeaturesWeb } from './librosaFeaturesWasm'
 import {
     buildLibrosaParams,
     LIBROSA_FEATURES,
@@ -15,7 +15,6 @@ import {
 } from './librosaParams'
 import { MAX_DURATION_MS } from './limits'
 import { cleanNativeOptions } from '../utils/cleanNativeOptions'
-import { getWavFileInfo } from '../utils/getWavFileInfo'
 
 /** Turns raw bridge output into named, shaped features. */
 function toResult<A extends LibrosaAggregate>(
@@ -42,67 +41,20 @@ function toResult<A extends LibrosaAggregate>(
     return result
 }
 
-function assertDuration(durationMs: number) {
-    if (durationMs > MAX_DURATION_MS) {
-        throw new Error(
-            `Audio range is ${Math.round(durationMs)} ms; at most ${MAX_DURATION_MS} ms can be analysed per call. Pass startTimeMs/endTimeMs.`
-        )
-    }
-}
-
-/** Decode to mono float PCM at the file's own sample rate (web). */
-async function decodeWeb(
+/** Fetches the encoded file (web); returns whether the buffer may be transferred. */
+async function loadWebBuffer(
     options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
-): Promise<{ samples: Float32Array; sampleRate: number }> {
-    let encoded = options.arrayBuffer
-    if (!encoded) {
-        if (!options.fileUri) {
-            throw new Error('Either fileUri or arrayBuffer must be provided')
-        }
-        const response = await fetch(options.fileUri)
-        if (!response.ok) {
-            throw new Error(`Failed to fetch fileUri: ${response.statusText}`)
-        }
-        encoded = await response.arrayBuffer()
+): Promise<{ buffer: ArrayBuffer; owned: boolean }> {
+    if (options.arrayBuffer)
+        return { buffer: options.arrayBuffer, owned: false }
+    if (!options.fileUri) {
+        throw new Error('Either fileUri or arrayBuffer must be provided')
     }
-
-    // Browsers resample decoded audio to the AudioContext rate and cannot report
-    // a compressed file's source rate, so only WAV (whose header gives the rate)
-    // keeps the no-resampling contract.
-    let sampleRate: number
-    try {
-        sampleRate = (await getWavFileInfo(encoded)).sampleRate
-    } catch {
-        throw new Error(
-            'extractLibrosaFeatures on web supports WAV input only; convert other formats to WAV first'
-        )
+    const response = await fetch(options.fileUri)
+    if (!response.ok) {
+        throw new Error(`Failed to fetch fileUri: ${response.statusText}`)
     }
-    const ctx = new AudioContext({ sampleRate })
-    try {
-        const buffer = await ctx.decodeAudioData(encoded.slice(0))
-        const channels = buffer.numberOfChannels
-        const mono = new Float32Array(buffer.length)
-        for (let c = 0; c < channels; c++) {
-            const data = buffer.getChannelData(c)
-            for (let i = 0; i < data.length; i++) mono[i] += data[i] / channels
-        }
-        const rate = buffer.sampleRate
-        const start = Math.floor(((options.startTimeMs ?? 0) / 1000) * rate)
-        const end =
-            options.endTimeMs != null
-                ? Math.min(
-                      mono.length,
-                      Math.floor((options.endTimeMs / 1000) * rate)
-                  )
-                : mono.length
-        if (start < 0 || start >= end) {
-            throw new Error('Invalid time range')
-        }
-        assertDuration(((end - start) / rate) * 1000)
-        return { samples: mono.subarray(start, end), sampleRate: rate }
-    } finally {
-        await ctx.close()
-    }
+    return { buffer: await response.arrayBuffer(), owned: true }
 }
 
 /**
@@ -112,27 +64,34 @@ async function decodeWeb(
  * Uses the same C++ implementation on all platforms (native on iOS/Android,
  * WASM on web). Results match librosa 0.11 to float precision; see
  * cpp/tests/librosa_parity_test.cpp. At most {@link MAX_DURATION_MS} of audio
- * is analysed per call; web accepts WAV input only.
+ * is analysed per call. Web accepts PCM/float WAV input only and runs in a
+ * Web Worker with the WASM build embedded (no network fetch).
  */
-export async function extractLibrosaFeatures<
-    A extends LibrosaAggregate = 'mean',
->(options: ExtractLibrosaFeaturesOptions<A>): Promise<LibrosaFeatures<A>> {
-    const aggregate = (options.aggregate ?? 'mean') as A
+export function extractLibrosaFeatures(
+    options: ExtractLibrosaFeaturesOptions<'none'>
+): Promise<LibrosaFeatures<'none'>>
+export function extractLibrosaFeatures(
+    options: ExtractLibrosaFeaturesOptions<'mean'>
+): Promise<LibrosaFeatures<'mean'>>
+export async function extractLibrosaFeatures(
+    options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
+): Promise<LibrosaFeatures<LibrosaAggregate>> {
+    const aggregate: LibrosaAggregate = options.aggregate ?? 'mean'
     const params = buildLibrosaParams(options)
 
     if (isWeb) {
-        const { samples, sampleRate } = await decodeWeb(options)
-        const raw = await computeLibrosaFeaturesWasm(
-            samples,
-            sampleRate,
-            params
+        const { buffer, owned } = await loadWebBuffer(options)
+        const raw = await computeLibrosaFeaturesWeb(
+            {
+                buffer,
+                startMs: options.startTimeMs ?? 0,
+                endMs: options.endTimeMs ?? null,
+                maxDurationMs: MAX_DURATION_MS,
+                params,
+            },
+            owned
         )
-        return toResult(
-            raw,
-            sampleRate,
-            (samples.length / sampleRate) * 1000,
-            aggregate
-        )
+        return toResult(raw, raw.sampleRate, raw.durationMs, aggregate)
     }
 
     if (!options.fileUri) {

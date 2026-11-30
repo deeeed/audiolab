@@ -2037,7 +2037,9 @@ class AudioProcessor(private val filesDir: File) {
             return AudioFormat(
                 sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE),
                 channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
-                bitDepth = 16  // Most compressed formats decode to 16-bit PCM
+                // WAV ranges are read as raw PCM, so use the file's real sample size;
+                // compressed formats decode to 16-bit PCM.
+                bitDepth = wavBitsPerSample(file) ?: 16
             )
         } catch (e: Exception) {
             LogUtils.e(CLASS_NAME, "Failed to get audio format: ${e.message}", e)
@@ -2045,6 +2047,32 @@ class AudioProcessor(private val filesDir: File) {
         } finally {
             extractor.release()
         }
+    }
+
+    /** bitsPerSample of an integer-PCM WAV's fmt chunk; null for other input. */
+    private fun wavBitsPerSample(file: File): Int? {
+        try {
+            java.io.RandomAccessFile(file, "r").use { raf ->
+                val header = ByteArray(12)
+                if (raf.read(header) != 12) return null
+                if (String(header, 0, 4) != "RIFF" || String(header, 8, 4) != "WAVE") return null
+                val chunk = ByteArray(8)
+                while (raf.read(chunk) == 8) {
+                    val size = ByteBuffer.wrap(chunk, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
+                    if (String(chunk, 0, 4) == "fmt ") {
+                        val fmt = ByteArray(16)
+                        if (raf.read(fmt) != 16) return null
+                        val audioFormat = ByteBuffer.wrap(fmt, 0, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt()
+                        if (audioFormat != 1) return null // the range loader reads integer PCM only
+                        return ByteBuffer.wrap(fmt, 14, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt()
+                    }
+                    raf.seek(raf.filePointer + size + (size and 1L))
+                }
+            }
+        } catch (e: Exception) {
+            LogUtils.w(CLASS_NAME, "Could not read WAV header: ${e.message}")
+        }
+        return null
     }
 
     /**

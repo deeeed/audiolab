@@ -1,11 +1,13 @@
-// Native stub — the WASM build is only used on web; native platforms call
+// Native stub: web runs the WASM build in a worker; native platforms call
 // AudioStudioModule.extractLibrosaFeatures (same C++ core).
-import type { RawLibrosaFeature } from './librosaParams'
+import type {
+    LibrosaWebRequest,
+    LibrosaWebResult,
+} from './librosaFeaturesWasm.web'
 
-export async function computeLibrosaFeaturesWasm(
-    _samples: Float32Array,
-    _sampleRate: number,
-    _params: number[]
-): Promise<{ stftFrames: number; features: (RawLibrosaFeature | null)[] }> {
-    throw new Error('WASM librosa features are not available on native')
+export async function computeLibrosaFeaturesWeb(
+    _request: LibrosaWebRequest,
+    _transfer: boolean
+): Promise<LibrosaWebResult> {
+    throw new Error('Web librosa feature extraction is not available on native')
 }

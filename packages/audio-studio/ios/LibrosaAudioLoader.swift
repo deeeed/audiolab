@@ -19,7 +19,9 @@ func loadMonoAudioRange(
     let sampleRate = format.sampleRate
     let total = file.length
 
-    let start = AVAudioFramePosition(max(0, (startMs ?? 0) / 1000 * sampleRate))
+    let startTimeMs = startMs ?? 0
+    guard startTimeMs >= 0 else { throw failure("Invalid time range") }
+    let start = AVAudioFramePosition(startTimeMs / 1000 * sampleRate)
     let end = min(total, endMs.map { AVAudioFramePosition($0 / 1000 * sampleRate) } ?? total)
     guard start < end else { throw failure("Invalid time range") }
     let durationMs = Double(end - start) / sampleRate * 1000

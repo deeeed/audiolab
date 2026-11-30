@@ -71,6 +71,11 @@ def features(y: np.ndarray) -> dict[str, np.ndarray]:
         S=stft_mag, sr=SR, n_fft=N_FFT, hop_length=HOP, n_bands=N_BANDS, fmin=FMIN_CONTRAST,
         quantile=0.05,
     )
+    # A high quantile makes each band's peak/valley quantile index clamp to its bin count.
+    contrast_q99 = librosa.feature.spectral_contrast(
+        S=stft_mag, sr=SR, n_fft=N_FFT, hop_length=HOP, n_bands=N_BANDS, fmin=FMIN_CONTRAST,
+        quantile=0.99,
+    )
     # hop 1024 with 5 octaves triggers librosa's early downsampling.
     tonnetz_custom = librosa.feature.tonnetz(y=y, sr=SR, hop_length=1024, n_octaves=5)
     # n_mfcc > n_mels: librosa returns n_mels coefficients.
@@ -83,6 +88,7 @@ def features(y: np.ndarray) -> dict[str, np.ndarray]:
         "mel_fmin300_fmax6000_mean": mel_band.mean(axis=1),
         "mfcc13_fmin300_fmax6000_mean": mfcc_band.mean(axis=1),
         "contrast_q005_mean": contrast_q.mean(axis=1),
+        "contrast_q099_mean": contrast_q99.mean(axis=1),
         "tonnetz_hop1024_oct5_mean": tonnetz_custom.mean(axis=1),
         "tonnetz_hop1024_oct5_frames": np.array([tonnetz_custom.shape[1]]),
         "mfcc_frame10": mfcc[:, 10],
