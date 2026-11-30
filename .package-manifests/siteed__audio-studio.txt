@@ -66,6 +66,8 @@ build/cjs/AudioAnalysis/librosaFeaturesWasm.web.js
 build/cjs/AudioAnalysis/librosaFeaturesWasm.web.js.map
 build/cjs/AudioAnalysis/librosaParams.js
 build/cjs/AudioAnalysis/librosaParams.js.map
+build/cjs/AudioAnalysis/librosaWav.js
+build/cjs/AudioAnalysis/librosaWav.js.map
 build/cjs/AudioAnalysis/librosaWorkerCore.js
 build/cjs/AudioAnalysis/librosaWorkerCore.js.map
 build/cjs/AudioAnalysis/limits.js
@@ -175,6 +177,8 @@ build/esm/AudioAnalysis/librosaFeaturesWasm.web.js
 build/esm/AudioAnalysis/librosaFeaturesWasm.web.js.map
 build/esm/AudioAnalysis/librosaParams.js
 build/esm/AudioAnalysis/librosaParams.js.map
+build/esm/AudioAnalysis/librosaWav.js
+build/esm/AudioAnalysis/librosaWav.js.map
 build/esm/AudioAnalysis/librosaWorkerCore.js
 build/esm/AudioAnalysis/librosaWorkerCore.js.map
 build/esm/AudioAnalysis/limits.js
@@ -284,6 +288,8 @@ build/types/AudioAnalysis/librosaFeaturesWasm.web.d.ts
 build/types/AudioAnalysis/librosaFeaturesWasm.web.d.ts.map
 build/types/AudioAnalysis/librosaParams.d.ts
 build/types/AudioAnalysis/librosaParams.d.ts.map
+build/types/AudioAnalysis/librosaWav.d.ts
+build/types/AudioAnalysis/librosaWav.d.ts.map
 build/types/AudioAnalysis/librosaWorkerCore.d.ts
 build/types/AudioAnalysis/librosaWorkerCore.d.ts.map
 build/types/AudioAnalysis/limits.d.ts
@@ -444,6 +450,8 @@ src/AudioAnalysis/extractPreviewBars.ts
 src/AudioAnalysis/librosaFeaturesWasm.ts
 src/AudioAnalysis/librosaFeaturesWasm.web.ts
 src/AudioAnalysis/librosaParams.ts
+src/AudioAnalysis/librosaWav.ts
+src/AudioAnalysis/librosaWorkerCore.ts
 src/AudioAnalysis/limits.ts
 src/AudioAnalysis/mel-spectrogram-wasm.d.ts
 src/AudioAnalysis/melSpectrogramWasm.ts

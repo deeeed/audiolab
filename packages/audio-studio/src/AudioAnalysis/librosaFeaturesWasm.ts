@@ -6,8 +6,7 @@ import type {
 } from './librosaFeaturesWasm.web'
 
 export async function computeLibrosaFeaturesWeb(
-    _request: LibrosaWebRequest,
-    _transfer: boolean
+    _request: LibrosaWebRequest
 ): Promise<LibrosaWebResult> {
     throw new Error('Web librosa feature extraction is not available on native')
 }

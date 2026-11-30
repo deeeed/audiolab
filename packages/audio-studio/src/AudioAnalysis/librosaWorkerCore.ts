@@ -5,84 +5,18 @@ import type { LibrosaFeaturesWasmModule } from './audio-features-wasm'
 import type { RawLibrosaFeature } from './librosaParams'
 
 /**
- * Reads `[startMs, endMs)` of a PCM or float WAV as mono float32 at the file's
- * own rate, like `librosa.load(path, sr=None, mono=True, offset, duration)`.
- * Only the header is parsed before the range is checked against
- * `maxDurationMs`; only the requested frames are converted.
+ * Converts interleaved WAV sample bytes to mono float32, averaging channels
+ * like `librosa.load(mono=True)`, with libsndfile's integer scaling.
+ * `format` is 1 (integer PCM) or 3 (IEEE float).
  */
-export function readWavRange(
-    buffer: ArrayBuffer,
-    startMs: number,
-    endMs: number | null,
-    maxDurationMs: number
-): { samples: Float32Array; sampleRate: number } {
-    const view = new DataView(buffer)
-    const tag = (offset: number) =>
-        String.fromCharCode(
-            view.getUint8(offset),
-            view.getUint8(offset + 1),
-            view.getUint8(offset + 2),
-            view.getUint8(offset + 3)
-        )
-    if (buffer.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') {
-        throw new Error(
-            'extractLibrosaFeatures on web supports WAV input only; convert other formats to WAV first'
-        )
-    }
-    let format = 0
-    let channels = 0
-    let sampleRate = 0
-    let bits = 0
-    let dataOffset = -1
-    let dataSize = 0
-    let offset = 12
-    while (offset + 8 <= buffer.byteLength) {
-        const id = tag(offset)
-        const size = view.getUint32(offset + 4, true)
-        const body = offset + 8
-        if (id === 'fmt ') {
-            format = view.getUint16(body, true)
-            channels = view.getUint16(body + 2, true)
-            sampleRate = view.getUint32(body + 4, true)
-            bits = view.getUint16(body + 14, true)
-            // WAVE_FORMAT_EXTENSIBLE: the real format is the sub-format GUID's first field.
-            if (format === 0xfffe && size >= 26)
-                format = view.getUint16(body + 24, true)
-        } else if (id === 'data') {
-            dataOffset = body
-            // Streamed recordings may leave the size unset; trust the buffer.
-            dataSize = Math.min(size, buffer.byteLength - body)
-            break
-        }
-        offset = body + size + (size & 1)
-    }
-    const bytes = bits / 8
-    const supported =
-        (format === 1 &&
-            (bits === 8 || bits === 16 || bits === 24 || bits === 32)) ||
-        (format === 3 && (bits === 32 || bits === 64))
-    if (!supported || channels < 1 || sampleRate <= 0 || dataOffset < 0) {
-        throw new Error(
-            `Unsupported WAV encoding (format ${format}, ${bits}-bit); use PCM or float WAV`
-        )
-    }
-    const total = Math.floor(dataSize / (bytes * channels))
-    const start = Math.floor((startMs / 1000) * sampleRate)
-    const end =
-        endMs === null
-            ? total
-            : Math.min(total, Math.floor((endMs / 1000) * sampleRate))
-    if (!(startMs >= 0) || start >= end) {
-        throw new Error('Invalid time range')
-    }
-    const durationMs = ((end - start) / sampleRate) * 1000
-    if (durationMs > maxDurationMs) {
-        throw new Error(
-            `Audio range is ${Math.round(durationMs)} ms; at most ${maxDurationMs} ms can be analysed per call. Pass startTimeMs/endTimeMs.`
-        )
-    }
-
-    // Same scaling as libsndfile (used by librosa via soundfile).
+export function pcmToMono(
+    bytes: ArrayBuffer,
+    format: number,
+    bits: number,
+    channels: number
+): Float32Array {
+    const view = new DataView(bytes)
+    const width = bits / 8
     const read = (at: number): number => {
         if (format === 3)
             return bits === 32
@@ -97,15 +31,15 @@ export function readWavRange(
             (view.getInt8(at + 2) << 16)
         return v / 8388608
     }
-    const samples = new Float32Array(end - start)
-    const frameBytes = bytes * channels
+    const frameBytes = width * channels
+    const samples = new Float32Array(Math.floor(bytes.byteLength / frameBytes))
     for (let i = 0; i < samples.length; i++) {
-        const frame = dataOffset + (start + i) * frameBytes
         let sum = 0
-        for (let c = 0; c < channels; c++) sum += read(frame + c * bytes)
+        for (let c = 0; c < channels; c++)
+            sum += read(i * frameBytes + c * width)
         samples[i] = sum / channels
     }
-    return { samples, sampleRate }
+    return samples
 }
 
 /** Runs cpp/LibrosaFeaturesBridge.h through the WASM module. */

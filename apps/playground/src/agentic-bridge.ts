@@ -2311,12 +2311,14 @@ if (__DEV__) {
         // Runs the librosa parity-fixture recipe on jfk.wav (the same file as
         // packages/audio-studio/test-assets/jfk.wav) so device output can be
         // diffed against cpp/tests/librosa-fixtures/jfk.expected.
-        testExtractLibrosaFeatures: () => {
+        // Pass a fileUri to run only the full-file recipe on another WAV.
+        testExtractLibrosaFeatures: (customFileUri?: string) => {
             const op = 'extractLibrosaFeatures'
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {
                 try {
-                    const fileUri = await loadJfkWavSampleFileUri()
+                    const fileUri =
+                        customFileUri ?? (await loadJfkWavSampleFileUri())
                     const recipe = {
                         nFft: 1024,
                         hopLength: 160,
@@ -2332,6 +2334,24 @@ if (__DEV__) {
                     const started = Date.now()
                     const full = await extractLibrosaFeatures({ fileUri, ...recipe })
                     const elapsedMs = Date.now() - started
+                    if (customFileUri) {
+                        _lastAsyncResult = {
+                            op,
+                            status: 'success',
+                            result: {
+                                elapsedMs,
+                                sampleRate: full.sampleRate,
+                                durationMs: full.durationMs,
+                                numFrames: full.numFrames,
+                                mfcc_mean: full.mfcc,
+                                mel_mean: full.melSpectrogram,
+                                chroma_stft_mean: full.chromaStft,
+                                contrast_mean: full.spectralContrast,
+                                tonnetz_mean: full.tonnetz,
+                            },
+                        }
+                        return
+                    }
                     const range = await extractLibrosaFeatures({
                         fileUri,
                         startTimeMs: 1000,

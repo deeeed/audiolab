@@ -1451,7 +1451,10 @@ class AudioProcessor(private val filesDir: File) {
 
             val format = getAudioFormat(fileUri) ?: throw IllegalArgumentException("Could not determine audio format")
             val bytesPerFrame = format.channels * (format.bitDepth / 8)
-            val totalFrames = ((file.length() - headerSize).coerceAtLeast(0L) / bytesPerFrame).toInt()
+            // Stop at the data chunk, so trailing chunks (LIST/INFO) are not read as samples.
+            val available = (file.length() - headerSize).coerceAtLeast(0L)
+            val dataBytes = readWavLayout(file)?.dataSize?.coerceAtMost(available) ?: available
+            val totalFrames = (dataBytes / bytesPerFrame).toInt()
             val startFrame = ((startTimeMs * format.sampleRate) / 1000).toInt().coerceIn(0, totalFrames)
             val endFrame = ((endTimeMs * format.sampleRate) / 1000).toInt().coerceIn(startFrame, totalFrames)
             val startByte = headerSize + (startFrame * bytesPerFrame)
@@ -2039,7 +2042,7 @@ class AudioProcessor(private val filesDir: File) {
                 channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
                 // WAV ranges are read as raw PCM, so use the file's real sample size;
                 // compressed formats decode to 16-bit PCM.
-                bitDepth = wavBitsPerSample(file) ?: 16
+                bitDepth = readWavLayout(file)?.takeIf { it.encoding == 1 }?.bitsPerSample ?: 16
             )
         } catch (e: Exception) {
             LogUtils.e(CLASS_NAME, "Failed to get audio format: ${e.message}", e)
@@ -2049,22 +2052,38 @@ class AudioProcessor(private val filesDir: File) {
         }
     }
 
-    /** bitsPerSample of an integer-PCM WAV's fmt chunk; null for other input. */
-    private fun wavBitsPerSample(file: File): Int? {
+    /**
+     * Sample layout of a RIFF/WAVE file. [encoding] is the WAV format tag, with
+     * WAVE_FORMAT_EXTENSIBLE resolved to its sub-format (1 = integer PCM,
+     * 3 = float). [dataSize] is the data chunk length, or null when unknown.
+     */
+    data class WavLayout(val encoding: Int, val bitsPerSample: Int, val dataSize: Long?)
+
+    /** Reads [WavLayout] from the header, or null when [file] is not a WAV file. */
+    fun readWavLayout(file: File): WavLayout? {
         try {
             java.io.RandomAccessFile(file, "r").use { raf ->
                 val header = ByteArray(12)
                 if (raf.read(header) != 12) return null
                 if (String(header, 0, 4) != "RIFF" || String(header, 8, 4) != "WAVE") return null
+                var encoding = -1
+                var bits = 0
                 val chunk = ByteArray(8)
                 while (raf.read(chunk) == 8) {
+                    val id = String(chunk, 0, 4)
                     val size = ByteBuffer.wrap(chunk, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
-                    if (String(chunk, 0, 4) == "fmt ") {
-                        val fmt = ByteArray(16)
-                        if (raf.read(fmt) != 16) return null
-                        val audioFormat = ByteBuffer.wrap(fmt, 0, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt()
-                        if (audioFormat != 1) return null // the range loader reads integer PCM only
-                        return ByteBuffer.wrap(fmt, 14, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt()
+                    if (id == "fmt " && size >= 16) {
+                        val fmt = ByteArray(minOf(size, 40L).toInt())
+                        if (raf.read(fmt) != fmt.size) return null
+                        val le = ByteBuffer.wrap(fmt).order(ByteOrder.LITTLE_ENDIAN)
+                        encoding = le.getShort(0).toInt() and 0xffff
+                        bits = le.getShort(14).toInt()
+                        if (encoding == 0xfffe && fmt.size >= 26) encoding = le.getShort(24).toInt() and 0xffff
+                        raf.seek(raf.filePointer - fmt.size)
+                    } else if (id == "data") {
+                        // Streaming writers leave the size at 0 or 0xFFFFFFFF until finalized.
+                        val known = size != 0L && size != 0xffffffffL
+                        return if (encoding < 0) null else WavLayout(encoding, bits, if (known) size else null)
                     }
                     raf.seek(raf.filePointer + size + (size and 1L))
                 }

@@ -2,6 +2,7 @@
 // never executed).
 import type {
     ExtractLibrosaFeaturesOptions,
+    LibrosaAggregate,
     LibrosaFeatures,
 } from '../AudioAnalysis.types'
 import type { extractLibrosaFeatures } from '../extractLibrosaFeatures'
@@ -25,7 +26,16 @@ export async function callSites() {
     // @ts-expect-error mean results are vectors, not matrices
     const notAMatrix: number[] | undefined = means.mfcc?.[0]
 
-    return { meanValue, frameValue, notAMatrix }
+    // A mode chosen at runtime (e.g. from config) compiles and yields either shape.
+    const mode: LibrosaAggregate = Math.random() > 0.5 ? 'mean' : 'none'
+    const either = await extract({
+        fileUri: 'a.wav',
+        aggregate: mode,
+        features,
+    })
+    const eitherValue: number | number[] | undefined = either.mfcc?.[0]
+
+    return { meanValue, frameValue, notAMatrix, eitherValue }
 }
 
 // A declared per-frame options object requires the explicit discriminant.

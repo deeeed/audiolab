@@ -13,6 +13,12 @@ import {
     RawLibrosaFeature,
     shapeFeature,
 } from './librosaParams'
+import {
+    ByteReader,
+    readWavFrames,
+    readWavLayout,
+    wavFrameRange,
+} from './librosaWav'
 import { MAX_DURATION_MS } from './limits'
 import { cleanNativeOptions } from '../utils/cleanNativeOptions'
 
@@ -41,12 +47,21 @@ function toResult<A extends LibrosaAggregate>(
     return result
 }
 
-/** Fetches the encoded file (web); returns whether the buffer may be transferred. */
-async function loadWebBuffer(
+/**
+ * Byte reader over the web input. A fetched file is kept as a Blob, so only the
+ * header and the requested range are copied into memory.
+ */
+async function openWebSource(
     options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
-): Promise<{ buffer: ArrayBuffer; owned: boolean }> {
-    if (options.arrayBuffer)
-        return { buffer: options.arrayBuffer, owned: false }
+): Promise<{ read: ByteReader; byteLength: number }> {
+    const buffer = options.arrayBuffer
+    if (buffer) {
+        return {
+            read: async (offset, length) =>
+                buffer.slice(offset, offset + length),
+            byteLength: buffer.byteLength,
+        }
+    }
     if (!options.fileUri) {
         throw new Error('Either fileUri or arrayBuffer must be provided')
     }
@@ -54,7 +69,12 @@ async function loadWebBuffer(
     if (!response.ok) {
         throw new Error(`Failed to fetch fileUri: ${response.statusText}`)
     }
-    return { buffer: await response.arrayBuffer(), owned: true }
+    const blob = await response.blob()
+    return {
+        read: (offset, length) =>
+            blob.slice(offset, offset + length).arrayBuffer(),
+        byteLength: blob.size,
+    }
 }
 
 /**
@@ -73,6 +93,9 @@ export function extractLibrosaFeatures(
 export function extractLibrosaFeatures(
     options: ExtractLibrosaFeaturesOptions<'mean'>
 ): Promise<LibrosaFeatures<'mean'>>
+export function extractLibrosaFeatures(
+    options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
+): Promise<LibrosaFeatures<LibrosaAggregate>>
 export async function extractLibrosaFeatures(
     options: ExtractLibrosaFeaturesOptions<LibrosaAggregate>
 ): Promise<LibrosaFeatures<LibrosaAggregate>> {
@@ -80,18 +103,28 @@ export async function extractLibrosaFeatures(
     const params = buildLibrosaParams(options)
 
     if (isWeb) {
-        const { buffer, owned } = await loadWebBuffer(options)
-        const raw = await computeLibrosaFeaturesWeb(
-            {
-                buffer,
-                startMs: options.startTimeMs ?? 0,
-                endMs: options.endTimeMs ?? null,
-                maxDurationMs: MAX_DURATION_MS,
-                params,
-            },
-            owned
+        const { read, byteLength } = await openWebSource(options)
+        const layout = await readWavLayout(read, byteLength)
+        const range = wavFrameRange(
+            layout,
+            options.startTimeMs ?? 0,
+            options.endTimeMs ?? null,
+            MAX_DURATION_MS
         )
-        return toResult(raw, raw.sampleRate, raw.durationMs, aggregate)
+        const raw = await computeLibrosaFeaturesWeb({
+            bytes: await readWavFrames(read, layout, range),
+            format: layout.format,
+            bits: layout.bits,
+            channels: layout.channels,
+            sampleRate: layout.sampleRate,
+            params,
+        })
+        return toResult(
+            raw,
+            layout.sampleRate,
+            (range.frameCount / layout.sampleRate) * 1000,
+            aggregate
+        )
     }
 
     if (!options.fileUri) {

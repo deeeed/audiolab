@@ -1,4 +1,5 @@
-import { computeLibrosaFeatures, readWavRange } from '../librosaWorkerCore'
+import { readWavFrames, readWavLayout, wavFrameRange } from '../librosaWav'
+import { computeLibrosaFeatures, pcmToMono } from '../librosaWorkerCore'
 
 /** Builds a WAV with an extra chunk before `data`, like real recorders write. */
 function wav(
@@ -47,8 +48,33 @@ function wav(
     return buffer
 }
 
-describe('readWavRange', () => {
-    it('mixes 16-bit stereo to mono with libsndfile scaling', () => {
+function reader(buffer: ArrayBuffer) {
+    const reads: { offset: number; length: number }[] = []
+    const read = async (offset: number, length: number) => {
+        reads.push({ offset, length })
+        return buffer.slice(offset, offset + length)
+    }
+    return { read, reads, byteLength: buffer.byteLength }
+}
+
+async function readRange(
+    buffer: ArrayBuffer,
+    startMs: number,
+    endMs: number | null,
+    maxDurationMs: number
+) {
+    const { read, byteLength } = reader(buffer)
+    const layout = await readWavLayout(read, byteLength)
+    const range = wavFrameRange(layout, startMs, endMs, maxDurationMs)
+    const bytes = await readWavFrames(read, layout, range)
+    return {
+        samples: pcmToMono(bytes, layout.format, layout.bits, layout.channels),
+        sampleRate: layout.sampleRate,
+    }
+}
+
+describe('WAV range reading', () => {
+    it('mixes 16-bit stereo to mono with libsndfile scaling', async () => {
         const buffer = wav(
             [
                 [16384, 0],
@@ -58,25 +84,25 @@ describe('readWavRange', () => {
             16,
             1
         )
-        const { samples, sampleRate } = readWavRange(buffer, 0, null, 30000)
+        const { samples, sampleRate } = await readRange(buffer, 0, null, 30000)
         expect(sampleRate).toBe(16000)
         expect(Array.from(samples)).toEqual([0.25, -1])
     })
 
-    it('reads 24-bit extensible and 32-bit float', () => {
+    it('reads 24-bit extensible and 32-bit float', async () => {
         const pcm24 = wav([[-4194304], [4194304]], 8000, 24, 0xfffe)
-        expect(Array.from(readWavRange(pcm24, 0, null, 1000).samples)).toEqual([
-            -0.5, 0.5,
-        ])
+        expect(
+            Array.from((await readRange(pcm24, 0, null, 1000)).samples)
+        ).toEqual([-0.5, 0.5])
         const f32 = wav([[0.125], [-0.75]], 8000, 32, 3)
-        expect(Array.from(readWavRange(f32, 0, null, 1000).samples)).toEqual([
-            0.125, -0.75,
-        ])
+        expect(
+            Array.from((await readRange(f32, 0, null, 1000)).samples)
+        ).toEqual([0.125, -0.75])
     })
 
-    it('reads only the requested range', () => {
+    it('reads only the requested range', async () => {
         const frames = Array.from({ length: 1000 }, (_, i) => [i])
-        const { samples } = readWavRange(
+        const { samples } = await readRange(
             wav(frames, 1000, 16, 1),
             100,
             103,
@@ -87,26 +113,45 @@ describe('readWavRange', () => {
         ])
     })
 
-    it('rejects ranges over the cap before converting samples', () => {
+    it('stops at the data chunk, ignoring trailing chunks', async () => {
+        const base = wav([[100], [200]], 1000, 16, 1)
+        const withTail = new Uint8Array(base.byteLength + 12)
+        withTail.set(new Uint8Array(base), 0)
+        withTail.set([76, 73, 83, 84, 4, 0, 0, 0, 1, 2, 3, 4], base.byteLength)
+        const { samples } = await readRange(withTail.buffer, 0, null, 1000)
+        expect(Array.from(samples).map((v) => v * 32768)).toEqual([100, 200])
+    })
+
+    it('rejects ranges over the cap without reading samples', async () => {
         const buffer = wav([[0], [0], [0]], 1, 16, 1)
-        expect(() => readWavRange(buffer, 0, null, 2000)).toThrow(
+        const { read, reads, byteLength } = reader(buffer)
+        const layout = await readWavLayout(read, byteLength)
+        expect(() => wavFrameRange(layout, 0, null, 2000)).toThrow(
             'at most 2000 ms'
         )
-        expect(() => readWavRange(buffer, -1, null, 5000)).toThrow(
+        // Only RIFF, chunk headers and fmt were read; never the data chunk body.
+        expect(
+            reads.every((r) => r.offset + r.length <= layout.dataOffset)
+        ).toBe(true)
+        expect(() => wavFrameRange(layout, -1, null, 5000)).toThrow(
             'Invalid time range'
         )
-        expect(() => readWavRange(buffer, 2000, 1000, 5000)).toThrow(
+        expect(() => wavFrameRange(layout, 2000, 1000, 5000)).toThrow(
             'Invalid time range'
         )
     })
 
-    it('rejects non-WAV and unsupported encodings', () => {
-        expect(() => readWavRange(new ArrayBuffer(64), 0, null, 1000)).toThrow(
-            'WAV input only'
-        )
+    it('rejects non-WAV and unsupported encodings', async () => {
+        const blank = reader(new ArrayBuffer(64))
+        await expect(
+            readWavLayout(blank.read, blank.byteLength)
+        ).rejects.toThrow('WAV input only')
         const alaw = wav([[0]], 8000, 16, 1)
         new DataView(alaw).setUint16(20, 6, true)
-        expect(() => readWavRange(alaw, 0, null, 1000)).toThrow('Unsupported')
+        const r = reader(alaw)
+        await expect(readWavLayout(r.read, r.byteLength)).rejects.toThrow(
+            'Unsupported'
+        )
     })
 })
 
@@ -115,11 +160,9 @@ describe('worker source', () => {
         // Mirrors how the worker source is assembled from toString().
         // eslint-disable-next-line no-new-func
         const rebuilt = new Function(
-            `return [${readWavRange.toString()}, ${computeLibrosaFeatures.toString()}]`
-        )() as [typeof readWavRange, typeof computeLibrosaFeatures]
-        const buffer = wav([[16384], [-16384]], 16000, 16, 1)
-        expect(Array.from(rebuilt[0](buffer, 0, null, 1000).samples)).toEqual([
-            0.5, -0.5,
-        ])
+            `return [${pcmToMono.toString()}, ${computeLibrosaFeatures.toString()}]`
+        )() as [typeof pcmToMono, typeof computeLibrosaFeatures]
+        const bytes = new Int16Array([16384, -16384]).buffer
+        expect(Array.from(rebuilt[0](bytes, 1, 16, 1))).toEqual([0.5, -0.5])
     })
 })

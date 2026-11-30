@@ -721,9 +721,20 @@ class AudioStudioModule : Module(), EventSender, AudioStreamDecoderDelegate {
                         "Audio range is ${endMs - startMs} ms; at most $maxDurationMs ms can be analysed per call. Pass startTimeMs/endTimeMs."
                     }
 
-                    // Decode at the file's own sample rate, mono, 16-bit (like librosa.load(sr=None)).
-                    // 32-bit keeps the mono mix at float precision; a 16-bit round trip
-                    // re-quantizes samples and scales them by 32767/32768.
+                    // .wav ranges are read as raw integer PCM (loadAudioRange); refuse
+                    // other encodings instead of misreading them.
+                    val wav = java.io.File(fileUri.removePrefix("file://"))
+                        .takeIf { fileUri.lowercase().endsWith(".wav") && it.exists() }
+                        ?.let { audioProcessor.readWavLayout(it) }
+                    if (wav != null) {
+                        require(wav.encoding == 1 && wav.bitsPerSample in listOf(8, 16, 32)) {
+                            "Unsupported WAV encoding (format ${wav.encoding}, ${wav.bitsPerSample}-bit); use 8-, 16- or 32-bit integer PCM"
+                        }
+                    }
+
+                    // Decode at the file's own sample rate, mono (like librosa.load(sr=None)).
+                    // 32-bit output keeps the mono mix at float precision; a 16-bit round
+                    // trip re-quantizes samples and scales them by 32767/32768.
                     val config = DecodingConfig(targetSampleRate = null, targetChannels = 1, targetBitDepth = 32)
                     // Without endTimeMs read to the real end of the file: metadata
                     // duration is whole ms and would drop the last partial ms.

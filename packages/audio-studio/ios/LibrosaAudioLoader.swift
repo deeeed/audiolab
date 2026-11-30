@@ -31,24 +31,28 @@ func loadMonoAudioRange(
         )
     }
 
-    let count = AVAudioFrameCount(end - start)
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count) else {
+    // read(into:) may return fewer frames than requested, so read in chunks
+    // until the range is complete, mixing each chunk to mono.
+    let count = Int(end - start)
+    let chunk = AVAudioFrameCount(min(count, 65536))
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else {
         throw failure("Failed to allocate audio buffer")
     }
-    file.framePosition = start
-    try file.read(into: buffer, frameCount: count)
-    guard let channels = buffer.floatChannelData else { throw failure("Failed to read audio data") }
-
-    let frames = Int(buffer.frameLength)
     let channelCount = Int(format.channelCount)
-    var mono = [Float](repeating: 0, count: frames)
-    for c in 0..<channelCount {
-        let data = channels[c]
-        for i in 0..<frames { mono[i] += data[i] }
+    let scale = 1 / Float(channelCount)
+    var mono = [Float]()
+    mono.reserveCapacity(count)
+    file.framePosition = start
+    while mono.count < count {
+        try file.read(into: buffer, frameCount: min(chunk, AVAudioFrameCount(count - mono.count)))
+        let frames = Int(buffer.frameLength)
+        guard frames > 0, let channels = buffer.floatChannelData else { break }
+        for i in 0..<frames {
+            var sum: Float = 0
+            for c in 0..<channelCount { sum += channels[c][i] }
+            mono.append(channelCount > 1 ? sum * scale : sum)
+        }
     }
-    if channelCount > 1 {
-        let scale = 1 / Float(channelCount)
-        for i in 0..<frames { mono[i] *= scale }
-    }
+    Logger.debug("LibrosaAudioLoader", "file.length=\(total) requested=\(count) read=\(mono.count)")
     return (mono, Int(sampleRate))
 }
