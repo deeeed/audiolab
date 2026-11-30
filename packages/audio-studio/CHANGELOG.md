@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `extractLibrosaFeatures` computes librosa-compatible MFCC, mel spectrogram, `chroma_stft`, spectral contrast and tonnetz on iOS, Android and web from one C++ implementation. Names and defaults follow librosa 0.11, `aggregate: 'mean' | 'none'` returns frame means or every frame, and the results match librosa to float precision (`scripts/librosa-parity/run_parity_test.sh`), so models trained on librosa features in Python can run on device.
+
 ### Fixed
+
+- The default WASM CDN URL now uses the package's own version. `WASM_VERSION` was edited by hand and had stayed at 3.0.2, so newer releases loaded an older `mel-spectrogram.js`; it is now generated from `package.json` before build, typecheck and test, and by `prepack` after the release bump.
+- `scripts/build-wasm.sh` exports `HEAPF32` and `HEAPU8` explicitly. Recent Emscripten no longer attaches heap views to the module, so rebuilding the WASM broke every web path that reads `Module.HEAPF32`.
 
 - Android recording notifications no longer render as a blank row when `showWaveformInNotification` is off, the default. The custom `RemoteViews` layout sets no text colour and centres its rows in a height the collapsed template clips on Android 12+, so the title, text and duration were drawn but not visible. Without the waveform the notification now uses the standard template, which carries the same title, text and duration; with the waveform the custom layout is unchanged.
 - iOS now honours `output.compressed.preferRawStream` for AAC. The compressed file is written as `.aac`, so `AVAudioRecorder` produces raw ADTS instead of an M4A container and the `onAudioStream` compression chunks can be joined into a decodable file, as in 2.10.x. Since 2.11.0 the first chunk was an `ftyp` box and the `moov` atom was only written at stop. The default (flag off) still writes `.m4a` (#505).
