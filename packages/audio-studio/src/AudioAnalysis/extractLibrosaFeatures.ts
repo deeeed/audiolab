@@ -8,6 +8,7 @@ import {
     computeLibrosaFeaturesWasm,
     LibrosaParams,
 } from './librosaFeaturesWasm'
+import { cleanNativeOptions } from '../utils/cleanNativeOptions'
 import { getWavFileInfo } from '../utils/getWavFileInfo'
 
 function resolveParams(options: ExtractLibrosaFeaturesOptions): LibrosaParams {
@@ -137,12 +138,15 @@ export async function extractLibrosaFeatures(
         numFrames: number
         sampleRate: number
         durationMs: number
-    } = await AudioStudioModule.extractLibrosaFeatures({
-        fileUri: options.fileUri,
-        startTimeMs: options.startTimeMs,
-        endTimeMs: options.endTimeMs,
-        ...params,
-    })
+    } = await AudioStudioModule.extractLibrosaFeatures(
+        // Native maps reject undefined values (e.g. an unset time range).
+        cleanNativeOptions({
+            fileUri: options.fileUri,
+            startTimeMs: options.startTimeMs,
+            endTimeMs: options.endTimeMs,
+            ...params,
+        })
+    )
     return {
         sampleRate: result.sampleRate,
         numFrames: result.numFrames,
