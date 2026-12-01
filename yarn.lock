@@ -8692,10 +8692,10 @@ __metadata:
     typedoc-plugin-markdown: "npm:~4.11.0"
     typescript: "npm:~6.0.3"
   peerDependencies:
-    "@expo/config-plugins": ">=7.0.0"
-    expo: ">=52.0.0"
-    react: "*"
-    react-native: "*"
+    "@expo/config-plugins": ">=58.0.0"
+    expo: ">=58.0.0"
+    react: ">=19.3.0"
+    react-native: ">=0.88.0"
   languageName: unknown
   linkType: soft
 
