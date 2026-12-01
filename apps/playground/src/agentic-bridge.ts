@@ -72,6 +72,10 @@ import Moonshine, {
 import { readMonoPcm16Wav } from './utils/wav'
 import { createAudioStudioAgenticContracts } from './agentic/audioStudioContracts'
 import { createSherpaTtsRequests, runSherpaTtsProbe } from './agentic/sherpaTtsProbe'
+import {
+    createStreamCapture,
+    type AgenticStreamCapture,
+} from './agentic/streamCapture'
 import type { AgenticAsyncResult } from './agentic/types'
 
 // State holders updated by AgenticBridgeSync component
@@ -89,15 +93,7 @@ let _lastRecording: AudioRecording | undefined
 let _lastRecordingReason: RecordingStopReason | undefined
 let _lastRecordingAnalysisPointCount = 0
 
-/** One onAudioStream callback, as recorded by startRecording({ captureStream: true }). */
-interface AgenticStreamEvent {
-    eventDataSize: number
-    dataLength: number
-    /** Base64 compressed chunk on native; web Blobs are reported by size only. */
-    compressionData?: string
-    compressionBytes?: number
-}
-let _streamCapture: AgenticStreamEvent[] = []
+let _streamCapture: AgenticStreamCapture = { events: [], truncated: false }
 
 export interface AgenticAudioPlayerProbeState {
     pointsReceived: number
@@ -1165,31 +1161,26 @@ if (__DEV__) {
             if (!_recorder) {
                 return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
             }
+            // The hook swaps in the new onAudioStream before native rejects a
+            // second start, which would divert the running recording's stream.
+            if (_recorder.isRecording || _recorder.isPaused) {
+                return { error: 'ALREADY_RECORDING' }
+            }
             try {
                 const { captureStream, ...safeConfig } = stripFunctions(config)
                 _lastRecording = undefined
                 _lastRecordingReason = undefined
                 _lastRecordingAnalysisPointCount = 0
-                _streamCapture = []
+                // Records what the public onAudioStream callback receives, so
+                // validation can check delivery after the hook, not only the
+                // native event. Published by getStreamCapture() once started.
+                const streamCapture =
+                    captureStream === true ? createStreamCapture() : undefined
 
                 const bridgeConfig: RecordingConfig = {
                     ...(safeConfig as RecordingConfig),
-                    // Records what the public onAudioStream callback receives, so
-                    // validation can check delivery after the hook, not only the
-                    // native event. Read it back with getStreamCapture().
-                    ...(captureStream === true && {
-                        onAudioStream: async (event) => {
-                            const compressed = event.compression?.data
-                            _streamCapture.push({
-                                eventDataSize: event.eventDataSize,
-                                dataLength: event.data.length,
-                                ...(typeof compressed === 'string'
-                                    ? { compressionData: compressed }
-                                    : compressed && {
-                                          compressionBytes: compressed.size,
-                                      }),
-                            })
-                        },
+                    ...(streamCapture && {
+                        onAudioStream: streamCapture.onAudioStream,
                     }),
                     onRecordingStopped: (recording, reason) => {
                         _lastRecordingReason = reason
@@ -1202,6 +1193,10 @@ if (__DEV__) {
                     },
                 }
                 const result = await _recorder.startRecording(bridgeConfig)
+                _streamCapture = streamCapture?.capture ?? {
+                    events: [],
+                    truncated: false,
+                }
                 return result
             } catch (e) {
                 return { error: String(e) }

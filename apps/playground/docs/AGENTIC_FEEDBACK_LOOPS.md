@@ -41,7 +41,7 @@ All accept `--device <name>` for multi-device targeting.
 ```
 
 Config: JSON-serializable only (no callbacks). Poll `getState()` for recording progress. Poll `getLastResult()` for fire-and-store contracts.
-`startRecording({ ..., captureStream: true })` records every `onAudioStream` callback; `getStreamCapture()` returns `{ eventDataSize, dataLength, compressionData? (native base64), compressionBytes? (web Blob size) }[]`.
+`startRecording({ ..., captureStream: true })` records every `onAudioStream` callback of the recording it starts; a start while one is running returns `{ error: 'ALREADY_RECORDING' }` and leaves that capture alone. `getStreamCapture()` returns `{ events: { eventDataSize, dataLength, compressionData?, compressionBytes? }[], truncated }`. Native base64 chunks are kept up to about 3 MB; after that each event reports only `compressionBytes` and `truncated` is true, so a partial capture is never read as complete. Web Blobs are always reported by size.
 
 
 ## Regression Contracts for PRs
