@@ -1137,19 +1137,9 @@ async function describeWav(uri: string) {
     }
 }
 
-// The take the bridge started last. `stopped` is set by the take's own
-// onRecordingStopped, which the hook calls when a stop resolves, and by
-// waitWhileRecording, which sees any other end: a failed stop or a native end.
-let _bridgeTake: { stopped: boolean } | undefined
-
-/** Waits `ms`, marking `take` stopped the first time the recorder reads idle. */
-async function waitWhileRecording(take: { stopped: boolean }, ms: number) {
-    const end = Date.now() + ms
-    while (Date.now() < end) {
-        await new Promise((resolve) => setTimeout(resolve, Math.min(100, end - Date.now())))
-        if (!_recorder?.isRecording) take.stopped = true
-    }
-}
+// The take the bridge started last, filled in by that take's own onRecordingStopped.
+type BridgeTake = { stopped?: { recording: AudioRecording; reason: RecordingStopReason } }
+let _bridgeTake: BridgeTake | undefined
 
 let _validationRunSeq = 0
 
@@ -1166,7 +1156,7 @@ async function bridgeStartRecording(config: Record<string, unknown> = {}) {
         return await _recordingStarter.start(
             captureStream === true,
             (onAudioStream) => {
-                const take = { stopped: false }
+                const take: BridgeTake = {}
                 _bridgeTake = take
                 _lastRecording = undefined
                 _lastRecordingReason = undefined
@@ -1175,7 +1165,7 @@ async function bridgeStartRecording(config: Record<string, unknown> = {}) {
                     ...(safeConfig as RecordingConfig),
                     ...(onAudioStream && { onAudioStream }),
                     onRecordingStopped: (recording, reason) => {
-                        take.stopped = true
+                        take.stopped = { recording, reason }
                         _recordingStarter.release()
                         _lastRecordingReason = reason
                         _lastRecordingAnalysisPointCount =
@@ -1375,7 +1365,8 @@ if (__DEV__) {
         },
 
         /**
-         * Records with captureStream, stops, then compares the compressed bytes
+         * Records with captureStream until the recorder auto-stops the take at
+         * `seconds`, then compares the compressed bytes
          * onAudioStream delivered with the saved compressed file. Fire-and-store:
          * poll getValidationResult(runId) with the context.runId returned here.
          */
@@ -1387,23 +1378,31 @@ if (__DEV__) {
             publishValidationResult({ op, status: 'pending', context })
             void (async () => {
                 try {
+                    // The recorder stops this take itself at maxDurationMs, so the helper
+                    // never calls stop and cannot stop any other take.
+                    const seconds = options.seconds ?? 3
                     const started = await bridgeStartRecording({
                         ...options.recording,
+                        maxDurationMs: seconds * 1000,
+                        autoStopOnMaxDuration: true,
                         captureStream: true,
                     })
                     if ('error' in started) throw new Error(String(started.error))
                     const capture = _recordingStarter.getCapture()
                     const take = _bridgeTake
-                    if (take) await waitWhileRecording(take, (options.seconds ?? 3) * 1000)
-                    // Checked right before the stop, with no await between them. Once this
-                    // take has ended, however it ended, a later take is never stopped here.
-                    if (!take || take.stopped || _bridgeTake !== take) {
-                        throw new Error('The validation take was stopped or replaced before its stop')
+                    if (!take) throw new Error('The bridge did not record its take')
+                    // Pauses extend the take, so this is only a safety limit.
+                    const deadline = Date.now() + seconds * 1000 + 30_000
+                    while (!take.stopped && Date.now() < deadline) {
+                        await new Promise((resolve) => setTimeout(resolve, 100))
                     }
-                    const stopped = await bridgeStopRecording()
-                    if (!stopped) throw new Error('stopRecording returned no recording')
-                    if ('error' in stopped) throw new Error(String(stopped.error))
-                    const fileUri = stopped.compression?.compressedFileUri
+                    if (!take.stopped) throw new Error('The validation take did not stop')
+                    if (take.stopped.reason !== 'maxDuration') {
+                        throw new Error(
+                            `The validation take was stopped before its auto-stop (${take.stopped.reason})`
+                        )
+                    }
+                    const fileUri = take.stopped.recording.compression?.compressedFileUri
                     if (!fileUri) throw new Error('The recording has no compressed file')
                     // Native can deliver the last chunk just after stop resolves.
                     await waitUntilSettled(() => capture.events.length, 500, 5000)
