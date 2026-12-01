@@ -1,9 +1,9 @@
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 
-import type { AudioDataEvent } from './AudioStudio.types'
-import type { AudioEventPayload } from './events'
-import { useAudioRecorder, UseAudioRecorderState } from './useAudioRecorder'
+import type { AudioDataEvent } from '../AudioStudio.types'
+import type { AudioEventPayload } from '../events'
+import { useAudioRecorder, UseAudioRecorderState } from '../useAudioRecorder'
 
 // React 19 warns about updates outside act() unless the environment opts in.
 const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -12,7 +12,7 @@ actEnvironment.IS_REACT_ACT_ENVIRONMENT = true
 jest.mock('expo-modules-core', () => ({ Platform: { OS: 'ios' } }))
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }))
 
-jest.mock('./AudioStudioModule', () => ({
+jest.mock('../AudioStudioModule', () => ({
     __esModule: true,
     default: {
         startRecording: jest.fn(async () => ({
@@ -30,12 +30,12 @@ jest.mock('./AudioStudioModule', () => ({
     },
 }))
 
-jest.mock('./AudioDeviceManager', () => ({
+jest.mock('../AudioDeviceManager', () => ({
     audioDeviceManager: { setLogger: jest.fn() },
 }))
 
 let emitAudioEvent: ((event: AudioEventPayload) => Promise<void>) | undefined
-jest.mock('./events', () => ({
+jest.mock('../events', () => ({
     addAudioEventListener: (
         listener: (event: AudioEventPayload) => Promise<void>
     ) => {

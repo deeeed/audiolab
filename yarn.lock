@@ -8665,7 +8665,6 @@ __metadata:
     "@types/jest": "npm:^29.5.12"
     "@types/node": "npm:^20.12.7"
     "@types/react": "npm:^19.1.1"
-    "@types/react-test-renderer": "npm:^19.1.0"
     "@typescript-eslint/eslint-plugin": "npm:^8.60.0"
     "@typescript-eslint/parser": "npm:^8.60.0"
     bundle-size: "npm:^1.1.5"
