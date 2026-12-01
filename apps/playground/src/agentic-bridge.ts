@@ -40,6 +40,7 @@ import {
     getAudioDecodeCapabilities,
     AudioDeviceManager,
     AudioStudioModule,
+    addRecordingErrorListener,
 } from '@siteed/audio-studio'
 import {
     ASR as SherpaASR,
@@ -1053,6 +1054,14 @@ async function stopOwnedWebRecording(recordingRunId: string) {
     }
 }
 
+// Recording errors arrive as events, not results; keep them for getRecordingErrors().
+const _recordingErrors: { message: string; at: number }[] = []
+if (__DEV__) {
+    addRecordingErrorListener((event) => {
+        _recordingErrors.push({ message: event.message, at: Date.now() })
+    })
+}
+
 if (__DEV__) {
     const agenticGlobal = globalThis as Record<string, unknown>
     agenticGlobal.__AGENTIC__ = {
@@ -1251,6 +1260,10 @@ if (__DEV__) {
 
         getStreamCapture: () => {
             return _recordingStarter.getCapture()
+        },
+
+        getRecordingErrors: () => {
+            return _recordingErrors.slice()
         },
 
         getLongAudioValidationProgress: () => {
