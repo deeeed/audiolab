@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS flushes the final raw ADTS bytes when a `preferRawStream` AAC recording stops, and the hook delivers that compression-only chunk to `onAudioStream`, so the joined stream matches the saved `.aac` file. Shipped in 3.2.2 but missing from 4.0.0-beta.1.
+- iOS sets the session category and mode before activating it when `keepAwake` is off, instead of activating the previous category first. Shipped in 3.2.2 but missing from 4.0.0-beta.1.
+
+## [4.0.0-beta.1] - 2026-11-30
+
 ### Added
 
 - `extractLibrosaFeatures` computes librosa-compatible MFCC, mel spectrogram, `chroma_stft`, spectral contrast and tonnetz on iOS, Android and web from one C++ implementation. Names and defaults follow librosa 0.11, `aggregate: 'mean' | 'none'` returns frame means or every frame, and the results match librosa to float precision (`scripts/librosa-parity/run_parity_test.sh`), so models trained on librosa features in Python can run on device. Audio is mixed to mono at its own sample rate (never resampled); at most `MAX_DURATION_MS` (30 s) is analysed per call. Web accepts PCM/float WAV input only, reads just the requested range from the header, and runs in a Web Worker with the embedded WASM.
@@ -16,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The default WASM CDN URL now uses the installed package's version, read at runtime through `require('@siteed/audio-studio/package.json')`. `WASM_VERSION` was edited by hand and had stayed at 3.0.2, so newer releases loaded an older `mel-spectrogram.js`.
 - `scripts/build-wasm.sh` exports `HEAPF32` and `HEAPU8` explicitly. Recent Emscripten no longer attaches heap views to the module, so rebuilding the WASM broke every web path that reads `Module.HEAPF32`.
 - Android WAV range reads (`extractMelSpectrogram` with a time range, `extractLibrosaFeatures`) now use the file's real bit depth from its `fmt ` chunk, including `WAVE_FORMAT_EXTENSIBLE` files such as FFmpeg's 32-bit output, and stop at the end of the `data` chunk. 8- and 32-bit PCM WAVs were read as 16-bit, and trailing chunks (`LIST`/`INFO`) were read as samples. The WAV header scan (also used by `trimAudio`) now skips the RIFF pad byte after odd-length chunks such as `iXML`, which it used to misalign on.
-
+- Android builds with AGP 9 built-in Kotlin: `kotlin-android` and the Expo Kotlin helper are applied only when AGP has not already registered Kotlin (#533).
 - Android recording notifications no longer render as a blank row when `showWaveformInNotification` is off, the default. The custom `RemoteViews` layout sets no text colour and centres its rows in a height the collapsed template clips on Android 12+, so the title, text and duration were drawn but not visible. Without the waveform the notification now uses the standard template, which carries the same title, text and duration; with the waveform the custom layout is unchanged.
 - iOS now honours `output.compressed.preferRawStream` for AAC. The compressed file is written as `.aac`, so `AVAudioRecorder` produces raw ADTS instead of an M4A container and the `onAudioStream` compression chunks can be joined into a decodable file, as in 2.10.x. Since 2.11.0 the first chunk was an `ftyp` box and the `moov` atom was only written at stop. The default (flag off) still writes `.m4a` (#505).
 - iOS auto-resume after an interruption now restores the audio session the recording started with. It used to set `.playAndRecord` with mode `.default` and the configured `categoryOptions` (empty unless set), so the session lost its mode and became non-mixable. iOS then refused to reactivate it from the background (`'!int'`, 560557684), and the recording stayed paused. Each interruption is also handled once instead of once per recording started since launch. A `prepareRecording` call that is skipped because a recording is already prepared or running no longer replaces the stored settings, so the recording keeps the settings it was prepared with (WAV header, auto-resume session) until it stops (#495).
@@ -45,6 +52,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - iOS primary WAV output now recovers from a failed write instead of stopping silently. After an audio interruption the file handle could be left unusable; every later append failed on a background queue and was only logged, so the compressed M4A kept growing while the WAV — often used as a crash-recovery backup — stalled at its interruption-time size with no error (#420). Failed appends now reopen the handle and retry, and if that cannot be done the failure is reported once per recording rather than per dropped buffer.
 - **Breaking for error handling:** iOS `startRecording` and `prepareRecording` no longer reject with the code `"ERROR"` and a fixed message. Callers matching on that code or on the exact string must switch on `error.code` instead; use the exported `startRecordingErrorCode()` helper to narrow it.
 - iOS `startRecording` now rejects with a specific reason instead of the single message "Failed to start recording.". Six distinct failures — an active phone call, a recording already in progress, missing settings, a failed audio tap, preparation failure, and the audio engine refusing to start — previously collapsed into one string. The codes match the ones Android already emits (`ONGOING_CALL`, `ALREADY_RECORDING`, `FILE_CREATION_FAILED`, `START_FAILED`), so callers switch on one vocabulary rather than one per platform. New `startRecordingErrorCode()` helper and `StartRecordingErrorCode` type narrow an unknown rejection.
+
+## [3.2.2] - 2026-11-27
+
+Released from the `release/audio-studio-3.2.2` maintenance branch, after 4.0.0-beta.0; merged back into main after 4.0.0-beta.1.
+
+### Fixed
+
+- Apply `kotlin-android` and the Expo Kotlin helper only when the `kotlin` extension is absent (#533). The AGP 9 fixture exercised the legacy plugin. With built-in Kotlin enabled, duplicate plugin registration in the fixture app stopped configuration before audio-studio compiled.
+- Honor `output.compressed.preferRawStream` on iOS. AAC recording streams can use raw ADTS chunks, while the default remains M4A (#534).
+- Flush the final raw ADTS bytes when iOS recording stops and deliver compression-only chunks to the stream callback, so the stream matches the saved AAC file.
+- Use the standard Android recording notification when the waveform is disabled, so the title, text, and duration remain visible (#535).
+- Restore the original iOS audio session when auto-resuming from an interruption in the background. Handle each interruption once and keep the active settings if a prepare call is skipped (#540).
+- Identify the active web recording when validating Record button starts (#523).
 
 ## [3.2.1] - 2026-06-20
 
@@ -804,8 +824,10 @@ Beta release for client validation of the progressive decode API.
 - Audio features extraction during recording
 - Consistent WAV PCM recording format across all platforms
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.0-beta.0...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.0-beta.1...HEAD
+[4.0.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.0-beta.0...@siteed/audio-studio@4.0.0-beta.1
 [4.0.0-beta.0]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@3.2.1...@siteed/audio-studio@4.0.0-beta.0
+[3.2.2]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@3.2.1...@siteed/audio-studio@3.2.2
 [3.2.1]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@3.2.0...@siteed/audio-studio@3.2.1
 [3.2.1-beta.3]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@3.2.1-beta.2...@siteed/audio-studio@3.2.1-beta.3
 [3.2.1-beta.2]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@3.2.0...@siteed/audio-studio@3.2.1-beta.2

@@ -35,11 +35,13 @@ All accept `--device <name>` for multi-device targeting.
 .startRecording(config)  .stopRecording()   .pauseRecording()  .resumeRecording()
 .pressTestId(testId)     .scrollView({testId, offset, animated})
 .getLastResult()         .getDevices()      .testExtractPreview()
+.getStreamCapture()
 .testAudioStudioAndroidDecodeContract()         .testExtractAudioData()
 .testMoonshineLoad()     .testMoonshineStart()  .benchmarkMoonshineSampleFile()  ...
 ```
 
 Config: JSON-serializable only (no callbacks). Poll `getState()` for recording progress. Poll `getLastResult()` for fire-and-store contracts.
+`startRecording({ ..., captureStream: true })` records every `onAudioStream` callback of the recording it starts. The bridge runs one `startRecording` or `stopRecording` at a time: a call made while another is in flight returns `{ error: 'START_PENDING' }` or `{ error: 'STOP_PENDING' }` without reaching the hook, and a start while a recording is running returns `{ error: 'ALREADY_RECORDING' }`. On web a start stays pending while the microphone permission prompt is open; answer the prompt instead of retrying stop. `getStreamCapture()` returns `{ events: { eventDataSize, dataLength, compressionData?, compressionBytes? }[], truncated, droppedEvents }`. Native base64 chunks are kept up to about 3 MB and rows up to 10,000; past either, events report only sizes or are counted in `droppedEvents`, and `truncated` is true, so a partial capture is never read as complete. Web Blobs are always reported by size.
 
 
 ## Regression Contracts for PRs

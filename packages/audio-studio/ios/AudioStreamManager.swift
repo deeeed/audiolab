@@ -2201,11 +2201,20 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         
         Logger.debug("Stopping recording...")
         
-        // IMPORTANT: Emit any remaining audio data before stopping the engine.
+        let emitsRawAAC = recordingSettings?.output.compressed.fileExtension == "aac"
+        if emitsRawAAC {
+            // Stop delivery from the tap before reading final bytes from the ADTS encoder.
+            audioEngine.stop()
+            audioEngine.inputNode.removeTap(onBus: 0)
+            compressedRecorder?.stop()
+        }
+
+        // Emit any remaining audio data before stopping the engine.
         // Atomic snapshot avoids the race documented in #314.
         if isRecording {
             let finalData = takeAccumulatedSnapshot()
-            if !finalData.isEmpty {
+            let finalCompression = !finalData.isEmpty || emitsRawAAC ? buildCompressionInfo() : nil
+            if !finalData.isEmpty || finalCompression?["data"] != nil {
                 Logger.debug("Emitting final audio chunk of \(finalData.count) bytes before stopping")
                 let recordingTime = currentRecordingDuration()
                 let finalTotalSize = self.totalDataSize
@@ -2215,22 +2224,25 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
                     didReceiveAudioData: finalData,
                     recordingTime: recordingTime,
                     totalDataSize: finalTotalSize,
-                    compressionInfo: buildCompressionInfo()
+                    compressionInfo: finalCompression
                 )
             }
         }
 
         disableWakeLock()
         
-        // Handle audio engine operations directly - no need for try-catch
-        if audioEngine.isRunning {
-            audioEngine.stop()
+        if !emitsRawAAC {
+            if audioEngine.isRunning {
+                audioEngine.stop()
+            }
+            audioEngine.inputNode.removeTap(onBus: 0)
         }
-        audioEngine.inputNode.removeTap(onBus: 0)
         
         // Stop compressed recording if active and update cached size
         if let recorder = compressedRecorder {
-            recorder.stop()
+            if !emitsRawAAC {
+                recorder.stop()
+            }
             
             // Update cached compressed file size after stopping
             if let compressedURL = compressedFileURL {
@@ -2874,12 +2886,13 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             }
         } else {
             Logger.debug("AudioStreamManager", "keepAwake disabled - using standard session configuration")
-            // If keepAwake is false, don't add background audio options
-            try session.setActive(true)
         }
         
-        // Apply the final configuration
+        // Restore category and mode before activating a standard session.
         try session.setCategory(category, mode: mode, options: options)
+        if !settings.keepAwake {
+            try session.setActive(true)
+        }
         
         Logger.debug("AudioStreamManager", "Audio session configured with category: \(category), mode: \(mode), options: \(options)")
     }

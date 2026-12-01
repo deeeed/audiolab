@@ -72,6 +72,7 @@ import Moonshine, {
 import { readMonoPcm16Wav } from './utils/wav'
 import { createAudioStudioAgenticContracts } from './agentic/audioStudioContracts'
 import { createSherpaTtsRequests, runSherpaTtsProbe } from './agentic/sherpaTtsProbe'
+import { createCapturedRecordingStarter } from './agentic/streamCapture'
 import type { AgenticAsyncResult } from './agentic/types'
 
 // State holders updated by AgenticBridgeSync component
@@ -88,6 +89,10 @@ let _recorder: UseAudioRecorderState | null = null
 let _lastRecording: AudioRecording | undefined
 let _lastRecordingReason: RecordingStopReason | undefined
 let _lastRecordingAnalysisPointCount = 0
+
+const _recordingStarter = createCapturedRecordingStarter(
+    () => !!_recorder && (_recorder.isRecording || _recorder.isPaused)
+)
 
 export interface AgenticAudioPlayerProbeState {
     pointsReceived: number
@@ -181,6 +186,7 @@ export function registerAgenticStepHudCallback(fn: AgenticHudCallback) {
 
 export function setAgenticRecorder(recorder: UseAudioRecorderState) {
     _recorder = recorder
+    _recordingStarter.observe(recorder.isRecording || recorder.isPaused)
 }
 
 /**
@@ -1152,29 +1158,37 @@ if (__DEV__) {
         // --- Recording control ---
 
         startRecording: async (config: Record<string, unknown> = {}) => {
-            if (!_recorder) {
+            const recorder = _recorder
+            if (!recorder) {
                 return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
             }
             try {
-                const safeConfig = stripFunctions(config)
-                _lastRecording = undefined
-                _lastRecordingReason = undefined
-                _lastRecordingAnalysisPointCount = 0
-
-                const bridgeConfig: RecordingConfig = {
-                    ...(safeConfig as RecordingConfig),
-                    onRecordingStopped: (recording, reason) => {
-                        _lastRecordingReason = reason
-                        _lastRecordingAnalysisPointCount =
-                            recording.analysisData?.dataPoints?.length ?? 0
-                        _lastRecording =
-                            reason === 'maxDuration'
-                                ? createAgenticRecordingSnapshot(recording)
-                                : undefined
-                    },
-                }
-                const result = await _recorder.startRecording(bridgeConfig)
-                return result
+                const { captureStream, ...safeConfig } = stripFunctions(config)
+                // Records what the public onAudioStream callback receives, so
+                // validation can check delivery after the hook, not only the
+                // native event. Read it back with getStreamCapture().
+                return await _recordingStarter.start(
+                    captureStream === true,
+                    (onAudioStream) => {
+                        _lastRecording = undefined
+                        _lastRecordingReason = undefined
+                        _lastRecordingAnalysisPointCount = 0
+                        return recorder.startRecording({
+                            ...(safeConfig as RecordingConfig),
+                            ...(onAudioStream && { onAudioStream }),
+                            onRecordingStopped: (recording, reason) => {
+                                _recordingStarter.release()
+                                _lastRecordingReason = reason
+                                _lastRecordingAnalysisPointCount =
+                                    recording.analysisData?.dataPoints?.length ?? 0
+                                _lastRecording =
+                                    reason === 'maxDuration'
+                                        ? createAgenticRecordingSnapshot(recording)
+                                        : undefined
+                            },
+                        })
+                    }
+                )
             } catch (e) {
                 return { error: String(e) }
             }
@@ -1184,9 +1198,9 @@ if (__DEV__) {
             if (!_recorder) {
                 return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
             }
+            const recorder = _recorder
             try {
-                const result = await _recorder.stopRecording()
-                return result
+                return await _recordingStarter.stop(() => recorder.stopRecording())
             } catch (e) {
                 return { error: String(e) }
             }
@@ -1233,6 +1247,10 @@ if (__DEV__) {
 
         getLastResult: () => {
             return _lastAsyncResult
+        },
+
+        getStreamCapture: () => {
+            return _recordingStarter.getCapture()
         },
 
         getLongAudioValidationProgress: () => {
