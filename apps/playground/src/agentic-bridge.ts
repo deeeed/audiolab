@@ -1366,9 +1366,9 @@ if (__DEV__) {
 
         /**
          * Records with captureStream until the recorder auto-stops the take at
-         * `seconds`, then compares the compressed bytes
-         * onAudioStream delivered with the saved compressed file. Fire-and-store:
-         * poll getValidationResult(runId) with the context.runId returned here.
+         * `seconds`, then compares the compressed bytes onAudioStream delivered
+         * with the saved compressed file. Fire-and-store: poll
+         * getValidationResult(runId) with the context.runId returned here.
          */
         testStreamMatchesFile(
             options: { seconds?: number; recording?: Record<string, unknown> } = {}
