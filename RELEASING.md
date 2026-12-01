@@ -2,11 +2,24 @@
 
 ## @siteed/audio-studio
 
-Run `yarn release` from `packages/audio-studio/`. The script will guide you through:
-1. Lint + build
-2. Version bump + npm publish (@siteed/audio-studio)
-3. Documentation generation (optional)
-4. Playground app deploy (optional)
+Releases are cut by hand, not with the publisher tool, which tags before it commits and
+pushes before it publishes.
+
+1. Open a PR that sets the version in `packages/audio-studio/package.json`, moves
+   `[Unreleased]` in its `CHANGELOG.md` under the new version, and commits the API
+   reference from `yarn docgen`. It gets the usual external review and on-device
+   validation.
+2. After it merges, run `yarn release` from `packages/audio-studio/` on a clean
+   checkout of `origin/main`. `publish.sh` refuses a dirty tree, a commit that is not on
+   main, an existing tag or a version already on npm. It builds, runs
+   `npm publish --tag latest` (`beta` for a prerelease version), then tags the
+   published commit `@siteed/audio-studio@<version>` and pushes only that tag.
+3. Optionally deploy the docs site and the apps when it asks.
+4. After a stable release, move or remove the `beta` dist-tag if it points at an older
+   prerelease.
+
+The Android instrumented suite does not run in CI. Before a release, run it on a
+device with `packages/audio-studio/scripts/run_tests.sh`.
 
 ### Maintenance releases
 
@@ -15,6 +28,9 @@ is on a prerelease. Merge that branch back into main with a merge commit (not a
 squash) before the next release from main, so the stable tag is an ancestor of
 main and its fixes are not lost. 3.2.2 skipped this step and 4.0.0-beta.1 shipped
 without its iOS ADTS final flush.
+
+Main's ruleset requires linear history, so the repository owner turns that rule off
+for the merge-back alone and turns it on again right after (#544).
 
 ### Major versions
 

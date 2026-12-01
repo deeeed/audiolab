@@ -1,111 +1,76 @@
 #!/bin/bash
-set -e
+# Publishes the version already in package.json, from a commit on origin/main, then
+# tags that commit. The version bump and CHANGELOG land first in a reviewed PR; see
+# RELEASING.md. This script never edits, commits or pushes anything but the tag.
+set -euo pipefail
 
-# Define color codes
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+RED='\033[0;31m'
+NC='\033[0m'
 
-# Get absolute path of script directory
+die() {
+    echo -e "${RED}$1${NC}" >&2
+    exit 1
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-echo "Script directory: $SCRIPT_DIR"
 cd "$SCRIPT_DIR"
-echo -e "${BLUE}Changed to script directory: $(pwd)${NC}"
 
-# Cleanup and rebuild first
-echo -e "${YELLOW}Cleaning and rebuilding...${NC}"
-yarn lint --fix
+version=$(node -p "require('./package.json').version")
+tag="@siteed/audio-studio@${version}"
+dist_tag=latest
+if [[ $version == *-* ]]; then
+    dist_tag=beta
+fi
+
+git fetch -q origin main --tags
+[[ -z $(git status --porcelain) ]] || die "Uncommitted changes. Release from a clean checkout of origin/main."
+head=$(git rev-parse HEAD)
+git merge-base --is-ancestor "$head" origin/main || die "HEAD $head is not on origin/main. Merge the release PR first."
+if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+    die "Tag ${tag} already exists."
+fi
+if npm view "@siteed/audio-studio@${version}" version >/dev/null 2>&1; then
+    die "@siteed/audio-studio@${version} is already on npm."
+fi
+
+echo -e "${BLUE}Releasing ${tag} from ${head} with dist-tag '${dist_tag}'${NC}"
+read -r -p "$(echo -e "${YELLOW}Continue? [y/N]: ${NC}")" confirm
+[[ $confirm =~ ^[Yy]$ ]] || exit 1
+
+yarn lint
 yarn clean
 yarn build
 yarn build:plugin
 
-echo -e "${YELLOW}Starting publication process...${NC}"
+npm publish --tag "$dist_tag"
 
-# Check for git changes
-if [[ -n $(git status -s) ]]; then
-    echo -e "${YELLOW}Warning: There are uncommitted changes in the repository.${NC}"
-    read -p "$(echo -e ${YELLOW}Do you want to proceed with --no-git-check? [y/N]: ${NC})" skip_git_check
-    if [[ $skip_git_check =~ ^[Yy]$ ]]; then
-        publisher release --no-git-check
-    else
-        echo -e "${BLUE}Please commit or stash your changes before proceeding.${NC}"
-        exit 1
-    fi
-else
-    publisher --debug release
-fi
+git tag "$tag" "$head"
+git push origin "refs/tags/${tag}"
+echo -e "${GREEN}Published and tagged ${tag}${NC}"
 
-# Get new version after bump
-version=$(node -p "require('./package.json').version")
-echo -e "${GREEN}New version: $version${NC}"
+# jsDelivr syncs from npm within about 5 minutes
+echo -e "${BLUE}Verify the WASM CDN URL once it propagates:${NC}"
+echo "  https://cdn.jsdelivr.net/npm/@siteed/audio-studio@${version}/prebuilt/wasm/mel-spectrogram.js"
 
-# Print CDN URL for manual verification (jsDelivr syncs from npm within ~5 min)
-WASM_CDN_URL="https://cdn.jsdelivr.net/npm/@siteed/audio-studio@${version}/prebuilt/wasm/mel-spectrogram.js"
-echo -e "${BLUE}WASM CDN URL (verify once propagated): $WASM_CDN_URL${NC}"
-echo -e "${BLUE}GitHub release fallback (attach mel-spectrogram.js as asset):${NC}"
-echo -e "  https://github.com/deeeed/audiolab/releases/download/@siteed/audio-studio@${version}/mel-spectrogram.js"
-
-# Ask about publishing the compatibility shim
-read -p "$(echo -e ${YELLOW}Do you need to publish the deprecated @siteed/expo-audio-studio shim? [y/N]: ${NC})" publish_shim
-if [[ $publish_shim =~ ^[Yy]$ ]]; then
-    echo -e "${YELLOW}Publishing compatibility shim @siteed/expo-audio-studio...${NC}"
-    cd "$SCRIPT_DIR/../../packages/expo-audio-studio"
-    # Sync shim version to match audio-studio
-    node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json')); p.version='$version'; fs.writeFileSync('package.json', JSON.stringify(p, null, 4));"
-    npm publish --access public
-    npm deprecate "@siteed/expo-audio-studio@$version" "Deprecated: use @siteed/audio-studio instead. This compatibility shim only re-exports @siteed/audio-studio."
-    cd "$SCRIPT_DIR"
-    echo -e "${GREEN}Shim published successfully!${NC}"
-fi
-
-# Ask about generating documentation (default Yes)
-read -p "$(echo -e ${YELLOW}Do you want to generate updated documentation? [Y/n]: ${NC})" generate_docs
-if [[ $generate_docs =~ ^[Nn]$ ]]; then
-    echo -e "${BLUE}Skipping documentation generation${NC}"
-else
-    echo -e "${YELLOW}Generating updated documentation...${NC}"
-    yarn docgen
-
-    # Store the root directory path
-    ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-    
-    cd "$ROOT_DIR/documentation_site"
-
+# The API reference is regenerated and committed in the release PR (yarn docgen);
+# this only rebuilds and deploys the site from main.
+read -r -p "$(echo -e "${YELLOW}Deploy the documentation site? [y/N]: ${NC}")" deploy_docs
+if [[ $deploy_docs =~ ^[Yy]$ ]]; then
+    cd "$SCRIPT_DIR/../../documentation_site"
     yarn build
-    echo -e "${BLUE}Waiting while docs are generated...${NC}"
-    sleep 2
-
     yarn deploy
-    
-    # Change to root directory before git operations
-    cd "$ROOT_DIR"
-    git add "docs" "documentation_site"
-    git commit -m "docs: update api references for v$version"
-    git push
-    
-    # Return to script directory
     cd "$SCRIPT_DIR"
 fi
 
-# Ask about deploying playground app
-read -p "$(echo -e ${YELLOW}Do you want to deploy the playground app? [y/N]: ${NC})" deploy_playground
+read -r -p "$(echo -e "${YELLOW}Deploy the playground app? [y/N]: ${NC}")" deploy_playground
 if [[ $deploy_playground =~ ^[Yy]$ ]]; then
-    echo -e "${BLUE}Publishing playground app...${NC}"
-    cd ../../apps/playground
-    
-    # Use our new interactive deployment script
-    yarn publish
+    (cd "$SCRIPT_DIR/../../apps/playground" && yarn publish)
 fi
 
-# Ask about deploying minimal app
-read -p "$(echo -e ${YELLOW}Do you want to deploy the minimal app? [y/N]: ${NC})" deploy_minimal
+read -r -p "$(echo -e "${YELLOW}Deploy the minimal app? [y/N]: ${NC}")" deploy_minimal
 if [[ $deploy_minimal =~ ^[Yy]$ ]]; then
-    echo -e "${BLUE}Publishing minimal app...${NC}"
-    cd ../minimal
-    
-    # Use our new interactive deployment script
-    yarn publish
+    (cd "$SCRIPT_DIR/../../apps/minimal" && yarn publish)
 fi
-
-echo -e "${GREEN}Publication process completed successfully!${NC}"
