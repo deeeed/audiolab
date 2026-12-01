@@ -87,11 +87,9 @@ class SimpleAudioTest: XCTestCase {
         XCTAssertEqual(buffer.format.sampleRate, sampleRate)
         XCTAssertEqual(buffer.format.channelCount, 1)
         
-        // Verify we have audio data
-        let firstSample = channelData[0]
-        let lastSample = channelData[frameCount - 1]
-        XCTAssertNotEqual(firstSample, 0.0, accuracy: 0.001)
-        XCTAssertNotEqual(lastSample, firstSample, accuracy: 0.001)
+        // Verify we have audio data. sin(0) is 0, so check the peak, not the first sample.
+        let peak = (0..<frameCount).map { abs(channelData[$0]) }.max() ?? 0
+        XCTAssertEqual(peak, 0.5, accuracy: 0.01)
         
         print("✅ Simple audio buffer test passed!")
     }

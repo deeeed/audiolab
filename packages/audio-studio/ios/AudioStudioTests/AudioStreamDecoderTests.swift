@@ -16,7 +16,8 @@ final class AudioStreamDecoderTests: XCTestCase {
 
     func testSafeFloatToInt16ClampsOutOfRange() {
         XCTAssertEqual(safeFloatToInt16(2.0), Int16.max)
-        XCTAssertEqual(safeFloatToInt16(-2.0), Int16.min)
+        // Scaling is symmetric (see the unity test below), so the floor is -Int16.max.
+        XCTAssertEqual(safeFloatToInt16(-2.0), -Int16.max)
         XCTAssertEqual(safeFloatToInt16(0.0), 0)
     }
 
@@ -36,7 +37,7 @@ final class AudioStreamDecoderTests: XCTestCase {
 
     func testSafeFloatToInt32ClampsOutOfRange() {
         XCTAssertEqual(safeFloatToInt32(5.0), Int32.max)
-        XCTAssertEqual(safeFloatToInt32(-5.0), Int32.min)
+        XCTAssertEqual(safeFloatToInt32(-5.0), -Int32.max)
     }
 
     // MARK: - Decoder option bounds

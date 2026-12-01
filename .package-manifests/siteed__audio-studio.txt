@@ -380,6 +380,7 @@ ios/AudioAnalysisData.swift
 ios/AudioDeviceManager.swift
 ios/AudioFeaturesWrapper.h
 ios/AudioFeaturesWrapper.mm
+ios/AudioInterruptionPolicy.swift
 ios/AudioNotificationManager.swift
 ios/AudioProcessingHelpers.swift
 ios/AudioProcessor.swift
