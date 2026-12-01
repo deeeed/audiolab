@@ -4,6 +4,7 @@ import TestRenderer, { act } from 'react-test-renderer'
 import type {
     AudioDataEvent,
     AudioRecording,
+    RecordingConfig,
     StartRecordingResult,
 } from '../AudioStudio.types'
 import type { AudioEventPayload } from '../events'
@@ -115,7 +116,7 @@ afterEach(() => {
     renderer = undefined
 })
 
-async function startWithStream() {
+async function startWithStream(config: Partial<RecordingConfig> = {}) {
     const onAudioStream = jest.fn<Promise<void>, [AudioDataEvent]>()
     let recorder: UseAudioRecorderState | undefined
     function Harness() {
@@ -126,7 +127,7 @@ async function startWithStream() {
         renderer = TestRenderer.create(React.createElement(Harness))
     })
     await act(async () => {
-        await recorder!.startRecording({ onAudioStream })
+        await recorder!.startRecording({ ...config, onAudioStream })
     })
     mountedRecorder = recorder
     return onAudioStream
@@ -310,11 +311,16 @@ describe('useAudioRecorder native audio events', () => {
         })
         nextStopResult({
             fileUri: '',
-            filename: '',
+            filename: 'stream-only',
             size: 6,
             compression: undefined,
         })
-        const onAudioStream = await startWithStream()
+        const onAudioStream = await startWithStream({
+            output: {
+                primary: { enabled: false },
+                compressed: { enabled: false },
+            },
+        })
         await stop()
 
         await emit(

@@ -2414,7 +2414,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         // appends still queued, so the reported size matches the bytes on disk.
         //
         // This is a bounded write (a seek plus WAV_HEADER_SIZE bytes at the head of
-        // the file), not a re-encode. State teardown below stays asynchronous.
+        // the file), not a re-encode.
         var finalWavFileSize = capturedWavFileSize
         var degradedPrimary: String?
         var primaryUnusable = false
