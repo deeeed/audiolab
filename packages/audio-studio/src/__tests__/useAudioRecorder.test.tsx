@@ -138,8 +138,8 @@ describe('useAudioRecorder native audio events', () => {
                 compression: {
                     data: 'QURUUw==',
                     position: 1000,
-                    eventDataSize: 5,
-                    totalSize: 1005,
+                    eventDataSize: 4,
+                    totalSize: 1004,
                 },
             })
         )
@@ -150,7 +150,7 @@ describe('useAudioRecorder native audio events', () => {
         expect(event.eventDataSize).toBe(0)
         expect(event.compression).toMatchObject({
             data: 'QURUUw==',
-            size: 1005,
+            size: 1004,
             format: 'aac',
         })
     })
@@ -164,8 +164,8 @@ describe('useAudioRecorder native audio events', () => {
                 compression: {
                     data: 'QURUUw==',
                     position: 0,
-                    eventDataSize: 5,
-                    totalSize: 5,
+                    eventDataSize: 4,
+                    totalSize: 4,
                 },
             })
         )
@@ -173,7 +173,7 @@ describe('useAudioRecorder native audio events', () => {
         expect(onAudioStream).toHaveBeenCalledTimes(1)
         const event = onAudioStream.mock.calls[0][0]
         expect(event.data).toEqual(new Float32Array(0))
-        expect(event.compression).toMatchObject({ data: 'QURUUw==', size: 5 })
+        expect(event.compression).toMatchObject({ data: 'QURUUw==', size: 4 })
     })
 
     it('still drops an event with neither PCM nor compressed bytes', async () => {

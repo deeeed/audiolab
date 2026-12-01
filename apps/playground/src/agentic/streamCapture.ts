@@ -76,13 +76,17 @@ export function createStreamCapture(limits: StreamCaptureLimits = STREAM_CAPTURE
  * here. Recorder state can't vouch for the window between the start call and
  * the state reporting a recording, so the starter claims that window itself,
  * synchronously. Once the state reports busy it is the authority again: a
- * stop that clears it, failed or not, frees the starter. release() covers a
- * recording that ends before the state ever reported it.
+ * stop that clears it, failed or not, frees the starter. release() and stop()
+ * cover a recording that ends before the state ever reported it. Only the
+ * pending start settles its own claim.
  */
 export function createCapturedRecordingStarter(isBusy: () => boolean) {
     let claim: 'none' | 'pending' | 'awaitingState' = 'none'
     let busySeenWhilePending = false
     let current = emptyStreamCapture()
+    // A function, so TypeScript re-reads claim after an await instead of
+    // keeping a narrowed value; a start can claim while a stop is in flight.
+    const startPending = () => claim === 'pending'
     return {
         getCapture: () => current,
         /** Feed every recorder state update. */
@@ -91,9 +95,22 @@ export function createCapturedRecordingStarter(isBusy: () => boolean) {
             if (claim === 'pending') busySeenWhilePending = true
             else if (claim === 'awaitingState') claim = 'none'
         },
-        /** Call when a stop settles, whatever its outcome. */
+        /** Call when the recording has stopped. A pending start keeps its claim. */
         release: () => {
-            claim = 'none'
+            if (!startPending()) claim = 'none'
+        },
+        /**
+         * Stops through the bridge. Refused while a start is pending: the hook
+         * would clear the stream callback the pending start is about to own,
+         * and only that start may settle its claim.
+         */
+        async stop<R>(stop: () => Promise<R>): Promise<R | { error: 'START_PENDING' }> {
+            if (startPending()) return { error: 'START_PENDING' }
+            try {
+                return await stop()
+            } finally {
+                if (!startPending()) claim = 'none'
+            }
         },
         async start<R>(
             captureStream: boolean,

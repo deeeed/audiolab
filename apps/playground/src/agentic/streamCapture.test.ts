@@ -121,3 +121,38 @@ test('a stop that fails but clears recorder state frees the starter', async () =
     starter.observe(false)
     assert.equal(await starter.start(false, async () => 'restarted'), 'restarted')
 })
+
+test('a stop during a pending start is refused and the start keeps its claim', async () => {
+    let hookCallback: ((e: StreamCaptureEvent) => Promise<void>) | undefined
+    let finishFirstStart!: () => void
+    let hookStops = 0
+    const starter = createCapturedRecordingStarter(() => false)
+
+    const first = starter.start(true, (onAudioStream) => {
+        hookCallback = onAudioStream
+        return new Promise<string>((resolve) => {
+            finishFirstStart = () => resolve('started')
+        })
+    })
+    const stop = await starter.stop(async () => {
+        hookStops++
+        hookCallback = undefined // the hook clears its callback on stop
+    })
+    assert.deepEqual(stop, { error: 'START_PENDING' })
+    assert.equal(hookStops, 0)
+
+    starter.release() // a stray stopped callback does not free a pending start
+    assert.deepEqual(await starter.start(true, async () => 'retry'), {
+        error: 'ALREADY_RECORDING',
+    })
+
+    finishFirstStart()
+    assert.equal(await first, 'started')
+    await hookCallback!(event('QUJD'))
+    assert.deepEqual(starter.getCapture().events, [
+        { eventDataSize: 3, dataLength: 4, compressionData: 'QUJD' },
+    ])
+
+    assert.equal(await starter.stop(async () => 'stopped'), 'stopped')
+    assert.equal(await starter.start(false, async () => 'next'), 'next')
+})

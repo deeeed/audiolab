@@ -1198,13 +1198,11 @@ if (__DEV__) {
             if (!_recorder) {
                 return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
             }
+            const recorder = _recorder
             try {
-                const result = await _recorder.stopRecording()
-                return result
+                return await _recordingStarter.stop(() => recorder.stopRecording())
             } catch (e) {
                 return { error: String(e) }
-            } finally {
-                _recordingStarter.release()
             }
         },
 
