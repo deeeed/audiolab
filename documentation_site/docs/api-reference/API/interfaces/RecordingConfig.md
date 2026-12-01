@@ -6,7 +6,7 @@
 
 # Interface: RecordingConfig
 
-Defined in: [src/AudioStudio.types.ts:452](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L452)
+Defined in: [src/AudioStudio.types.ts:454](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L454)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [src/AudioStudio.types.ts:452](https://github.com/deeeed/audiolab/bl
 
 > `optional` **android?**: [`AndroidConfig`](AndroidConfig.md)
 
-Defined in: [src/AudioStudio.types.ts:512](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L512)
+Defined in: [src/AudioStudio.types.ts:514](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L514)
 
 Android-specific configuration
 
@@ -24,7 +24,7 @@ Android-specific configuration
 
 > `optional` **autoResumeAfterInterruption?**: `boolean`
 
-Defined in: [src/AudioStudio.types.ts:545](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L545)
+Defined in: [src/AudioStudio.types.ts:547](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L547)
 
 Whether to automatically resume recording after an interruption (default is false)
 
@@ -34,7 +34,7 @@ Whether to automatically resume recording after an interruption (default is fals
 
 > `optional` **autoStopOnMaxDuration?**: `boolean`
 
-Defined in: [src/AudioStudio.types.ts:564](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L564)
+Defined in: [src/AudioStudio.types.ts:566](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L566)
 
 Stop recording automatically when maxDurationMs is reached.
 
@@ -48,7 +48,7 @@ recorder and exposes the final result through `onRecordingStopped`.
 
 > `optional` **bufferDurationSeconds?**: `number`
 
-Defined in: [src/AudioStudio.types.ts:617](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L617)
+Defined in: [src/AudioStudio.types.ts:619](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L619)
 
 Buffer duration in seconds. Controls the size of audio buffers
 used during recording. Smaller values reduce latency but increase
@@ -69,7 +69,7 @@ Optimal iOS: >= 0.1 seconds
 
 > `optional` **channels?**: `1` \| `2`
 
-Defined in: [src/AudioStudio.types.ts:457](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L457)
+Defined in: [src/AudioStudio.types.ts:459](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L459)
 
 Number of audio channels (1 for mono, 2 for stereo)
 
@@ -79,7 +79,7 @@ Number of audio channels (1 for mono, 2 for stereo)
 
 > `optional` **deviceDisconnectionBehavior?**: [`DeviceDisconnectionBehaviorType`](../type-aliases/DeviceDisconnectionBehaviorType.md)
 
-Defined in: [src/AudioStudio.types.ts:601](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L601)
+Defined in: [src/AudioStudio.types.ts:603](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L603)
 
 How to handle device disconnection during recording
 
@@ -89,7 +89,7 @@ How to handle device disconnection during recording
 
 > `optional` **deviceId?**: `string`
 
-Defined in: [src/AudioStudio.types.ts:598](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L598)
+Defined in: [src/AudioStudio.types.ts:600](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L600)
 
 ID of the device to use for recording (if not specified, uses default)
 
@@ -99,7 +99,7 @@ ID of the device to use for recording (if not specified, uses default)
 
 > `optional` **enableProcessing?**: `boolean`
 
-Defined in: [src/AudioStudio.types.ts:495](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L495)
+Defined in: [src/AudioStudio.types.ts:497](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L497)
 
 Enable audio processing (default is false)
 
@@ -109,7 +109,7 @@ Enable audio processing (default is false)
 
 > `optional` **encoding?**: [`EncodingType`](../type-aliases/EncodingType.md)
 
-Defined in: [src/AudioStudio.types.ts:474](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L474)
+Defined in: [src/AudioStudio.types.ts:476](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L476)
 
 Encoding type for the recording.
 
@@ -138,7 +138,7 @@ platform capabilities. A warning will be logged if fallback is required.
 
 > `optional` **features?**: [`AudioFeaturesOptions`](AudioFeaturesOptions.md)
 
-Defined in: [src/AudioStudio.types.ts:521](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L521)
+Defined in: [src/AudioStudio.types.ts:523](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L523)
 
 Feature options to extract during audio processing
 
@@ -148,7 +148,7 @@ Feature options to extract during audio processing
 
 > `optional` **filename?**: `string`
 
-Defined in: [src/AudioStudio.types.ts:595](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L595)
+Defined in: [src/AudioStudio.types.ts:597](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L597)
 
 Optional filename for the recording (uses a UUID if not provided).
 
@@ -161,7 +161,7 @@ path is not supported and native platforms reject it.
 
 > `optional` **interval?**: `number`
 
-Defined in: [src/AudioStudio.types.ts:477](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L477)
+Defined in: [src/AudioStudio.types.ts:479](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L479)
 
 Interval in milliseconds at which to emit recording data (minimum: 10ms)
 
@@ -171,7 +171,7 @@ Interval in milliseconds at which to emit recording data (minimum: 10ms)
 
 > `optional` **intervalAnalysis?**: `number`
 
-Defined in: [src/AudioStudio.types.ts:480](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L480)
+Defined in: [src/AudioStudio.types.ts:482](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L482)
 
 Interval in milliseconds at which to emit analysis data (minimum: 10ms)
 
@@ -181,7 +181,7 @@ Interval in milliseconds at which to emit analysis data (minimum: 10ms)
 
 > `optional` **ios?**: [`IOSConfig`](IOSConfig.md)
 
-Defined in: [src/AudioStudio.types.ts:509](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L509)
+Defined in: [src/AudioStudio.types.ts:511](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L511)
 
 iOS-specific configuration
 
@@ -191,7 +191,7 @@ iOS-specific configuration
 
 > `optional` **keepAwake?**: `boolean`
 
-Defined in: [src/AudioStudio.types.ts:483](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L483)
+Defined in: [src/AudioStudio.types.ts:485](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L485)
 
 Keep the device awake while recording (default is true)
 
@@ -201,7 +201,7 @@ Keep the device awake while recording (default is true)
 
 > `optional` **keepFullAnalysis?**: `boolean`
 
-Defined in: [src/AudioStudio.types.ts:506](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L506)
+Defined in: [src/AudioStudio.types.ts:508](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L508)
 
 Whether `useAudioRecorder` should retain every audio-analysis data point
 and attach the full history to `stopRecording().analysisData`.
@@ -217,7 +217,7 @@ growth in the hook without disabling native analysis processing.
 
 > `optional` **maxDurationMs?**: `number`
 
-Defined in: [src/AudioStudio.types.ts:555](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L555)
+Defined in: [src/AudioStudio.types.ts:557](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L557)
 
 Maximum cumulative active recording duration, in milliseconds.
 
@@ -229,7 +229,7 @@ Paused time does not count. Set to undefined, 0, or a negative value to disable.
 
 > `optional` **notification?**: [`NotificationConfig`](NotificationConfig.md)
 
-Defined in: [src/AudioStudio.types.ts:492](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L492)
+Defined in: [src/AudioStudio.types.ts:494](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L494)
 
 Configuration for the notification
 
@@ -239,7 +239,7 @@ Configuration for the notification
 
 > `optional` **onAudioAnalysis?**: (`_`) => `Promise`\<`void`\>
 
-Defined in: [src/AudioStudio.types.ts:531](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L531)
+Defined in: [src/AudioStudio.types.ts:533](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L533)
 
 Callback function to handle audio features extraction results
 
@@ -259,7 +259,7 @@ Callback function to handle audio features extraction results
 
 > `optional` **onAudioStream?**: (`_`) => `Promise`\<`void`\>
 
-Defined in: [src/AudioStudio.types.ts:528](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L528)
+Defined in: [src/AudioStudio.types.ts:530](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L530)
 
 Callback function to handle audio stream data. The recording's last chunk can
 arrive after stopRecording resolves and after onRecordingStopped (seen on iOS);
@@ -281,7 +281,7 @@ it is still delivered here.
 
 > `optional` **onMaxDurationReached?**: (`_`) => `void`
 
-Defined in: [src/AudioStudio.types.ts:573](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L573)
+Defined in: [src/AudioStudio.types.ts:575](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L575)
 
 Optional callback invoked when maxDurationMs is reached.
 
@@ -305,7 +305,7 @@ recording result after stop completes.
 
 > `optional` **onRecordingInterrupted?**: (`_`) => `void`
 
-Defined in: [src/AudioStudio.types.ts:548](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L548)
+Defined in: [src/AudioStudio.types.ts:550](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L550)
 
 Optional callback to handle recording interruptions
 
@@ -325,7 +325,7 @@ Optional callback to handle recording interruptions
 
 > `optional` **onRecordingStopped?**: (`recording`, `reason`) => `void` \| `Promise`\<`void`\>
 
-Defined in: [src/AudioStudio.types.ts:582](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L582)
+Defined in: [src/AudioStudio.types.ts:584](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L584)
 
 Optional callback invoked after a recording has fully stopped and the
 final `AudioRecording` result is available.
@@ -353,7 +353,7 @@ The reason is `manual` when stopped through `stopRecording()` and
 
 > `optional` **output?**: [`OutputConfig`](OutputConfig.md)
 
-Defined in: [src/AudioStudio.types.ts:542](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L542)
+Defined in: [src/AudioStudio.types.ts:544](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L544)
 
 Configuration for audio output files
 
@@ -369,7 +369,7 @@ Examples:
 
 > `optional` **outputDirectory?**: `string`
 
-Defined in: [src/AudioStudio.types.ts:588](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L588)
+Defined in: [src/AudioStudio.types.ts:590](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L590)
 
 Optional directory path where output files will be saved
 
@@ -379,7 +379,7 @@ Optional directory path where output files will be saved
 
 > `optional` **sampleRate?**: [`SampleRate`](../type-aliases/SampleRate.md)
 
-Defined in: [src/AudioStudio.types.ts:454](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L454)
+Defined in: [src/AudioStudio.types.ts:456](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L456)
 
 Sample rate for recording in Hz (16000, 44100, or 48000)
 
@@ -389,7 +389,7 @@ Sample rate for recording in Hz (16000, 44100, or 48000)
 
 > `optional` **segmentDurationMs?**: `number`
 
-Defined in: [src/AudioStudio.types.ts:518](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L518)
+Defined in: [src/AudioStudio.types.ts:520](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L520)
 
 Duration of each segment in milliseconds for analysis (default: 100)
 
@@ -399,7 +399,7 @@ Duration of each segment in milliseconds for analysis (default: 100)
 
 > `optional` **showNotification?**: `boolean`
 
-Defined in: [src/AudioStudio.types.ts:486](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L486)
+Defined in: [src/AudioStudio.types.ts:488](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L488)
 
 Show a notification during recording (default is false)
 
@@ -409,7 +409,7 @@ Show a notification during recording (default is false)
 
 > `optional` **showWaveformInNotification?**: `boolean`
 
-Defined in: [src/AudioStudio.types.ts:489](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L489)
+Defined in: [src/AudioStudio.types.ts:491](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L491)
 
 Show waveform in the notification (Android only, when showNotification is true)
 
@@ -419,7 +419,7 @@ Show waveform in the notification (Android only, when showNotification is true)
 
 > `optional` **streamFormat?**: `"float32"` \| `"raw"`
 
-Defined in: [src/AudioStudio.types.ts:630](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L630)
+Defined in: [src/AudioStudio.types.ts:632](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L632)
 
 Format for the audio stream data delivered to `onAudioStream`.
 
@@ -441,6 +441,6 @@ Format for the audio stream data delivered to `onAudioStream`.
 
 > `optional` **web?**: [`WebConfig`](WebConfig.md)
 
-Defined in: [src/AudioStudio.types.ts:515](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L515)
+Defined in: [src/AudioStudio.types.ts:517](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L517)
 
 Web-specific configuration options

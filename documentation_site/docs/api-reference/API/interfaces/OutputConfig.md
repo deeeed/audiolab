@@ -6,7 +6,7 @@
 
 # Interface: OutputConfig
 
-Defined in: [src/AudioStudio.types.ts:410](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L410)
+Defined in: [src/AudioStudio.types.ts:412](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L412)
 
 Configuration for audio output files during recording
 
@@ -16,7 +16,7 @@ Configuration for audio output files during recording
 
 > `optional` **compressed?**: `object`
 
-Defined in: [src/AudioStudio.types.ts:424](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L424)
+Defined in: [src/AudioStudio.types.ts:426](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L426)
 
 Configuration for the compressed output file
 
@@ -54,7 +54,7 @@ Prefer raw stream over container format (AAC on Android and iOS)
 
 > `optional` **primary?**: `object`
 
-Defined in: [src/AudioStudio.types.ts:414](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L414)
+Defined in: [src/AudioStudio.types.ts:416](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L416)
 
 Configuration for the primary (uncompressed) output file
 

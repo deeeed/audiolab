@@ -195,6 +195,8 @@ export interface StartRecordingResult {
      * Check this rather than assuming the requested source was used.
      */
     androidAudioSource?: 'mic' | 'voiceRecognition' | 'unprocessed'
+    /** The id this take's audio events carry as `streamUuid`. iOS and Android. */
+    streamUuid?: string
     /** Information about compression if enabled, including the URI to the compressed file */
     compression?: CompressionInfo & {
         /** URI to the compressed audio file */

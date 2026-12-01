@@ -630,6 +630,11 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         let baseFilename: String
         if let existingFilename = recordingSettings?.filename {
             baseFilename = existingFilename
+            // A named take still needs its own stream id: events carry it, and the
+            // hook uses it to route a chunk that reaches JS after the stop.
+            if recordingUUID == nil {
+                recordingUUID = UUID()
+            }
         } else {
             // Always create a new UUID for recording unless a filename is provided
             let newUUID = UUID()

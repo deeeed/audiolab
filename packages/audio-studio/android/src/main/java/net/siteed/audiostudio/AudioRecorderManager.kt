@@ -1109,6 +1109,8 @@ class AudioRecorderManager(
                     // The source actually opened, which may differ from the request when the
                     // device does not support it (#428).
                     "androidAudioSource" to requireAudioSource.name,
+                    // The id this take's audio events carry, known before the first one.
+                    "streamUuid" to streamUuid,
                     "compression" to if (compressedFile != null) bundleOf(
                         "mimeType" to if (recordingConfig.output.compressed.format == "aac") "audio/aac" else "audio/opus",
                         "bitrate" to recordingConfig.output.compressed.bitrate,

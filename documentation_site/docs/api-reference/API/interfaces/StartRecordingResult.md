@@ -48,7 +48,7 @@ Number of audio channels (1 for mono, 2 for stereo)
 
 > `optional` **compression?**: [`CompressionInfo`](CompressionInfo.md) & `object`
 
-Defined in: [src/AudioStudio.types.ts:199](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L199)
+Defined in: [src/AudioStudio.types.ts:201](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L201)
 
 Information about compression if enabled, including the URI to the compressed file
 
@@ -89,3 +89,13 @@ MIME type of the recording
 Defined in: [src/AudioStudio.types.ts:189](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L189)
 
 Sample rate of the audio in Hz
+
+***
+
+### streamUuid?
+
+> `optional` **streamUuid?**: `string`
+
+Defined in: [src/AudioStudio.types.ts:199](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L199)
+
+The id this take's audio events carry as `streamUuid`. iOS and Android.

@@ -6,7 +6,7 @@
 
 # Interface: AndroidConfig
 
-Defined in: [src/AudioStudio.types.ts:284](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L284)
+Defined in: [src/AudioStudio.types.ts:286](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L286)
 
 Android platform specific configuration options
 
@@ -16,7 +16,7 @@ Android platform specific configuration options
 
 > `optional` **audioFocusStrategy?**: `"none"` \| `"background"` \| `"interactive"` \| `"communication"`
 
-Defined in: [src/AudioStudio.types.ts:295](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L295)
+Defined in: [src/AudioStudio.types.ts:297](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L297)
 
 Audio focus strategy for handling interruptions and background behavior
 
@@ -37,7 +37,7 @@ Audio focus strategy for handling interruptions and background behavior
 
 > `optional` **audioSource?**: `"mic"` \| `"voiceRecognition"` \| `"unprocessed"` \| `"auto"`
 
-Defined in: [src/AudioStudio.types.ts:322](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L322)
+Defined in: [src/AudioStudio.types.ts:324](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L324)
 
 Which `MediaRecorder.AudioSource` to capture from.
 

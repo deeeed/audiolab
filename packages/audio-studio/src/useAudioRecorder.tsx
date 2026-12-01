@@ -275,13 +275,16 @@ export function useAudioRecorder({
     const onAudioStreamRef = useRef<
         ((_: AudioDataEvent) => Promise<void>) | null
     >(null)
-    // The stream of the recording in progress, and of the one that just stopped. On
-    // iOS the last chunk can reach JS after stopRecording resolves, so a chunk for
-    // the stopped stream still goes to its onAudioStream until the next start.
+    // Native only: the stream id of the take in progress and of the last one that
+    // stopped. On iOS a take's last chunk can reach JS after stopRecording resolves,
+    // so a chunk carrying the stopped take's id still goes to that take's
+    // onAudioStream. Native ids are unique per take; web ids come from the filename,
+    // and web emits its last chunk before the stop resolves, so web is left out.
     const currentStreamUuidRef = useRef<string | null>(null)
     const stoppedStreamRef = useRef<{
         uuid: string
         onAudioStream: (_: AudioDataEvent) => Promise<void>
+        compression: StartRecordingResult['compression']
     } | null>(null)
 
     const stateRef = useRef({
@@ -445,30 +448,30 @@ export function useAudioRecorder({
                 return
             }
             let onAudioStream = onAudioStreamRef.current
-            if (onAudioStream) {
-                if (streamUuid) currentStreamUuidRef.current = streamUuid
+            let startCompression = startResultRef.current?.compression
+            const stopped = stoppedStreamRef.current
+            if (stopped && streamUuid && stopped.uuid === streamUuid) {
+                onAudioStream = stopped.onAudioStream
+                startCompression = stopped.compression
             } else if (
+                onAudioStream &&
                 streamUuid &&
-                stoppedStreamRef.current?.uuid === streamUuid
+                !currentStreamUuidRef.current
             ) {
-                onAudioStream = stoppedStreamRef.current.onAudioStream
+                // Platforms that do not return the id at start.
+                currentStreamUuidRef.current = streamUuid
             }
             try {
                 // Coming from native ( ios / android ) otherwise buffer is set
                 if (Platform.OS !== 'web') {
                     const compressionPayload =
-                        compression && startResultRef.current?.compression
+                        compression && startCompression
                             ? {
                                   data: compression.data,
                                   size: compression.totalSize,
-                                  mimeType:
-                                      startResultRef.current.compression
-                                          ?.mimeType,
-                                  bitrate:
-                                      startResultRef.current.compression
-                                          ?.bitrate,
-                                  format: startResultRef.current.compression
-                                      ?.format,
+                                  mimeType: startCompression.mimeType,
+                                  bitrate: startCompression.bitrate,
+                                  format: startCompression.format,
                               }
                             : undefined
                     if (pcmFloat32 != null) {
@@ -554,10 +557,13 @@ export function useAudioRecorder({
                     analysisListenerRef.current = null
                 }
                 stoppedStreamRef.current =
-                    onAudioStreamRef.current && currentStreamUuidRef.current
+                    Platform.OS !== 'web' &&
+                    onAudioStreamRef.current &&
+                    currentStreamUuidRef.current
                         ? {
                               uuid: currentStreamUuidRef.current,
                               onAudioStream: onAudioStreamRef.current,
+                              compression: startResultRef.current?.compression,
                           }
                         : null
                 currentStreamUuidRef.current = null
@@ -809,7 +815,6 @@ export function useAudioRecorder({
             const { onAudioStream, enableProcessing } = validatedOptions
 
             const maxRecentDataDuration = 10000 // TODO compute maxRecentDataDuration based on screen dimensions
-            stoppedStreamRef.current = null
             currentStreamUuidRef.current = null
             if (typeof onAudioStream === 'function') {
                 onAudioStreamRef.current = onAudioStream
@@ -826,6 +831,7 @@ export function useAudioRecorder({
             dispatch({ type: 'START' })
 
             startResultRef.current = startResult
+            currentStreamUuidRef.current = startResult.streamUuid ?? null
 
             if (enableProcessing) {
                 logger?.debug(`Enabling audio analysis listener`)
@@ -863,7 +869,6 @@ export function useAudioRecorder({
             const { onAudioStream } = recordingOptions
 
             // Store onAudioStream for later use when recording starts
-            stoppedStreamRef.current = null
             currentStreamUuidRef.current = null
             if (typeof onAudioStream === 'function') {
                 onAudioStreamRef.current = onAudioStream
