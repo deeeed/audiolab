@@ -630,11 +630,6 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         let baseFilename: String
         if let existingFilename = recordingSettings?.filename {
             baseFilename = existingFilename
-            // A named take still needs its own stream id: events carry it, and the
-            // hook uses it to route a chunk that reaches JS after the stop.
-            if recordingUUID == nil {
-                recordingUUID = UUID()
-            }
         } else {
             // Always create a new UUID for recording unless a filename is provided
             let newUUID = UUID()
@@ -1019,6 +1014,10 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         }
 
         recordingSettings = settings
+        // Every take gets its own stream id here, named, unnamed or with no file at all:
+        // events carry it, and the hook uses it to route a chunk that reaches JS after
+        // the stop. An unnamed file output replaces it below with its filename's UUID.
+        recordingUUID = UUID()
 
         // Check for active call using the new method
         if isPhoneCallActive() {
@@ -2537,6 +2536,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         )
 
         // Remaining state teardown stays asynchronous after returning result
+        let stoppedStreamUUID = recordingUUID
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self = self else { return }
             
@@ -2551,7 +2551,10 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             self.lastEmittedSizeAnalysis = 0
             self.lastEmittedCompressedSize = 0
             self.resetAccumulated()
-            self.recordingUUID = nil
+            // A take prepared before this block runs already has its own id.
+            if self.recordingUUID == stoppedStreamUUID {
+                self.recordingUUID = nil
+            }
             self.totalDataSize = 0
             self.cachedWavFileSize = 0
             self.cachedCompressedFileSize = 0

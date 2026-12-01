@@ -138,7 +138,10 @@ async function emit(...events: AudioEventPayload[]) {
 
 const tail = { data: 'QURUUw==', position: 0, eventDataSize: 4, totalSize: 4 }
 
-function nextStartStreamUuid(streamUuid: string) {
+function nextStartStreamUuid(
+    streamUuid: string,
+    overrides: Record<string, unknown> = {}
+) {
     const module = jest.requireMock<{
         default: { startRecording: jest.Mock }
     }>('../AudioStudioModule').default
@@ -146,6 +149,7 @@ function nextStartStreamUuid(streamUuid: string) {
     module.startRecording.mockImplementationOnce(async () => ({
         ...(await defaultStart()),
         streamUuid,
+        ...overrides,
     }))
 }
 
@@ -235,20 +239,72 @@ describe('useAudioRecorder native audio events', () => {
         nextStartStreamUuid('take-1')
         const first = await startWithStream()
         await stop()
-        nextStartStreamUuid('take-2')
+        nextStartStreamUuid('take-2', {
+            compression: {
+                compressedFileUri: 'file:///second.opus',
+                mimeType: 'audio/opus',
+                bitrate: 32000,
+                format: 'opus',
+                size: 0,
+            },
+        })
         const second = jest.fn<Promise<void>, [AudioDataEvent]>()
         await act(async () => {
             await mountedRecorder!.startRecording({ onAudioStream: second })
         })
 
+        // Each take has its own PCM bytes and compressed bytes.
         await emit(
-            audioEvent({ encoded: 'AAAA', deltaSize: 3, streamUuid: 'take-1' }),
-            audioEvent({ encoded: 'AAAA', deltaSize: 3, streamUuid: 'take-2' })
+            audioEvent({
+                encoded: 'AQID',
+                deltaSize: 3,
+                position: 7,
+                streamUuid: 'take-1',
+                compression: { ...tail, data: 'T0xE' },
+            }),
+            audioEvent({
+                encoded: 'BAUG',
+                deltaSize: 3,
+                position: 0,
+                streamUuid: 'take-2',
+                compression: { ...tail, data: 'TkVX' },
+            })
         )
 
         expect(first).toHaveBeenCalledTimes(1)
+        expect(first.mock.calls[0][0]).toMatchObject({
+            data: 'AQID',
+            position: 7,
+            compression: { data: 'T0xE', format: 'aac', bitrate: 128000 },
+        })
         expect(second).toHaveBeenCalledTimes(1)
-        expect(second.mock.calls[0][0].position).toBe(0)
+        expect(second.mock.calls[0][0]).toMatchObject({
+            data: 'BAUG',
+            position: 0,
+            compression: { data: 'TkVX', format: 'opus', bitrate: 32000 },
+        })
+    })
+
+    it("delivers a take's only chunk after the stop when it writes no file", async () => {
+        // Streaming only: no primary or compressed file, but still a stream id.
+        nextStartStreamUuid('stream-only', {
+            fileUri: '',
+            compression: undefined,
+        })
+        const onAudioStream = await startWithStream()
+        await stop()
+
+        await emit(
+            audioEvent({
+                fileUri: '',
+                encoded: 'AQID',
+                deltaSize: 3,
+                streamUuid: 'stream-only',
+            })
+        )
+
+        expect(onAudioStream).toHaveBeenCalledTimes(1)
+        expect(onAudioStream.mock.calls[0][0]).toMatchObject({ data: 'AQID' })
     })
 
     it('still drops an event with neither PCM nor compressed bytes', async () => {
