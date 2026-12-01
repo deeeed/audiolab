@@ -689,12 +689,15 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             this.audioChunks = []
             this.resetMaxDurationState(true)
 
-            // The compressed file was the only output and it is incomplete, so there
-            // is no file to return. State is already reset for the next recording.
-            if (compressedIncomplete && compressedEnabled && !primaryEnabled) {
-                throw new Error(
+            if (compressedIncomplete && compressedEnabled) {
+                const message =
                     'The compressed recording could not be finalized: MediaRecorder did not stop'
-                )
+                // The error event reaches callers that do not await this stop, such as
+                // an auto-stop on max duration.
+                this.emitModuleEvent('error', { message })
+                // With no WAV either, there is no file to return. State is already reset
+                // for the next recording.
+                if (!primaryEnabled) throw new Error(message)
             }
 
             return result

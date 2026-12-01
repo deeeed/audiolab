@@ -44,10 +44,10 @@ describe('waitForMediaRecorderStop', () => {
             2000
         )
         await jest.advanceTimersByTimeAsync(1999)
-        let settled = false
-        void waiting.then(() => (settled = true))
+        const settled = jest.fn()
+        waiting.then(settled, settled)
         await Promise.resolve()
-        expect(settled).toBe(false)
+        expect(settled).not.toHaveBeenCalled()
         await jest.advanceTimersByTimeAsync(1)
         await expect(waiting).resolves.toBe(false)
     })
@@ -94,13 +94,25 @@ const stopMock = jest.mocked(WebRecorder.prototype.stop)
 const wav = new Blob(['RIFF'])
 const webm = new Blob(['webm'])
 
-async function recording(output: { primary: boolean; compressed: boolean }) {
+// No logger: a failure the caller should see has to arrive as a result, a rejection
+// or an event.
+const emitEvent = jest.fn<void, [string, unknown]>()
+const errorEvents = () =>
+    emitEvent.mock.calls.filter(([name]) => name === 'error').map(([, e]) => e)
+
+async function recording(
+    output: { primary: boolean; compressed: boolean },
+    maxDurationMs?: number
+) {
     const module = new AudioStudioWeb({
         audioWorkletUrl: '',
         featuresExtratorUrl: '',
+        emitEvent,
     })
     await module.startRecording({
         filename: 'take.wav',
+        maxDurationMs,
+        autoStopOnMaxDuration: maxDurationMs !== undefined,
         output: {
             primary: { enabled: output.primary },
             compressed: { enabled: output.compressed, format: 'opus' },
@@ -109,8 +121,17 @@ async function recording(output: { primary: boolean; compressed: boolean }) {
     return module
 }
 
+const finalizationError = {
+    message:
+        'The compressed recording could not be finalized: MediaRecorder did not stop',
+}
+
 describe('AudioStudioWeb.stopRecording', () => {
-    beforeEach(() => stopMock.mockReset())
+    beforeEach(() => {
+        stopMock.mockReset()
+        emitEvent.mockReset()
+    })
+    afterEach(() => jest.useRealTimers())
 
     it('gives a second caller the stop already in progress', async () => {
         let finish: () => void = () => {}
@@ -145,6 +166,7 @@ describe('AudioStudioWeb.stopRecording', () => {
         expect(result.mimeType).toBe('audio/wav')
         expect(result.fileUri).toMatch(/^blob:/)
         expect(result.compression).toBeUndefined()
+        expect(errorEvents()).toEqual([finalizationError])
     })
 
     it('rejects when the incomplete compressed file was the only output, and can record again', async () => {
@@ -155,6 +177,7 @@ describe('AudioStudioWeb.stopRecording', () => {
             'could not be finalized'
         )
         expect(module.isRecording).toBe(false)
+        expect(errorEvents()).toEqual([finalizationError])
 
         stopMock.mockResolvedValue({ compressedBlob: webm })
         await module.startRecording({
@@ -166,5 +189,31 @@ describe('AudioStudioWeb.stopRecording', () => {
         const result = await module.stopRecording()
         expect(result.mimeType).toBe('audio/webm')
         expect(result.compression?.size).toBe(4)
+    })
+
+    it('reports an auto-stop that loses the only output through the error event', async () => {
+        jest.useFakeTimers()
+        stopMock.mockResolvedValue({ compressedIncomplete: true })
+        const module = await recording(
+            { primary: false, compressed: true },
+            1000
+        )
+
+        await jest.advanceTimersByTimeAsync(1000)
+
+        expect(emitEvent).toHaveBeenCalledWith(
+            'MaxDurationReached',
+            expect.objectContaining({ autoStopped: true })
+        )
+        expect(stopMock).toHaveBeenCalledTimes(1)
+        expect(errorEvents()).toEqual([finalizationError])
+        expect(module.isRecording).toBe(false)
+    })
+
+    it('sends no error event when the compressed file is complete', async () => {
+        stopMock.mockResolvedValue({ compressedBlob: webm })
+        const module = await recording({ primary: false, compressed: true })
+        await module.stopRecording()
+        expect(errorEvents()).toEqual([])
     })
 })

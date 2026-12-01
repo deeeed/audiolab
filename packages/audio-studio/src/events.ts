@@ -107,7 +107,9 @@ export interface RecordingErrorEvent {
  * that something degraded, not deciding what.
  *
  * iOS and Android emit it, but not for the same failures — the underlying APIs fail in
- * different places (#447). Web never emits it. Android reports: the AudioRecord leaving its initialized state
+ * different places (#447). Web emits it only when the compressed (Opus) recorder has not
+ * stopped 2 s after a stop: the compressed file is dropped, and the stop rejects if it was
+ * the only output. Android reports: the AudioRecord leaving its initialized state
  * mid-recording, a read returning an error code, the primary WAV failing to flush, and the
  * recording loop dying. It reports at most one event per uninterrupted failure episode
  * per kind, so a persistent read fault cannot swallow an unrelated flush failure that
