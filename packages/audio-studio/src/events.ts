@@ -106,8 +106,8 @@ export interface RecordingErrorEvent {
  * Until the event carries a code, the practical use is logging and telemetry: surfacing
  * that something degraded, not deciding what.
  *
- * Both platforms emit it, but not for the same failures — the underlying APIs fail in
- * different places (#447). Android reports: the AudioRecord leaving its initialized state
+ * iOS and Android emit it, but not for the same failures — the underlying APIs fail in
+ * different places (#447). Web never emits it. Android reports: the AudioRecord leaving its initialized state
  * mid-recording, a read returning an error code, the primary WAV failing to flush, and the
  * recording loop dying. It reports at most one event per uninterrupted failure episode
  * per kind, so a persistent read fault cannot swallow an unrelated flush failure that

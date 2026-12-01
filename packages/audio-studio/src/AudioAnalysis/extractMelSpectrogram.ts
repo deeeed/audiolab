@@ -1,6 +1,5 @@
 /**
- * @experimental This feature is experimental and currently only available on Android.
- * The API may change in future versions.
+ * @experimental Available on iOS, Android and web. The API may change in future versions.
  */
 
 import { AudioStudioModule } from '..'

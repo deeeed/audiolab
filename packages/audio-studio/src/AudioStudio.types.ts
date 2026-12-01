@@ -349,6 +349,10 @@ export type RecordingInterruptionReason =
     | 'deviceChanged'
     /** Device switching failed */
     | 'deviceSwitchFailed'
+    /** Recording resumed after `resumeRecording()` (web) */
+    | 'userResumed'
+    /** `resumeRecording()` failed and the recording stays paused (web) */
+    | 'resumeFailed'
 
 // Add new interface for interruption events
 export interface RecordingInterruptionEvent {
@@ -475,7 +479,7 @@ export interface RecordingConfig {
     /** Interval in milliseconds at which to emit analysis data (minimum: 10ms) */
     intervalAnalysis?: number
 
-    /** Keep the device awake while recording (default is false) */
+    /** Keep the device awake while recording (default is true) */
     keepAwake?: boolean
 
     /** Show a notification during recording (default is false) */
@@ -600,7 +604,7 @@ export interface RecordingConfig {
      * Platform Notes:
      * - iOS/macOS: Minimum effective 0.1s, uses accumulation below
      * - Android: Respects all sizes within hardware limits
-     * - Web: Fully configurable
+     * - Web: Ignored; chunk size follows `interval`
      *
      * Default: undefined (uses platform default ~23ms at 44.1kHz)
      * Recommended: 0.01 - 0.5 seconds
