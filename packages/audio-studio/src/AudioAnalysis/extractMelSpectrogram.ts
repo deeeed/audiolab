@@ -128,7 +128,8 @@ export async function extractMelSpectrogram(
         arrayBuffer: _arrayBuffer,
         ...nativeOptions
     } = options
+    // Send the capped range, not the caller's: without one, native analyses the whole file.
     return AudioStudioModule.extractMelSpectrogram(
-        cleanNativeOptions(nativeOptions)
+        cleanNativeOptions({ ...nativeOptions, startTimeMs, endTimeMs })
     )
 }

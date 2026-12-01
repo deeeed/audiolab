@@ -2307,6 +2307,20 @@ if (__DEV__) {
                         startTimeMs: 0,
                         endTimeMs: 5000,
                     })
+                    // With no range, a short file comes back whole and a file past
+                    // MAX_DURATION_MS comes back capped.
+                    const noRangeShort = await extractMelSpectrogram({
+                        fileUri,
+                        windowSizeMs: 25,
+                        hopLengthMs: 10,
+                        nMels: 40,
+                    })
+                    const uncapped = await extractMelSpectrogram({
+                        fileUri: await loadOsrLongWavSampleFileUri(),
+                        windowSizeMs: 25,
+                        hopLengthMs: 10,
+                        nMels: 40,
+                    })
                     _lastAsyncResult = {
                         op,
                         status: 'success',
@@ -2317,6 +2331,14 @@ if (__DEV__) {
                             sampleValues: result.spectrogram
                                 .slice(0, 3)
                                 .map((row) => row.slice(0, 5)),
+                            noRangeShortFile: {
+                                durationMs: noRangeShort.durationMs,
+                                timeSteps: noRangeShort.timeSteps,
+                            },
+                            noRangeLongFile: {
+                                durationMs: uncapped.durationMs,
+                                timeSteps: uncapped.timeSteps,
+                            },
                         },
                     }
                 } catch (e) {
