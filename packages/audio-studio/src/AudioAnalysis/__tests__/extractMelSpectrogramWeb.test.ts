@@ -104,6 +104,26 @@ describe('extractMelSpectrogram (web) range', () => {
         expect(mockWasm).not.toHaveBeenCalled()
     })
 
+    it.each([
+        ['empty', 5000, 5000],
+        ['inverted', 5000, 4000],
+    ])(
+        'rejects an %s range inside the clip as such',
+        async (_, startTimeMs, endTimeMs) => {
+            clipSeconds = 11
+            await expect(
+                extractMelSpectrogram({
+                    arrayBuffer: new ArrayBuffer(8),
+                    windowSizeMs: 25,
+                    hopLengthMs: 10,
+                    nMels: 40,
+                    startTimeMs,
+                    endTimeMs,
+                })
+            ).rejects.toThrow('The range is empty or ends before it starts')
+        }
+    )
+
     it('caps a long clip at MAX_DURATION_MS', async () => {
         clipSeconds = 40
         const result = await extractMelSpectrogram({
