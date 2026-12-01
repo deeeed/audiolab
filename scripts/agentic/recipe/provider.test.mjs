@@ -290,7 +290,9 @@ test('the published shared host executes a default-healing call without overlay 
       '--watcher-port', '19746', '--cdp-port', '19767', '--artifacts-dir', relative],
     projectsDir: path.join(repoRoot, 'farmslot/projects'), command: 'call',
     options: { json: true, watcherPort: '19746', cdpPort: '19767', artifactsDir: relative,
-      recordVideo: 'off', recordingReason: 'Default-healing contract fixture without a live browser.', hud: 'hide', sourceTrust: 'trusted' },
+      recordVideo: 'off', recordingReason: 'Default-healing contract fixture without a live browser.', hud: 'hide', sourceTrust: 'trusted',
+      // A fixture call proves no task criterion; recipe-cli refuses an unbound call while .task exists.
+      unbound: true },
     deferOutput: true,
   }, async host => {
     assert.equal(host.cli.heal, undefined);
