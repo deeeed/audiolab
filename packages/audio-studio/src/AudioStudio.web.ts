@@ -57,6 +57,9 @@ export interface AudioStudioWebProps {
 
 export class AudioStudioWeb extends LegacyEventEmitter {
     customRecorder: WebRecorder | null
+    // The stop in progress. Auto-stop on max duration fires from this module and from
+    // the hook, so a second caller must share the first stop, not tear down under it.
+    private stopInFlight: Promise<AudioRecording> | null = null
     audioChunks: Float32Array[]
     isRecording: boolean
     isPaused: boolean
@@ -583,7 +586,16 @@ export class AudioStudioWeb extends LegacyEventEmitter {
     }
 
     // Stop recording
-    async stopRecording(): Promise<AudioRecording> {
+    stopRecording(): Promise<AudioRecording> {
+        if (!this.stopInFlight) {
+            this.stopInFlight = this.stopRecordingOnce().finally(() => {
+                this.stopInFlight = null
+            })
+        }
+        return this.stopInFlight
+    }
+
+    private async stopRecordingOnce(): Promise<AudioRecording> {
         if (!this.customRecorder) {
             throw new Error('Recorder is not initialized')
         }

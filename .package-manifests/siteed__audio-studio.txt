@@ -123,6 +123,8 @@ build/cjs/utils/audioProcessing.js
 build/cjs/utils/audioProcessing.js.map
 build/cjs/utils/cleanNativeOptions.js
 build/cjs/utils/cleanNativeOptions.js.map
+build/cjs/utils/compressedChunks.js
+build/cjs/utils/compressedChunks.js.map
 build/cjs/utils/concatenateBuffers.js
 build/cjs/utils/concatenateBuffers.js.map
 build/cjs/utils/convertPCMToFloat32.js
@@ -228,6 +230,8 @@ build/esm/utils/audioProcessing.js
 build/esm/utils/audioProcessing.js.map
 build/esm/utils/cleanNativeOptions.js
 build/esm/utils/cleanNativeOptions.js.map
+build/esm/utils/compressedChunks.js
+build/esm/utils/compressedChunks.js.map
 build/esm/utils/concatenateBuffers.js
 build/esm/utils/concatenateBuffers.js.map
 build/esm/utils/convertPCMToFloat32.js
@@ -332,6 +336,8 @@ build/types/utils/audioProcessing.d.ts
 build/types/utils/audioProcessing.d.ts.map
 build/types/utils/cleanNativeOptions.d.ts
 build/types/utils/cleanNativeOptions.d.ts.map
+build/types/utils/compressedChunks.d.ts
+build/types/utils/compressedChunks.d.ts.map
 build/types/utils/concatenateBuffers.d.ts
 build/types/utils/concatenateBuffers.d.ts.map
 build/types/utils/convertPCMToFloat32.d.ts
