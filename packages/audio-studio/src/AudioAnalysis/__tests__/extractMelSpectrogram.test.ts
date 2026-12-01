@@ -1,12 +1,14 @@
+import { MelSpectrogram } from '../AudioAnalysis.types'
 import { extractMelSpectrogram } from '../extractMelSpectrogram'
 import { MAX_DURATION_MS } from '../limits'
 
-const mockNative = jest.fn()
+type NativeOptions = { startTimeMs?: number; endTimeMs?: number }
+const mockNative = jest.fn<Promise<MelSpectrogram>, [NativeOptions]>()
 
 jest.mock('../..', () => ({
     __esModule: true,
     AudioStudioModule: {
-        extractMelSpectrogram: (options: unknown) => mockNative(options),
+        extractMelSpectrogram: (options: NativeOptions) => mockNative(options),
     },
 }))
 jest.mock('../../constants', () => ({ isWeb: false }))
@@ -20,7 +22,13 @@ const base = {
 }
 
 async function sentRange(range: { startTimeMs?: number; endTimeMs?: number }) {
-    mockNative.mockResolvedValue({})
+    mockNative.mockResolvedValue({
+        spectrogram: [],
+        sampleRate: 16000,
+        nMels: 40,
+        timeSteps: 0,
+        durationMs: 0,
+    })
     await extractMelSpectrogram({ ...base, ...range })
     const sent = mockNative.mock.calls[0][0]
     return [sent.startTimeMs, sent.endTimeMs]
