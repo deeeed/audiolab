@@ -38,6 +38,8 @@ const DEFAULT_WEB_BITDEPTH = 32
 const DEFAULT_SEGMENT_DURATION_MS = 100
 const DEFAULT_WEB_INTERVAL = 500
 const DEFAULT_WEB_NUMBER_OF_CHANNELS = 1
+// MediaRecorder fires its final dataavailable, then 'stop'. Past this, stop gives up on it.
+const COMPRESSED_STOP_TIMEOUT_MS = 2000
 
 const TAG = 'WebRecorder'
 
@@ -749,24 +751,30 @@ export class WebRecorder {
             // Stop the compressed recorder and wait for its final chunk: MediaRecorder
             // fires its last dataavailable before 'stop'. A fixed delay could end early.
             const recorder = this.compressedMediaRecorder
+            let compressedComplete = true
             if (recorder && recorder.state !== 'inactive') {
-                await new Promise<void>((resolve) => {
-                    const timeout = setTimeout(() => {
-                        this.logger?.warn(
-                            'MediaRecorder did not stop within 2 s; the compressed output may be missing its final chunk'
-                        )
-                        resolve()
-                    }, 2000)
+                compressedComplete = await new Promise<boolean>((resolve) => {
+                    const timeout = setTimeout(
+                        () => resolve(false),
+                        COMPRESSED_STOP_TIMEOUT_MS
+                    )
                     recorder.addEventListener(
                         'stop',
                         () => {
                             clearTimeout(timeout)
-                            resolve()
+                            resolve(true)
                         },
                         { once: true }
                     )
                     recorder.stop()
                 })
+            }
+            if (!compressedComplete) {
+                // Without the final chunk the file is truncated; return none rather
+                // than a broken file. The PCM output is unaffected.
+                this.logger?.error(
+                    `MediaRecorder did not stop within ${COMPRESSED_STOP_TIMEOUT_MS} ms; dropping the incomplete compressed output`
+                )
             }
 
             // Chunks that arrived after the last PCM event, including the final one,
@@ -790,9 +798,9 @@ export class WebRecorder {
 
             // Return the compressed and/or uncompressed blobs if available
             return {
-                compressedBlob: this.compressedChunks.toBlob(
-                    'audio/webm;codecs=opus'
-                ),
+                compressedBlob: compressedComplete
+                    ? this.compressedChunks.toBlob('audio/webm;codecs=opus')
+                    : undefined,
                 uncompressedBlob,
             }
         } finally {

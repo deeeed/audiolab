@@ -467,6 +467,7 @@ src/useAudioRecorder.tsx
 src/utils/BlobFix.ts
 src/utils/audioProcessing.ts
 src/utils/cleanNativeOptions.ts
+src/utils/compressedChunks.ts
 src/utils/concatenateBuffers.ts
 src/utils/convertPCMToFloat32.ts
 src/utils/crc32.ts
