@@ -2315,11 +2315,21 @@ if (__DEV__) {
                         hopLengthMs: 10,
                         nMels: 40,
                     })
-                    const uncapped = await extractMelSpectrogram({
-                        fileUri: await loadOsrLongWavSampleFileUri(),
+                    const longUri = await loadOsrLongWavSampleFileUri()
+                    const longFile = await extractMelSpectrogram({
+                        fileUri: longUri,
                         windowSizeMs: 25,
                         hopLengthMs: 10,
                         nMels: 40,
+                    })
+                    // A start alone covers at most MAX_DURATION_MS from it: 10 s to
+                    // the end of the 33.6 s file.
+                    const startOnly = await extractMelSpectrogram({
+                        fileUri: longUri,
+                        windowSizeMs: 25,
+                        hopLengthMs: 10,
+                        nMels: 40,
+                        startTimeMs: 10_000,
                     })
                     _lastAsyncResult = {
                         op,
@@ -2336,8 +2346,12 @@ if (__DEV__) {
                                 timeSteps: noRangeShort.timeSteps,
                             },
                             noRangeLongFile: {
-                                durationMs: uncapped.durationMs,
-                                timeSteps: uncapped.timeSteps,
+                                durationMs: longFile.durationMs,
+                                timeSteps: longFile.timeSteps,
+                            },
+                            startOnlyLongFile: {
+                                durationMs: startOnly.durationMs,
+                                timeSteps: startOnly.timeSteps,
                             },
                         },
                     }

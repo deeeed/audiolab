@@ -44,23 +44,20 @@ export async function extractMelSpectrogram(
         logger,
     } = options
 
-    // Apply max duration guard
-    if (startTimeMs == null && endTimeMs == null) {
-        startTimeMs = 0
-        endTimeMs = MAX_DURATION_MS
+    // Apply max duration guard. Both bounds are always set: native treats a missing one
+    // as "to the end of the file" (iOS) or ignores a lone bound (Android). An invalid
+    // range (negative start, end before start) passes through for native to reject.
+    const start = startTimeMs ?? 0
+    const maxEnd = start + MAX_DURATION_MS
+    if (endTimeMs == null || endTimeMs > maxEnd) {
         logger?.warn?.(
-            `extractMelSpectrogram: no time range specified, defaulting to 0–${MAX_DURATION_MS}ms`
+            endTimeMs == null
+                ? `extractMelSpectrogram: no end time specified, analysing ${start}–${maxEnd}ms at most`
+                : `extractMelSpectrogram: requested range ${endTimeMs - start}ms exceeds max ${MAX_DURATION_MS}ms, clamping endTimeMs to ${maxEnd}`
         )
-    } else {
-        const start = startTimeMs ?? 0
-        const end = endTimeMs ?? start + MAX_DURATION_MS
-        if (end - start > MAX_DURATION_MS) {
-            endTimeMs = start + MAX_DURATION_MS
-            logger?.warn?.(
-                `extractMelSpectrogram: requested range ${end - start}ms exceeds max ${MAX_DURATION_MS}ms, clamping endTimeMs to ${endTimeMs}`
-            )
-        }
+        endTimeMs = maxEnd
     }
+    startTimeMs = start
 
     if (isWeb) {
         // Create audio context
