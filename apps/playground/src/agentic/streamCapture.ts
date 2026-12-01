@@ -13,6 +13,8 @@ export interface AgenticStreamEvent {
     compressionData?: string
     /** Compressed size in bytes: web Blobs, and native chunks after truncation. */
     compressionBytes?: number
+    /** The web chunk itself, kept so a check can compare its bytes with the file. */
+    compressionBlob?: Blob
 }
 
 export interface AgenticStreamCapture {
@@ -64,6 +66,7 @@ export function createStreamCapture(limits: StreamCaptureLimits = STREAM_CAPTURE
             }
         } else if (compressed) {
             entry.compressionBytes = compressed.size
+            entry.compressionBlob = compressed
         }
         capture.events.push(entry)
     }

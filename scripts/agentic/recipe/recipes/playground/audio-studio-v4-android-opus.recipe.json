@@ -1,0 +1,103 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "audio-studio 4.0.0 Android Opus stream validation",
+  "description": "Android only. Proves Opus onAudioStream chunks join into the saved compressed file byte for byte. iOS records format 'opus' as AAC in an M4A container, so this does not apply there.",
+  "proofTargets": [
+    {
+      "id": "stream-opus",
+      "claim": "On Android, Opus chunks delivered to onAudioStream join into the saved compressed file byte for byte."
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "playground.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "intent": "The playground is running with the agentic bridge.",
+        "next": "record-tab"
+      },
+      "record-tab": {
+        "action": "ui.navigate",
+        "path": "/(tabs)/record",
+        "intent": "Open the recorder, which mounts the bridge's recorder.",
+        "next": "opus-4s-fire"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      },
+      "opus-4s-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: a 4 s Opus recording's stream equals its file",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 4, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"opus\", \"bitrate\": 64000}}}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "opus-4s-wait"
+      },
+      "opus-4s-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: a 4 s Opus recording's stream equals its file",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "streamMatchesFile"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "opus-4s-assert"
+      },
+      "opus-4s-assert": {
+        "action": "assert_output",
+        "source": "opus-4s-wait",
+        "intent": "a 4 s Opus recording's stream equals its file",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.identical",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "path": "$.result.truncated",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.fileBytes",
+              "operator": "gt",
+              "value": 10000
+            }
+          ]
+        },
+        "proves": [
+          "stream-opus"
+        ],
+        "next": "done"
+      }
+    }
+  }
+}
