@@ -72,63 +72,64 @@ export function createStreamCapture(limits: StreamCaptureLimits = STREAM_CAPTURE
 
 /**
  * Owns bridge-started recordings. useAudioRecorder replaces its onAudioStream
- * before native rejects a duplicate start, so a second start must be refused
- * here. Recorder state can't vouch for the window between the start call and
- * the state reporting a recording, so the starter claims that window itself,
- * synchronously. Once the state reports busy it is the authority again: a
- * stop that clears it, failed or not, frees the starter. release() and stop()
- * cover a recording that ends before the state ever reported it. Only the
- * pending start settles its own claim.
+ * on start and clears it on stop, even when native later rejects either call,
+ * so overlapping bridge calls can strand a recording without its callback.
+ * The bridge therefore runs one start or stop at a time and refuses the rest.
+ *
+ * Between calls, recorder state says whether a recording is running. It lags
+ * a just-resolved start, so the starter vouches for that start until the state
+ * reports busy, the recording stops, or a stop settles.
  */
 export function createCapturedRecordingStarter(isBusy: () => boolean) {
-    let claim: 'none' | 'pending' | 'awaitingState' = 'none'
-    let busySeenWhilePending = false
+    let inFlight: 'start' | 'stop' | null = null
+    let awaitingState = false
+    let busySeenDuringStart = false
     let current = emptyStreamCapture()
-    // A function, so TypeScript re-reads claim after an await instead of
-    // keeping a narrowed value; a start can claim while a stop is in flight.
-    const startPending = () => claim === 'pending'
+    const busyError = () =>
+        ({ error: inFlight === 'stop' ? 'STOP_PENDING' : 'START_PENDING' }) as const
     return {
         getCapture: () => current,
         /** Feed every recorder state update. */
         observe: (busy: boolean) => {
             if (!busy) return
-            if (claim === 'pending') busySeenWhilePending = true
-            else if (claim === 'awaitingState') claim = 'none'
+            if (inFlight === 'start') busySeenDuringStart = true
+            else awaitingState = false
         },
-        /** Call when the recording has stopped. A pending start keeps its claim. */
+        /** Call when the recording has stopped. */
         release: () => {
-            if (!startPending()) claim = 'none'
-        },
-        /**
-         * Stops through the bridge. Refused while a start is pending: the hook
-         * would clear the stream callback the pending start is about to own,
-         * and only that start may settle its claim.
-         */
-        async stop<R>(stop: () => Promise<R>): Promise<R | { error: 'START_PENDING' }> {
-            if (startPending()) return { error: 'START_PENDING' }
-            try {
-                return await stop()
-            } finally {
-                if (!startPending()) claim = 'none'
-            }
+            awaitingState = false
         },
         async start<R>(
             captureStream: boolean,
             start: (onAudioStream?: (event: StreamCaptureEvent) => Promise<void>) => Promise<R>,
-        ): Promise<R | { error: 'ALREADY_RECORDING' }> {
-            if (claim !== 'none' || isBusy()) return { error: 'ALREADY_RECORDING' }
-            claim = 'pending'
-            busySeenWhilePending = false
+        ): Promise<R | { error: 'ALREADY_RECORDING' | 'START_PENDING' | 'STOP_PENDING' }> {
+            if (inFlight) return busyError()
+            if (awaitingState || isBusy()) return { error: 'ALREADY_RECORDING' }
+            inFlight = 'start'
+            busySeenDuringStart = false
             const capture = captureStream ? createStreamCapture() : undefined
             try {
                 const result = await start(capture?.onAudioStream)
                 current = capture?.capture ?? emptyStreamCapture()
-                claim = busySeenWhilePending || isBusy() ? 'none' : 'awaitingState'
+                awaitingState = !busySeenDuringStart && !isBusy()
                 return result
             } catch (e) {
                 current = emptyStreamCapture()
-                claim = 'none'
                 throw e
+            } finally {
+                inFlight = null
+            }
+        },
+        async stop<R>(
+            stop: () => Promise<R>,
+        ): Promise<R | { error: 'START_PENDING' | 'STOP_PENDING' }> {
+            if (inFlight) return busyError()
+            inFlight = 'stop'
+            try {
+                return await stop()
+            } finally {
+                inFlight = null
+                awaitingState = false
             }
         },
     }

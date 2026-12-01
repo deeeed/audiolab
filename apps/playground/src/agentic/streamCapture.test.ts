@@ -68,7 +68,7 @@ test('a retry during a pending start is refused and the accepted recording keeps
         hookCallback = onAudioStream
         return 'second'
     })
-    assert.deepEqual(retry, { error: 'ALREADY_RECORDING' })
+    assert.deepEqual(retry, { error: 'START_PENDING' })
 
     finishFirstStart()
     assert.equal(await first, 'started')
@@ -143,7 +143,7 @@ test('a stop during a pending start is refused and the start keeps its claim', a
 
     starter.release() // a stray stopped callback does not free a pending start
     assert.deepEqual(await starter.start(true, async () => 'retry'), {
-        error: 'ALREADY_RECORDING',
+        error: 'START_PENDING',
     })
 
     finishFirstStart()
@@ -155,4 +155,40 @@ test('a stop during a pending start is refused and the start keeps its claim', a
 
     assert.equal(await starter.stop(async () => 'stopped'), 'stopped')
     assert.equal(await starter.start(false, async () => 'next'), 'next')
+})
+
+test('a start during an in-flight stop is refused, so the stop cannot clear its callback', async () => {
+    // Stands in for useAudioRecorder: start installs the callback, stop clears
+    // it, even when native then rejects the stop.
+    let hookCallback: ((e: StreamCaptureEvent) => Promise<void>) | undefined
+    let rejectStop!: (e: Error) => void
+    const starter = createCapturedRecordingStarter(() => false)
+
+    const stop = starter.stop(
+        () =>
+            new Promise<void>((_resolve, reject) => {
+                hookCallback = undefined
+                rejectStop = reject
+            }),
+    )
+    assert.deepEqual(
+        await starter.start(true, async (onAudioStream) => {
+            hookCallback = onAudioStream
+        }),
+        { error: 'STOP_PENDING' },
+    )
+    assert.deepEqual(await starter.stop(async () => 'again'), {
+        error: 'STOP_PENDING',
+    })
+
+    rejectStop(new Error('not recording'))
+    await assert.rejects(stop)
+
+    await starter.start(true, async (onAudioStream) => {
+        hookCallback = onAudioStream
+    })
+    await hookCallback!(event('QUJD'))
+    assert.deepEqual(starter.getCapture().events, [
+        { eventDataSize: 3, dataLength: 4, compressionData: 'QUJD' },
+    ])
 })
