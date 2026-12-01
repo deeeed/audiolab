@@ -6,7 +6,7 @@
 
 # Interface: MaxDurationReachedEvent
 
-Defined in: src/AudioStudio.types.ts:205
+Defined in: [src/AudioStudio.types.ts:205](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L205)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/AudioStudio.types.ts:205
 
 > **autoStopped**: `boolean`
 
-Defined in: src/AudioStudio.types.ts:215
+Defined in: [src/AudioStudio.types.ts:215](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L215)
 
 Whether the recorder was configured to stop automatically after this event
 
@@ -24,7 +24,7 @@ Whether the recorder was configured to stop automatically after this event
 
 > **durationMs**: `number`
 
-Defined in: src/AudioStudio.types.ts:207
+Defined in: [src/AudioStudio.types.ts:207](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L207)
 
 Active recording duration that triggered the event, in milliseconds
 
@@ -34,7 +34,7 @@ Active recording duration that triggered the event, in milliseconds
 
 > **maxDurationMs**: `number`
 
-Defined in: src/AudioStudio.types.ts:209
+Defined in: [src/AudioStudio.types.ts:209](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L209)
 
 Configured active recording duration limit, in milliseconds
 
@@ -44,7 +44,7 @@ Configured active recording duration limit, in milliseconds
 
 > **overrunMs**: `number`
 
-Defined in: src/AudioStudio.types.ts:211
+Defined in: [src/AudioStudio.types.ts:211](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L211)
 
 Amount by which timer delivery exceeded the limit, in milliseconds
 
@@ -54,6 +54,6 @@ Amount by which timer delivery exceeded the limit, in milliseconds
 
 > `optional` **streamUuid?**: `string`
 
-Defined in: src/AudioStudio.types.ts:213
+Defined in: [src/AudioStudio.types.ts:213](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L213)
 
 Active stream identifier when available

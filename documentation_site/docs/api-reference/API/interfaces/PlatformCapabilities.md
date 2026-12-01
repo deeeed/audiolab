@@ -6,7 +6,7 @@
 
 # Interface: PlatformCapabilities
 
-Defined in: src/constants/platformLimitations.ts:9
+Defined in: [src/constants/platformLimitations.ts:9](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/constants/platformLimitations.ts#L9)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/constants/platformLimitations.ts:9
 
 > **notes**: `string`[]
 
-Defined in: src/constants/platformLimitations.ts:12
+Defined in: [src/constants/platformLimitations.ts:12](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/constants/platformLimitations.ts#L12)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: src/constants/platformLimitations.ts:12
 
 > **supportedBitDepths**: [`BitDepth`](../type-aliases/BitDepth.md)[]
 
-Defined in: src/constants/platformLimitations.ts:11
+Defined in: [src/constants/platformLimitations.ts:11](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/constants/platformLimitations.ts#L11)
 
 ***
 
@@ -30,4 +30,4 @@ Defined in: src/constants/platformLimitations.ts:11
 
 > **supportedEncodings**: [`EncodingType`](../type-aliases/EncodingType.md)[]
 
-Defined in: src/constants/platformLimitations.ts:10
+Defined in: [src/constants/platformLimitations.ts:10](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/constants/platformLimitations.ts#L10)

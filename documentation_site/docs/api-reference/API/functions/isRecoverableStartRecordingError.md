@@ -8,7 +8,7 @@
 
 > **isRecoverableStartRecordingError**(`code`): `boolean`
 
-Defined in: src/errors/StartRecordingError.ts:78
+Defined in: [src/errors/StartRecordingError.ts:78](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/StartRecordingError.ts#L78)
 
 ## Parameters
 

@@ -8,7 +8,7 @@
 
 > **BitDepth** = `8` \| `16` \| `32`
 
-Defined in: src/AudioStudio.types.ts:103
+Defined in: [src/AudioStudio.types.ts:103](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L103)
 
 Audio bit depth (bits per sample).
 

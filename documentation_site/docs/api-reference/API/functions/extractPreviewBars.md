@@ -8,7 +8,7 @@
 
 > **extractPreviewBars**(`__namedParameters`): `Promise`\<[`PreviewBarsResult`](../interfaces/PreviewBarsResult.md)\>
 
-Defined in: src/AudioAnalysis/extractPreviewBars.ts:133
+Defined in: [src/AudioAnalysis/extractPreviewBars.ts:133](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/extractPreviewBars.ts#L133)
 
 Extracts compact waveform preview bars for UI rendering.
 

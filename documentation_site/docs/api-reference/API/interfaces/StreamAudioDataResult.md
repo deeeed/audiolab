@@ -6,7 +6,7 @@
 
 # Interface: StreamAudioDataResult
 
-Defined in: src/streamAudioData.ts:87
+Defined in: [src/streamAudioData.ts:87](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L87)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/streamAudioData.ts:87
 
 > **cancelled**: `boolean`
 
-Defined in: src/streamAudioData.ts:94
+Defined in: [src/streamAudioData.ts:94](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L94)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: src/streamAudioData.ts:94
 
 > **channels**: `number`
 
-Defined in: src/streamAudioData.ts:91
+Defined in: [src/streamAudioData.ts:91](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L91)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: src/streamAudioData.ts:91
 
 > **chunks**: `number`
 
-Defined in: src/streamAudioData.ts:92
+Defined in: [src/streamAudioData.ts:92](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L92)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: src/streamAudioData.ts:92
 
 > **durationMs**: `number`
 
-Defined in: src/streamAudioData.ts:89
+Defined in: [src/streamAudioData.ts:89](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L89)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: src/streamAudioData.ts:89
 
 > **requestId**: `string`
 
-Defined in: src/streamAudioData.ts:88
+Defined in: [src/streamAudioData.ts:88](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L88)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: src/streamAudioData.ts:88
 
 > **sampleRate**: `number`
 
-Defined in: src/streamAudioData.ts:90
+Defined in: [src/streamAudioData.ts:90](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L90)
 
 ***
 
@@ -62,4 +62,4 @@ Defined in: src/streamAudioData.ts:90
 
 > **samples**: `number`
 
-Defined in: src/streamAudioData.ts:93
+Defined in: [src/streamAudioData.ts:93](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L93)

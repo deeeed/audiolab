@@ -6,7 +6,7 @@
 
 # Interface: AudioAnalysis
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:114
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:114](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L114)
 
 Represents the complete data from the audio analysis.
 
@@ -16,7 +16,7 @@ Represents the complete data from the audio analysis.
 
 > **amplitudeRange**: `object`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:136
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:136](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L136)
 
 #### max
 
@@ -32,7 +32,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:136
 
 > **bitDepth**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:131
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:131](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L131)
 
 Bit depth used for audio analysis processing.
 
@@ -53,7 +53,7 @@ The actual recorded file will maintain the requested bit depth (8, 16, or 32).
 
 > **dataPoints**: [`DataPoint`](DataPoint.md)[]
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:135
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:135](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L135)
 
 ***
 
@@ -61,7 +61,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:135
 
 > **durationMs**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:116
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:116](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L116)
 
 ***
 
@@ -69,7 +69,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:116
 
 > **extractionTimeMs**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:144
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:144](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L144)
 
 ***
 
@@ -77,7 +77,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:144
 
 > **numberOfChannels**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:133
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:133](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L133)
 
 ***
 
@@ -85,7 +85,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:133
 
 > **rmsRange**: `object`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:140
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:140](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L140)
 
 #### max
 
@@ -101,7 +101,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:140
 
 > **sampleRate**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:134
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:134](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L134)
 
 ***
 
@@ -109,7 +109,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:134
 
 > **samples**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:132
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:132](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L132)
 
 ***
 
@@ -117,7 +117,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:132
 
 > **segmentDurationMs**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:115
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:115](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L115)
 
 ***
 
@@ -125,7 +125,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:115
 
 > `optional` **speechAnalysis?**: `object`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:146
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:146](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L146)
 
 #### speakerChanges
 

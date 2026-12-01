@@ -8,7 +8,7 @@
 
 > **convertPCMToFloat32**(`__namedParameters`): `Promise`\<\{ `max`: `number`; `min`: `number`; `pcmValues`: `Float32Array`; \}\>
 
-Defined in: src/utils/convertPCMToFloat32.ts:69
+Defined in: [src/utils/convertPCMToFloat32.ts:69](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/convertPCMToFloat32.ts#L69)
 
 ## Parameters
 

@@ -774,7 +774,11 @@ type RecordingInterruptionReason =
     | 'deviceConnected'   // A new audio device was connected
     | 'deviceChanged'     // Recording restarted on a changed audio device
     | 'deviceSwitchFailed' // Device switching failed
+    | 'userResumed'       // Recording resumed after resumeRecording() (web)
+    | 'resumeFailed'      // resumeRecording() failed; the recording stays paused (web)
 ```
+
+This mirrors the exported `RecordingInterruptionReason` type; import that type rather than copying the list.
 
 ### Handling Interruptions
 

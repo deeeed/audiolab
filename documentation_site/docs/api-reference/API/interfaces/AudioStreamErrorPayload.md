@@ -6,7 +6,7 @@
 
 # Interface: AudioStreamErrorPayload
 
-Defined in: src/errors/AudioStreamError.ts:16
+Defined in: [src/errors/AudioStreamError.ts:16](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L16)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/errors/AudioStreamError.ts:16
 
 > **code**: [`AudioStreamErrorCode`](../type-aliases/AudioStreamErrorCode.md)
 
-Defined in: src/errors/AudioStreamError.ts:17
+Defined in: [src/errors/AudioStreamError.ts:17](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L17)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: src/errors/AudioStreamError.ts:17
 
 > `optional` **fileUri?**: `string`
 
-Defined in: src/errors/AudioStreamError.ts:20
+Defined in: [src/errors/AudioStreamError.ts:20](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L20)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: src/errors/AudioStreamError.ts:20
 
 > **message**: `string`
 
-Defined in: src/errors/AudioStreamError.ts:18
+Defined in: [src/errors/AudioStreamError.ts:18](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L18)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: src/errors/AudioStreamError.ts:18
 
 > `optional` **nativeCode?**: `string`
 
-Defined in: src/errors/AudioStreamError.ts:22
+Defined in: [src/errors/AudioStreamError.ts:22](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L22)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: src/errors/AudioStreamError.ts:22
 
 > `optional` **nativeMessage?**: `string`
 
-Defined in: src/errors/AudioStreamError.ts:23
+Defined in: [src/errors/AudioStreamError.ts:23](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L23)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: src/errors/AudioStreamError.ts:23
 
 > `optional` **platform?**: `string`
 
-Defined in: src/errors/AudioStreamError.ts:21
+Defined in: [src/errors/AudioStreamError.ts:21](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L21)
 
 ***
 
@@ -62,4 +62,4 @@ Defined in: src/errors/AudioStreamError.ts:21
 
 > **recoverable**: `boolean`
 
-Defined in: src/errors/AudioStreamError.ts:19
+Defined in: [src/errors/AudioStreamError.ts:19](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L19)

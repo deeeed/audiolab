@@ -6,7 +6,7 @@
 
 # Interface: MelSpectrogram
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:393
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:393](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L393)
 
 **`Experimental`**
 
@@ -21,7 +21,7 @@ The API may change in future versions.
 
 > **durationMs**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:398
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:398](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L398)
 
 **`Experimental`**
 
@@ -31,7 +31,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:398
 
 > **nMels**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:396
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:396](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L396)
 
 **`Experimental`**
 
@@ -41,7 +41,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:396
 
 > **sampleRate**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:395
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:395](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L395)
 
 **`Experimental`**
 
@@ -51,7 +51,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:395
 
 > **spectrogram**: `number`[][]
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:394
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:394](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L394)
 
 **`Experimental`**
 
@@ -61,6 +61,6 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:394
 
 > **timeSteps**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:397
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:397](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L397)
 
 **`Experimental`**

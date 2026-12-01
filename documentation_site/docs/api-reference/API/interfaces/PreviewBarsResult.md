@@ -6,7 +6,7 @@
 
 # Interface: PreviewBarsResult
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:191
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:191](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L191)
 
 Compact preview-bars result for UI waveform rendering.
 Unlike `AudioAnalysis`, this intentionally omits full `DataPoint` feature data.
@@ -17,7 +17,7 @@ Unlike `AudioAnalysis`, this intentionally omits full `DataPoint` feature data.
 
 > **amplitudeRange**: `object`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:202
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:202](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L202)
 
 #### max
 
@@ -33,7 +33,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:202
 
 > **barDurationMs**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:201
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:201](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L201)
 
 Approximate duration represented by each bar.
 
@@ -43,7 +43,7 @@ Approximate duration represented by each bar.
 
 > **bars**: [`PreviewBar`](PreviewBar.md)[]
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:192
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:192](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L192)
 
 ***
 
@@ -51,7 +51,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:192
 
 > **bitDepth**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:196
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:196](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L196)
 
 ***
 
@@ -59,7 +59,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:196
 
 > **durationMs**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:193
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:193](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L193)
 
 ***
 
@@ -67,7 +67,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:193
 
 > **extractionTimeMs**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:210
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:210](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L210)
 
 ***
 
@@ -75,7 +75,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:210
 
 > **numberOfChannels**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:195
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:195](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L195)
 
 ***
 
@@ -83,7 +83,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:195
 
 > **requestedNumberOfBars**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:199
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:199](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L199)
 
 Requested bar count before native/platform clamping.
 
@@ -93,7 +93,7 @@ Requested bar count before native/platform clamping.
 
 > **rmsRange**: `object`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:206
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:206](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L206)
 
 #### max
 
@@ -109,7 +109,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:206
 
 > **sampleRate**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:194
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:194](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L194)
 
 ***
 
@@ -117,4 +117,4 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:194
 
 > **samples**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:197
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:197](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L197)

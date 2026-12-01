@@ -6,7 +6,7 @@
 
 # Interface: AudioExtractionErrorPayload
 
-Defined in: src/errors/AudioExtractionError.ts:13
+Defined in: [src/errors/AudioExtractionError.ts:13](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioExtractionError.ts#L13)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/errors/AudioExtractionError.ts:13
 
 > **code**: [`AudioExtractionErrorCode`](../type-aliases/AudioExtractionErrorCode.md)
 
-Defined in: src/errors/AudioExtractionError.ts:14
+Defined in: [src/errors/AudioExtractionError.ts:14](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioExtractionError.ts#L14)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: src/errors/AudioExtractionError.ts:14
 
 > `optional` **fileUri?**: `string`
 
-Defined in: src/errors/AudioExtractionError.ts:17
+Defined in: [src/errors/AudioExtractionError.ts:17](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioExtractionError.ts#L17)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: src/errors/AudioExtractionError.ts:17
 
 > **message**: `string`
 
-Defined in: src/errors/AudioExtractionError.ts:15
+Defined in: [src/errors/AudioExtractionError.ts:15](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioExtractionError.ts#L15)
 
 ***
 
@@ -38,4 +38,4 @@ Defined in: src/errors/AudioExtractionError.ts:15
 
 > `optional` **nativeMessage?**: `string`
 
-Defined in: src/errors/AudioExtractionError.ts:16
+Defined in: [src/errors/AudioExtractionError.ts:16](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioExtractionError.ts#L16)

@@ -6,7 +6,7 @@
 
 # Interface: AudioDevice
 
-Defined in: src/AudioStudio.types.ts:380
+Defined in: [src/AudioStudio.types.ts:380](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L380)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/AudioStudio.types.ts:380
 
 > **capabilities**: [`AudioDeviceCapabilities`](AudioDeviceCapabilities.md)
 
-Defined in: src/AudioStudio.types.ts:390
+Defined in: [src/AudioStudio.types.ts:390](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L390)
 
 Audio capabilities for the device
 
@@ -24,7 +24,7 @@ Audio capabilities for the device
 
 > **id**: `string`
 
-Defined in: src/AudioStudio.types.ts:382
+Defined in: [src/AudioStudio.types.ts:382](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L382)
 
 Unique identifier for the device
 
@@ -34,7 +34,7 @@ Unique identifier for the device
 
 > **isAvailable**: `boolean`
 
-Defined in: src/AudioStudio.types.ts:392
+Defined in: [src/AudioStudio.types.ts:392](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L392)
 
 Whether the device is currently available
 
@@ -44,7 +44,7 @@ Whether the device is currently available
 
 > **isDefault**: `boolean`
 
-Defined in: src/AudioStudio.types.ts:388
+Defined in: [src/AudioStudio.types.ts:388](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L388)
 
 Whether this is the system default device
 
@@ -54,7 +54,7 @@ Whether this is the system default device
 
 > **name**: `string`
 
-Defined in: src/AudioStudio.types.ts:384
+Defined in: [src/AudioStudio.types.ts:384](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L384)
 
 Human-readable name of the device
 
@@ -64,6 +64,6 @@ Human-readable name of the device
 
 > **type**: `string`
 
-Defined in: src/AudioStudio.types.ts:386
+Defined in: [src/AudioStudio.types.ts:386](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L386)
 
 Device type (builtin_mic, bluetooth, etc.)

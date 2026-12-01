@@ -6,7 +6,7 @@
 
 # Interface: DataPoint
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:94
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:94](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L94)
 
 Represents a single data point in the audio analysis.
 
@@ -16,7 +16,7 @@ Represents a single data point in the audio analysis.
 
 > **amplitude**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:96
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:96](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L96)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:96
 
 > **dB**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:98
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:98](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L98)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:98
 
 > `optional` **endPosition?**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:106
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:106](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L106)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:106
 
 > `optional` **endTime?**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:103
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:103](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L103)
 
 ***
 
@@ -48,7 +48,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:103
 
 > `optional` **features?**: [`AudioFeatures`](AudioFeatures.md)
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:100
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:100](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L100)
 
 ***
 
@@ -56,7 +56,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:100
 
 > **id**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:95
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:95](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L95)
 
 ***
 
@@ -64,7 +64,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:95
 
 > **rms**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:97
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:97](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L97)
 
 ***
 
@@ -72,7 +72,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:97
 
 > `optional` **samples?**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:108
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:108](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L108)
 
 ***
 
@@ -80,7 +80,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:108
 
 > **silent**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:99
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:99](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L99)
 
 ***
 
@@ -88,7 +88,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:99
 
 > `optional` **speech?**: [`SpeechFeatures`](SpeechFeatures.md)
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:101
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:101](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L101)
 
 ***
 
@@ -96,7 +96,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:101
 
 > `optional` **startPosition?**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:105
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:105](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L105)
 
 ***
 
@@ -104,4 +104,4 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:105
 
 > `optional` **startTime?**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:102
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:102](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L102)

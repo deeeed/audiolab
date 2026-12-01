@@ -6,7 +6,7 @@
 
 # Interface: StreamAudioDataProgress
 
-Defined in: src/streamAudioData.ts:78
+Defined in: [src/streamAudioData.ts:78](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L78)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/streamAudioData.ts:78
 
 > `optional` **bufferedChunks?**: `number`
 
-Defined in: src/streamAudioData.ts:84
+Defined in: [src/streamAudioData.ts:84](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L84)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: src/streamAudioData.ts:84
 
 > **durationMs**: `number`
 
-Defined in: src/streamAudioData.ts:81
+Defined in: [src/streamAudioData.ts:81](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L81)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: src/streamAudioData.ts:81
 
 > **emittedChunks**: `number`
 
-Defined in: src/streamAudioData.ts:83
+Defined in: [src/streamAudioData.ts:83](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L83)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: src/streamAudioData.ts:83
 
 > **processedMs**: `number`
 
-Defined in: src/streamAudioData.ts:80
+Defined in: [src/streamAudioData.ts:80](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L80)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: src/streamAudioData.ts:80
 
 > **progress**: `number`
 
-Defined in: src/streamAudioData.ts:82
+Defined in: [src/streamAudioData.ts:82](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L82)
 
 ***
 
@@ -54,4 +54,4 @@ Defined in: src/streamAudioData.ts:82
 
 > **requestId**: `string`
 
-Defined in: src/streamAudioData.ts:79
+Defined in: [src/streamAudioData.ts:79](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L79)

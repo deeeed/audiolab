@@ -6,7 +6,7 @@
 
 # Interface: StreamAudioDataCallbacks
 
-Defined in: src/streamAudioData.ts:97
+Defined in: [src/streamAudioData.ts:97](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L97)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/streamAudioData.ts:97
 
 > **onChunk**: (`chunk`) => `void` \| `Promise`\<`void`\>
 
-Defined in: src/streamAudioData.ts:103
+Defined in: [src/streamAudioData.ts:103](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L103)
 
 Called with each decoded chunk. If this returns a Promise, native decode
 pauses until it resolves (backpressure). Throwing aborts the stream with
@@ -36,7 +36,7 @@ pauses until it resolves (backpressure). Throwing aborts the stream with
 
 > `optional` **onProgress?**: (`progress`) => `void`
 
-Defined in: src/streamAudioData.ts:105
+Defined in: [src/streamAudioData.ts:105](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L105)
 
 Called whenever native reports progress.
 

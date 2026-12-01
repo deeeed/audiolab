@@ -8,7 +8,7 @@
 
 > **setMelSpectrogramWasmUrl**(`url`): `void`
 
-Defined in: src/AudioAnalysis/wasmConfig.ts:27
+Defined in: [src/AudioAnalysis/wasmConfig.ts:27](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/wasmConfig.ts#L27)
 
 ## Parameters
 

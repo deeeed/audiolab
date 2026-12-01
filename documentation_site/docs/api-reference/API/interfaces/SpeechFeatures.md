@@ -6,7 +6,7 @@
 
 # Interface: SpeechFeatures
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:28
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:28](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L28)
 
 Represents speech-related features extracted from audio.
 
@@ -16,7 +16,7 @@ Represents speech-related features extracted from audio.
 
 > **isActive**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:29
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:29](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L29)
 
 ***
 
@@ -24,4 +24,4 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:29
 
 > `optional` **speakerId?**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:30
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:30](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L30)

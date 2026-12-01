@@ -8,7 +8,7 @@
 
 > `const` **START\_RECORDING\_ERROR\_CODES**: readonly \[`"ALREADY_RECORDING"`, `"RECORDING_STOPPING"`, `"ONGOING_CALL"`, `"FILE_CREATION_FAILED"`, `"INVALID_SETTINGS"`, `"INVALID_CONFIG"`, `"PERMISSION_DENIED"`, `"NOTIFICATION_PERMISSION_DENIED"`, `"AUDIO_FOCUS_ERROR"`, `"INITIALIZATION_FAILED"`, `"BUFFER_SIZE_ERROR"`, `"COMPRESSED_INIT_FAILED"`, `"COMPRESSED_START_FAILED"`, `"START_FAILED"`, `"UNEXPECTED_ERROR"`\]
 
-Defined in: src/errors/StartRecordingError.ts:34
+Defined in: [src/errors/StartRecordingError.ts:34](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/StartRecordingError.ts#L34)
 
 Every code the native layers can reject `startRecording` with.
 

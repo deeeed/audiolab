@@ -8,7 +8,7 @@
 
 > **getFallbackBitDepth**(`requestedBitDepth`): [`BitDepth`](../type-aliases/BitDepth.md)
 
-Defined in: src/constants/platformLimitations.ts:79
+Defined in: [src/constants/platformLimitations.ts:79](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/constants/platformLimitations.ts#L79)
 
 Get a fallback bit depth if the requested one is not supported
 

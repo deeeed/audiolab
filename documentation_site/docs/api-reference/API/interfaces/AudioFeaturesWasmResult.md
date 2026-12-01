@@ -6,7 +6,7 @@
 
 # Interface: AudioFeaturesWasmResult
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:378
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:378](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L378)
 
 Result type for WASM-based audio feature extraction.
 
@@ -16,7 +16,7 @@ Result type for WASM-based audio feature extraction.
 
 > **chromagram**: `number`[]
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:384
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:384](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L384)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:384
 
 > **mfcc**: `number`[]
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:383
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:383](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L383)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:383
 
 > **spectralBandwidth**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:382
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:382](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L382)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:382
 
 > **spectralCentroid**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:379
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:379](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L379)
 
 ***
 
@@ -48,7 +48,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:379
 
 > **spectralFlatness**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:380
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:380](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L380)
 
 ***
 
@@ -56,4 +56,4 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:380
 
 > **spectralRolloff**: `number`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:381
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:381](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L381)

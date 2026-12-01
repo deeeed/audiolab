@@ -6,7 +6,7 @@
 
 # Interface: WavFileInfo
 
-Defined in: src/utils/getWavFileInfo.ts:26
+Defined in: [src/utils/getWavFileInfo.ts:26](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L26)
 
 Interface representing the metadata of a WAV file.
 
@@ -16,7 +16,7 @@ Interface representing the metadata of a WAV file.
 
 > **audioFormatDescription**: `string`
 
-Defined in: src/utils/getWavFileInfo.ts:32
+Defined in: [src/utils/getWavFileInfo.ts:32](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L32)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: src/utils/getWavFileInfo.ts:32
 
 > **bitDepth**: [`BitDepth`](../type-aliases/BitDepth.md)
 
-Defined in: src/utils/getWavFileInfo.ts:29
+Defined in: [src/utils/getWavFileInfo.ts:29](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L29)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: src/utils/getWavFileInfo.ts:29
 
 > **blockAlign**: `number`
 
-Defined in: src/utils/getWavFileInfo.ts:34
+Defined in: [src/utils/getWavFileInfo.ts:34](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L34)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: src/utils/getWavFileInfo.ts:34
 
 > **byteRate**: `number`
 
-Defined in: src/utils/getWavFileInfo.ts:33
+Defined in: [src/utils/getWavFileInfo.ts:33](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L33)
 
 ***
 
@@ -48,7 +48,7 @@ Defined in: src/utils/getWavFileInfo.ts:33
 
 > `optional` **comments?**: `string`
 
-Defined in: src/utils/getWavFileInfo.ts:36
+Defined in: [src/utils/getWavFileInfo.ts:36](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L36)
 
 ***
 
@@ -56,7 +56,7 @@ Defined in: src/utils/getWavFileInfo.ts:36
 
 > `optional` **compressionType?**: `string`
 
-Defined in: src/utils/getWavFileInfo.ts:37
+Defined in: [src/utils/getWavFileInfo.ts:37](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L37)
 
 ***
 
@@ -64,7 +64,7 @@ Defined in: src/utils/getWavFileInfo.ts:37
 
 > `optional` **creationDateTime?**: `string`
 
-Defined in: src/utils/getWavFileInfo.ts:35
+Defined in: [src/utils/getWavFileInfo.ts:35](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L35)
 
 ***
 
@@ -72,7 +72,7 @@ Defined in: src/utils/getWavFileInfo.ts:35
 
 > **dataChunkOffset**: `number`
 
-Defined in: src/utils/getWavFileInfo.ts:38
+Defined in: [src/utils/getWavFileInfo.ts:38](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L38)
 
 ***
 
@@ -80,7 +80,7 @@ Defined in: src/utils/getWavFileInfo.ts:38
 
 > **durationMs**: `number`
 
-Defined in: src/utils/getWavFileInfo.ts:31
+Defined in: [src/utils/getWavFileInfo.ts:31](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L31)
 
 ***
 
@@ -88,7 +88,7 @@ Defined in: src/utils/getWavFileInfo.ts:31
 
 > **numChannels**: `number`
 
-Defined in: src/utils/getWavFileInfo.ts:28
+Defined in: [src/utils/getWavFileInfo.ts:28](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L28)
 
 ***
 
@@ -96,7 +96,7 @@ Defined in: src/utils/getWavFileInfo.ts:28
 
 > **sampleRate**: [`SampleRate`](../type-aliases/SampleRate.md)
 
-Defined in: src/utils/getWavFileInfo.ts:27
+Defined in: [src/utils/getWavFileInfo.ts:27](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L27)
 
 ***
 
@@ -104,4 +104,4 @@ Defined in: src/utils/getWavFileInfo.ts:27
 
 > **size**: `number`
 
-Defined in: src/utils/getWavFileInfo.ts:30
+Defined in: [src/utils/getWavFileInfo.ts:30](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/utils/getWavFileInfo.ts#L30)

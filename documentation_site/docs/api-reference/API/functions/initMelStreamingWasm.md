@@ -8,7 +8,7 @@
 
 > **initMelStreamingWasm**(`_sampleRate`, `_nMels?`, `_fftLength?`, `_windowSizeSamples?`, `_hopLengthSamples?`, `_fMin?`, `_fMax?`): `Promise`\<`void`\>
 
-Defined in: src/AudioAnalysis/melSpectrogramWasm.ts:4
+Defined in: [src/AudioAnalysis/melSpectrogramWasm.ts:4](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/melSpectrogramWasm.ts#L4)
 
 ## Parameters
 

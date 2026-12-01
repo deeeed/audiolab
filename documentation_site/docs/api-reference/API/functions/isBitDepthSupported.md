@@ -8,7 +8,7 @@
 
 > **isBitDepthSupported**(`bitDepth`): `boolean`
 
-Defined in: src/constants/platformLimitations.ts:57
+Defined in: [src/constants/platformLimitations.ts:57](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/constants/platformLimitations.ts#L57)
 
 Check if a specific bit depth is supported on the current platform
 

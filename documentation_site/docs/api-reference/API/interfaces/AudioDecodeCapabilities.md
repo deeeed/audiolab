@@ -6,7 +6,7 @@
 
 # Interface: AudioDecodeCapabilities
 
-Defined in: src/streamAudioData.ts:108
+Defined in: [src/streamAudioData.ts:108](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L108)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/streamAudioData.ts:108
 
 > `optional` **knownLimitations?**: `string`[]
 
-Defined in: src/streamAudioData.ts:117
+Defined in: [src/streamAudioData.ts:117](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L117)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: src/streamAudioData.ts:117
 
 > **platform**: `"ios"` \| `"android"` \| `"web"`
 
-Defined in: src/streamAudioData.ts:109
+Defined in: [src/streamAudioData.ts:109](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L109)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: src/streamAudioData.ts:109
 
 > **supportedInputFormats**: `string`[]
 
-Defined in: src/streamAudioData.ts:110
+Defined in: [src/streamAudioData.ts:110](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L110)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: src/streamAudioData.ts:110
 
 > **supportedOutputFormats**: `"float32"`[]
 
-Defined in: src/streamAudioData.ts:111
+Defined in: [src/streamAudioData.ts:111](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L111)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: src/streamAudioData.ts:111
 
 > **supportsBackpressure**: `boolean`
 
-Defined in: src/streamAudioData.ts:113
+Defined in: [src/streamAudioData.ts:113](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L113)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: src/streamAudioData.ts:113
 
 > **supportsCancellation**: `boolean`
 
-Defined in: src/streamAudioData.ts:112
+Defined in: [src/streamAudioData.ts:112](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L112)
 
 ***
 
@@ -62,7 +62,7 @@ Defined in: src/streamAudioData.ts:112
 
 > **supportsChannelMixing**: `boolean`
 
-Defined in: src/streamAudioData.ts:116
+Defined in: [src/streamAudioData.ts:116](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L116)
 
 ***
 
@@ -70,7 +70,7 @@ Defined in: src/streamAudioData.ts:116
 
 > **supportsTargetSampleRate**: `boolean`
 
-Defined in: src/streamAudioData.ts:115
+Defined in: [src/streamAudioData.ts:115](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L115)
 
 ***
 
@@ -78,4 +78,4 @@ Defined in: src/streamAudioData.ts:115
 
 > **supportsTimeRange**: `boolean`
 
-Defined in: src/streamAudioData.ts:114
+Defined in: [src/streamAudioData.ts:114](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L114)

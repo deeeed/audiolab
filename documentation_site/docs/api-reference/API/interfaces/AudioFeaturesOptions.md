@@ -6,7 +6,7 @@
 
 # Interface: AudioFeaturesOptions
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:67
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:67](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L67)
 
 Options to specify which audio features to extract.
 Note: Advanced features (spectral features, chromagram, pitch, etc.) are experimental,
@@ -18,7 +18,7 @@ especially during live recording, due to high processing requirements.
 
 > `optional` **chromagram?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:79
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:79](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L79)
 
 ***
 
@@ -26,7 +26,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:79
 
 > `optional` **crc32?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:88
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:88](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L88)
 
 ***
 
@@ -34,7 +34,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:88
 
 > `optional` **energy?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:69
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:69](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L69)
 
 ***
 
@@ -42,7 +42,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:69
 
 > `optional` **hnr?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:81
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:81](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L81)
 
 ***
 
@@ -50,7 +50,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:81
 
 > `optional` **melSpectrogram?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:82
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:82](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L82)
 
 ***
 
@@ -58,7 +58,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:82
 
 > `optional` **mfcc?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:74
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:74](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L74)
 
 ***
 
@@ -66,7 +66,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:74
 
 > `optional` **pitch?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:85
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:85](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L85)
 
 ***
 
@@ -74,7 +74,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:85
 
 > `optional` **rms?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:70
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:70](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L70)
 
 ***
 
@@ -82,7 +82,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:70
 
 > `optional` **spectralBandwidth?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:78
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:78](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L78)
 
 ***
 
@@ -90,7 +90,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:78
 
 > `optional` **spectralCentroid?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:75
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:75](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L75)
 
 ***
 
@@ -98,7 +98,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:75
 
 > `optional` **spectralContrast?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:83
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:83](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L83)
 
 ***
 
@@ -106,7 +106,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:83
 
 > `optional` **spectralFlatness?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:76
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:76](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L76)
 
 ***
 
@@ -114,7 +114,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:76
 
 > `optional` **spectralRolloff?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:77
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:77](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L77)
 
 ***
 
@@ -122,7 +122,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:77
 
 > `optional` **tempo?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:80
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:80](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L80)
 
 ***
 
@@ -130,7 +130,7 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:80
 
 > `optional` **tonnetz?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:84
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:84](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L84)
 
 ***
 
@@ -138,4 +138,4 @@ Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:84
 
 > `optional` **zcr?**: `boolean`
 
-Defined in: src/AudioAnalysis/AudioAnalysis.types.ts:71
+Defined in: [src/AudioAnalysis/AudioAnalysis.types.ts:71](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioAnalysis/AudioAnalysis.types.ts#L71)

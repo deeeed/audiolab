@@ -8,6 +8,6 @@
 
 > **AudioStreamErrorCode** = `"ERR_AUDIO_STREAM_UNSUPPORTED_FORMAT"` \| `"ERR_AUDIO_STREAM_INVALID_RANGE"` \| `"ERR_AUDIO_STREAM_DECODE_FAILED"` \| `"ERR_AUDIO_STREAM_CANCELLED"` \| `"ERR_AUDIO_STREAM_PERMISSION_DENIED"` \| `"ERR_AUDIO_STREAM_FILE_NOT_FOUND"` \| `"ERR_AUDIO_STREAM_BACKPRESSURE_TIMEOUT"` \| `"ERR_AUDIO_STREAM_NATIVE_UNAVAILABLE"` \| `"ERR_AUDIO_STREAM_BUSY"` \| `"ERR_AUDIO_STREAM_UNKNOWN"`
 
-Defined in: src/errors/AudioStreamError.ts:4
+Defined in: [src/errors/AudioStreamError.ts:4](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/errors/AudioStreamError.ts#L4)
 
 Stable typed errors for `streamAudioData`. Callers can switch on `code`.

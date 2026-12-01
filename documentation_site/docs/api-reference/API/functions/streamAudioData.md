@@ -8,7 +8,7 @@
 
 > **streamAudioData**(`options`, `callbacks`): `Promise`\<[`StreamAudioDataResult`](../interfaces/StreamAudioDataResult.md)\>
 
-Defined in: src/streamAudioData.ts:291
+Defined in: [src/streamAudioData.ts:291](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/streamAudioData.ts#L291)
 
 Stream decoded audio from a stored file as bounded Float32 PCM chunks.
 

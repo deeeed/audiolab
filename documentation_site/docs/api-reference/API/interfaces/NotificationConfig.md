@@ -6,7 +6,7 @@
 
 # Interface: NotificationConfig
 
-Defined in: src/AudioStudio.types.ts:629
+Defined in: [src/AudioStudio.types.ts:629](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L629)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: src/AudioStudio.types.ts:629
 
 > `optional` **android?**: `object`
 
-Defined in: src/AudioStudio.types.ts:640
+Defined in: [src/AudioStudio.types.ts:640](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L640)
 
 Android-specific notification configuration
 
@@ -84,7 +84,7 @@ Configuration for the waveform visualization in the notification
 
 > `optional` **icon?**: `string`
 
-Defined in: src/AudioStudio.types.ts:637
+Defined in: [src/AudioStudio.types.ts:637](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L637)
 
 Icon to be displayed in the notification (resource name or URI)
 
@@ -94,7 +94,7 @@ Icon to be displayed in the notification (resource name or URI)
 
 > `optional` **ios?**: `object`
 
-Defined in: src/AudioStudio.types.ts:673
+Defined in: [src/AudioStudio.types.ts:673](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L673)
 
 iOS-specific notification configuration
 
@@ -110,7 +110,7 @@ Identifier for the notification category (used for grouping similar notification
 
 > `optional` **text?**: `string`
 
-Defined in: src/AudioStudio.types.ts:634
+Defined in: [src/AudioStudio.types.ts:634](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L634)
 
 Main text content of the notification
 
@@ -120,6 +120,6 @@ Main text content of the notification
 
 > `optional` **title?**: `string`
 
-Defined in: src/AudioStudio.types.ts:631
+Defined in: [src/AudioStudio.types.ts:631](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L631)
 
 Title of the notification

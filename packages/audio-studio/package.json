@@ -106,7 +106,7 @@
         "test:ios": "xcodebuild test -scheme AudioStudio-Package -destination \"platform=iOS Simulator,name=${IOS_SIMULATOR:-audiolab-1}\"",
         "test:coverage": "cd ../../apps/playground/android && ./gradlew :siteed-audio-studio:jacocoTestReport",
         "typecheck": "tsc --noEmit && tsc -p tsconfig.typetests.json && tsc -p tsconfig.tests.json",
-        "docgen": "typedoc src/index.ts --plugin typedoc-plugin-markdown --readme none --out ../../documentation_site/docs/api-reference/API && node ../../scripts/escape-mdx-generics.js ../../documentation_site/docs/api-reference",
+        "docgen": "typedoc src/index.ts --plugin typedoc-plugin-markdown --readme none --sourceLinkTemplate \"https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%40${npm_package_version}/{path}#L{line}\" --out ../../documentation_site/docs/api-reference/API && node ../../scripts/escape-mdx-generics.js ../../documentation_site/docs/api-reference",
         "prepare": "yarn build && node -e \"require('fs').renameSync('./plugin/build/index.d.ts', './plugin/build/index.d.cts')\"",
         "prepublishOnly.disabled": "expo-module prepublishOnly",
         "expo-module": "expo-module",
