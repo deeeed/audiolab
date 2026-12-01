@@ -2,6 +2,15 @@
 
 This directory contains test scripts for validating audio format support on iOS/macOS.
 
+## Opt-in decoder test
+
+`AudioStreamDecoderTests.testDecoderEmitsChunksForTinyWav` decodes a real file through AVFoundation. On a cold simulator the first AudioToolbox use takes about 8 s, so the default suite skips it. Run it with:
+
+```bash
+TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 npm run test:ios   # simulator
+AUDIOSTUDIO_DECODER_INTEGRATION=1 swift test                    # macOS
+```
+
 ## Standalone scripts
 
 `standalone/*.swift` check AVFoundation recording, processing and streaming on macOS. They do not import the library, so they are not a test of it: library behaviour is covered by the SwiftPM package (`npm run test:ios`, in CI) and by on-device runs. Run one directly:

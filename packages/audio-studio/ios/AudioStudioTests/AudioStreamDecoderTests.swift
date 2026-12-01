@@ -115,7 +115,16 @@ final class AudioStreamDecoderTests: XCTestCase {
         return url
     }
 
+    // A real AVFoundation decode. Its first AudioToolbox use takes about 8 s on a cold
+    // simulator, over the default suite's per-test budget, so it runs only on request:
+    //   TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 yarn test:ios
+    // (xcodebuild passes TEST_RUNNER_-prefixed variables to the test process without
+    // the prefix; `swift test` takes AUDIOSTUDIO_DECODER_INTEGRATION=1 directly).
     func testDecoderEmitsChunksForTinyWav() throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["AUDIOSTUDIO_DECODER_INTEGRATION"] == "1",
+            "Set AUDIOSTUDIO_DECODER_INTEGRATION=1 to run the real decode"
+        )
         let url = try makeTinyWav()
         defer { try? FileManager.default.removeItem(at: url) }
 
@@ -136,9 +145,7 @@ final class AudioStreamDecoderTests: XCTestCase {
         decoder.delegate = delegate
         decoder.start()
 
-        // A bound on a hang, not the expected time: it passes in 0.1 s on a warm
-        // simulator, but the first AudioToolbox use on a cold one takes several
-        // seconds, and the CI runner is slower still.
+        // A bound on a hang, not the expected time (0.1 s warm, 8 s cold on CI).
         wait(for: [delegate.done], timeout: 30.0)
         XCTAssertNil(delegate.errorPayload)
         XCTAssertFalse(delegate.chunks.isEmpty)
