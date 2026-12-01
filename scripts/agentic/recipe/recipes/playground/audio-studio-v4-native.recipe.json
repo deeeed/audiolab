@@ -112,21 +112,34 @@
         "intent": "Start: a 4 s raw AAC recording's stream equals its file",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 4, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"aac\", \"bitrate\": 128000, \"preferRawStream\": true}}}}))",
         "assert": {
-          "operator": "eq",
-          "field": "status",
-          "value": "pending"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
         },
         "next": "aac-4s-wait"
       },
       "aac-4s-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 4 s raw AAC recording's stream equals its file",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.aac-4s-fire.context.runId}}') })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
         "assert": {
           "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
             {
               "operator": "eq",
               "field": "op",
@@ -179,21 +192,34 @@
         "intent": "Start: a 2 s raw AAC recording's stream equals its file",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 2, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"aac\", \"bitrate\": 128000, \"preferRawStream\": true}}}}))",
         "assert": {
-          "operator": "eq",
-          "field": "status",
-          "value": "pending"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
         },
         "next": "aac-2s-wait"
       },
       "aac-2s-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 2 s raw AAC recording's stream equals its file",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.aac-2s-fire.context.runId}}') })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
         "assert": {
           "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
             {
               "operator": "eq",
               "field": "op",

@@ -9,7 +9,7 @@
     },
     {
       "id": "deadline",
-      "claim": "When MediaRecorder never stops, an auto-stop raises exactly one recording error event; the WAV is kept when enabled, and no truncated compressed file is returned."
+      "claim": "When MediaRecorder never stops, an auto-stop raises exactly one recording error event. With WAV output the returned WAV is a readable RIFF/WAVE file and no compressed file is returned; with compressed output only, no recording is returned."
     },
     {
       "id": "ranges",
@@ -44,21 +44,34 @@
         "intent": "Start: a 3 s WAV + Opus recording's stream equals its compressed file",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 3, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"opus\", \"bitrate\": 64000}}}}))",
         "assert": {
-          "operator": "eq",
-          "field": "status",
-          "value": "pending"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
         },
         "next": "web-both-wait"
       },
       "web-both-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 3 s WAV + Opus recording's stream equals its compressed file",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.web-both-fire.context.runId}}') })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
         "assert": {
           "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
             {
               "operator": "eq",
               "field": "op",
@@ -111,21 +124,34 @@
         "intent": "Start: a 3 s Opus-only recording's stream equals its file",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 3, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": false}, \"compressed\": {\"enabled\": true, \"format\": \"opus\", \"bitrate\": 64000}}}}))",
         "assert": {
-          "operator": "eq",
-          "field": "status",
-          "value": "pending"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
         },
         "next": "web-compressed-only-wait"
       },
       "web-compressed-only-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 3 s Opus-only recording's stream equals its file",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.web-compressed-only-fire.context.runId}}') })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
         "assert": {
           "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
             {
               "operator": "eq",
               "field": "op",
@@ -178,21 +204,34 @@
         "intent": "Start: auto-stop with a hung MediaRecorder and compressed output only",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.testWebStopDeadline({primary:false}))",
         "assert": {
-          "operator": "eq",
-          "field": "status",
-          "value": "pending"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
         },
         "next": "deadline-only-wait"
       },
       "deadline-only-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: auto-stop with a hung MediaRecorder and compressed output only",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.deadline-only-fire.context.runId}}') })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
         "assert": {
           "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
             {
               "operator": "eq",
               "field": "op",
@@ -232,6 +271,11 @@
               "path": "$.result.errors[0]",
               "operator": "eq",
               "value": "The compressed recording could not be finalized: MediaRecorder did not stop"
+            },
+            {
+              "path": "$.result.recordingReturned",
+              "operator": "eq",
+              "value": false
             }
           ]
         },
@@ -245,21 +289,34 @@
         "intent": "Start: auto-stop with a hung MediaRecorder and WAV + compressed output",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.testWebStopDeadline({primary:true}))",
         "assert": {
-          "operator": "eq",
-          "field": "status",
-          "value": "pending"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
         },
         "next": "deadline-both-wait"
       },
       "deadline-both-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: auto-stop with a hung MediaRecorder and WAV + compressed output",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.deadline-both-fire.context.runId}}') })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
         "assert": {
           "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
             {
               "operator": "eq",
               "field": "op",
@@ -309,6 +366,16 @@
               "path": "$.result.lastRecordingHasCompression",
               "operator": "eq",
               "value": false
+            },
+            {
+              "path": "$.result.wav.riffWave",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "path": "$.result.wav.bytes",
+              "operator": "gt",
+              "value": 44100
             }
           ]
         },

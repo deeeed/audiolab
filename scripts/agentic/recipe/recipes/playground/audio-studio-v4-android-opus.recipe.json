@@ -36,21 +36,34 @@
         "intent": "Start: a 4 s Opus recording's stream equals its file",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 4, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"opus\", \"bitrate\": 64000}}}}))",
         "assert": {
-          "operator": "eq",
-          "field": "status",
-          "value": "pending"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
         },
         "next": "opus-4s-wait"
       },
       "opus-4s-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 4 s Opus recording's stream equals its file",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.opus-4s-fire.context.runId}}') })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
         "assert": {
           "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
             {
               "operator": "eq",
               "field": "op",

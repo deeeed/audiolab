@@ -73,6 +73,7 @@ import Moonshine, {
 import { readMonoPcm16Wav } from './utils/wav'
 import { createAudioStudioAgenticContracts } from './agentic/audioStudioContracts'
 import { createSherpaTtsRequests, runSherpaTtsProbe } from './agentic/sherpaTtsProbe'
+import { readFileAsArrayBuffer } from './utils/fileUtils'
 import {
     createCapturedRecordingStarter,
     type AgenticStreamCapture,
@@ -1069,18 +1070,12 @@ function base64ToBytes(base64: string): Uint8Array {
  * saved compressed file, byte for byte.
  */
 async function compareCaptureToFile(capture: AgenticStreamCapture, fileUri: string) {
-    let file: Uint8Array
+    const file = new Uint8Array(await readFileAsArrayBuffer(fileUri))
     let parts: Uint8Array[]
     if (Platform.OS === 'web') {
-        file = new Uint8Array(await (await fetch(fileUri)).arrayBuffer())
         const blobs = capture.events.flatMap((e) => (e.compressionBlob ? [e.compressionBlob] : []))
         parts = [new Uint8Array(await new Blob(blobs).arrayBuffer())]
     } else {
-        file = base64ToBytes(
-            await FileSystem.readAsStringAsync(fileUri, {
-                encoding: FileSystem.EncodingType.Base64,
-            })
-        )
         parts = capture.events.flatMap((e) =>
             e.compressionData ? [base64ToBytes(e.compressionData)] : []
         )
@@ -1099,6 +1094,30 @@ async function compareCaptureToFile(capture: AgenticStreamCapture, fileUri: stri
         identical: joined.length === file.length && joined.every((b, i) => b === file[i]),
     }
 }
+
+/** Resolves once `count()` has not changed for `quietMs`, or after `maxMs`. */
+async function waitUntilSettled(count: () => number, quietMs: number, maxMs: number) {
+    const end = Date.now() + maxMs
+    let last = count()
+    let quietSince = Date.now()
+    while (Date.now() < end && Date.now() - quietSince < quietMs) {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const now = count()
+        if (now !== last) {
+            last = now
+            quietSince = Date.now()
+        }
+    }
+}
+
+/** Reads a WAV and reports its size and whether it has a RIFF/WAVE header. */
+async function describeWav(uri: string) {
+    const bytes = new Uint8Array(await readFileAsArrayBuffer(uri))
+    const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4))
+    return { bytes: bytes.length, riffWave: tag(0) === 'RIFF' && tag(8) === 'WAVE' }
+}
+
+let _validationRunSeq = 0
 
 async function bridgeStartRecording(config: Record<string, unknown> = {}) {
     const recorder = _recorder
@@ -1319,13 +1338,14 @@ if (__DEV__) {
         /**
          * Records with captureStream, stops, then compares the compressed bytes
          * onAudioStream delivered with the saved compressed file. Fire-and-store:
-         * poll getLastResult() for op 'streamMatchesFile'.
+         * poll getLastResult() until its context.runId is the one returned here.
          */
         testStreamMatchesFile(
             options: { seconds?: number; recording?: Record<string, unknown> } = {}
         ) {
             const op = 'streamMatchesFile'
-            _lastAsyncResult = { op, status: 'pending' }
+            const context = { runId: `${op}-${++_validationRunSeq}` }
+            _lastAsyncResult = { op, status: 'pending', context }
             void (async () => {
                 try {
                     const started = await bridgeStartRecording({
@@ -1333,24 +1353,29 @@ if (__DEV__) {
                         captureStream: true,
                     })
                     if ('error' in started) throw new Error(String(started.error))
+                    // Every start replaces the capture, so this object identifies the take.
+                    const capture = _recordingStarter.getCapture()
                     await new Promise((resolve) => setTimeout(resolve, (options.seconds ?? 3) * 1000))
+                    // Checked right before the stop, with no await between them: only
+                    // this take is stopped, and nothing can start while a stop runs.
+                    if (_recordingStarter.getCapture() !== capture || !_recorder?.isRecording) {
+                        throw new Error('The validation take was stopped or replaced before its stop')
+                    }
                     const stopped = await bridgeStopRecording()
                     if (!stopped) throw new Error('stopRecording returned no recording')
                     if ('error' in stopped) throw new Error(String(stopped.error))
                     const fileUri = stopped.compression?.compressedFileUri
                     if (!fileUri) throw new Error('The recording has no compressed file')
-                    // Native delivers its last chunk around the time stop resolves.
-                    await new Promise((resolve) => setTimeout(resolve, 1500))
+                    // Native can deliver the last chunk just after stop resolves.
+                    await waitUntilSettled(() => capture.events.length, 500, 5000)
                     _lastAsyncResult = {
                         op,
                         status: 'success',
-                        result: await compareCaptureToFile(
-                            _recordingStarter.getCapture(),
-                            fileUri
-                        ),
+                        context,
+                        result: await compareCaptureToFile(capture, fileUri),
                     }
                 } catch (e) {
-                    _lastAsyncResult = { op, status: 'error', error: String(e) }
+                    _lastAsyncResult = { op, status: 'error', context, error: String(e) }
                 }
             })()
             return _lastAsyncResult
@@ -1359,13 +1384,15 @@ if (__DEV__) {
         /**
          * Web only. Makes MediaRecorder.stop a no-op, records until an auto-stop at
          * 2 s, and reports how the stop ended and which recording errors it raised.
-         * Fire-and-store: poll getLastResult() for op 'webStopDeadline'.
+         * Fire-and-store: poll getLastResult() until its context.runId is the one
+         * returned here.
          */
         testWebStopDeadline(options: { primary: boolean }) {
             const op = 'webStopDeadline'
-            _lastAsyncResult = { op, status: 'pending' }
+            const context = { runId: `${op}-${++_validationRunSeq}` }
+            _lastAsyncResult = { op, status: 'pending', context }
             if (Platform.OS !== 'web') {
-                _lastAsyncResult = { op, status: 'error', error: 'web only' }
+                _lastAsyncResult = { op, status: 'error', context, error: 'web only' }
                 return _lastAsyncResult
             }
             const errorsBefore = _recordingErrors.length
@@ -1384,26 +1411,42 @@ if (__DEV__) {
                         },
                     })
                     if ('error' in started) throw new Error(String(started.error))
-                    // 2 s to auto-stop, then the 2 s MediaRecorder deadline.
+                    const capture = _recordingStarter.getCapture()
+                    // The auto-stop at 2 s ends in the 2 s MediaRecorder deadline: wait for
+                    // the stop to settle, either with a returned recording or an error event.
                     const deadline = Date.now() + 10_000
-                    await new Promise((resolve) => setTimeout(resolve, 2500))
-                    while (_recorder?.isRecording && Date.now() < deadline) {
-                        await new Promise((resolve) => setTimeout(resolve, 250))
+                    while (
+                        Date.now() < deadline &&
+                        (_recorder?.isRecording ||
+                            (!_lastRecording && _recordingErrors.length === errorsBefore))
+                    ) {
+                        await new Promise((resolve) => setTimeout(resolve, 100))
                     }
-                    await new Promise((resolve) => setTimeout(resolve, 3000))
+                    // A duplicate event would follow the first at once.
+                    await waitUntilSettled(() => _recordingErrors.length, 500, 2000)
+                    if (_recordingStarter.getCapture() !== capture) {
+                        throw new Error('Another recording started during the validation')
+                    }
+                    const recording = _lastRecording
                     _lastAsyncResult = {
                         op,
                         status: 'success',
+                        context,
                         result: {
                             isRecording: _recorder?.isRecording ?? null,
-                            lastRecordingMimeType: _lastRecording?.mimeType ?? null,
-                            lastRecordingHasCompression: Boolean(_lastRecording?.compression),
+                            recordingReturned: Boolean(recording),
+                            lastRecordingMimeType: recording?.mimeType ?? null,
+                            lastRecordingHasCompression: Boolean(recording?.compression),
+                            wav:
+                                recording?.mimeType === 'audio/wav'
+                                    ? await describeWav(recording.fileUri)
+                                    : null,
                             errorCount: _recordingErrors.length - errorsBefore,
                             errors: _recordingErrors.slice(errorsBefore).map((e) => e.message),
                         },
                     }
                 } catch (e) {
-                    _lastAsyncResult = { op, status: 'error', error: String(e) }
+                    _lastAsyncResult = { op, status: 'error', context, error: String(e) }
                 } finally {
                     MediaRecorder.prototype.stop = realStop
                 }
