@@ -10,7 +10,7 @@
 
 Defined in: [src/events.ts:123](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/events.ts#L123)
 
-Recording errors reported by the native layer.
+Recording errors reported by the recorder (native, and on web a lost compressed file).
 
 This is the existing generic iOS `error` event, which had no typed subscription until
 now — so a failure that does not reject a call was effectively unobservable. That

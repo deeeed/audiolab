@@ -80,7 +80,7 @@ export interface RecordingErrorEvent {
 }
 
 /**
- * Recording errors reported by the native layer.
+ * Recording errors reported by the recorder (native, and on web a lost compressed file).
  *
  * This is the existing generic iOS `error` event, which had no typed subscription until
  * now — so a failure that does not reject a call was effectively unobservable. That
