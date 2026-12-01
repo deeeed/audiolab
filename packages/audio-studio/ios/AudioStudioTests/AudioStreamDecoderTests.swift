@@ -69,6 +69,7 @@ final class AudioStreamDecoderTests: XCTestCase {
         var completePayload: [String: Any]?
         var errorPayload: [String: Any]?
         let done = XCTestExpectation(description: "decoder terminal event")
+        let failed = XCTestExpectation(description: "decoder error")
 
         func streamDecoder(_ decoder: AudioStreamDecoder, didEmitChunk payload: [String: Any]) {
             chunks.append(payload)
@@ -85,7 +86,8 @@ final class AudioStreamDecoderTests: XCTestCase {
         }
         func streamDecoder(_ decoder: AudioStreamDecoder, didFailWith payload: [String: Any]) {
             errorPayload = payload
-            // Some flows emit an error then a complete; let complete fulfill.
+            failed.fulfill()
+            // Some flows emit an error then a complete; let complete fulfill done.
         }
     }
 
@@ -160,14 +162,8 @@ final class AudioStreamDecoderTests: XCTestCase {
         let decoder = AudioStreamDecoder(options: opts)
         decoder.delegate = delegate
         decoder.start()
-        // Error path never calls complete, so wait directly on the error.
-        let exp = XCTestExpectation(description: "error received")
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
-            if delegate.errorPayload != nil {
-                exp.fulfill()
-            }
-        }
-        wait(for: [exp], timeout: 2.0)
+        // The error path never calls complete, so wait on the error itself.
+        wait(for: [delegate.failed], timeout: 2.0)
         XCTAssertEqual(delegate.errorPayload?["code"] as? String, "ERR_AUDIO_STREAM_FILE_NOT_FOUND")
         XCTAssertEqual(delegate.errorPayload?["requestId"] as? String, "missing")
     }
