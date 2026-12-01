@@ -129,7 +129,7 @@
       "aac-4s-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 4 s raw AAC recording's stream equals its file",
-        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.aac-4s-fire.context.runId}}') })); })()",
+        "expression": "(function () { var id = '{{outputs.aac-4s-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
@@ -209,7 +209,7 @@
       "aac-2s-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 2 s raw AAC recording's stream equals its file",
-        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.aac-2s-fire.context.runId}}') })); })()",
+        "expression": "(function () { var id = '{{outputs.aac-2s-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,

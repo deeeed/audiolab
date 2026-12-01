@@ -231,6 +231,21 @@ function createAgenticRecordingSnapshot(recording: AudioRecording): AudioRecordi
 
 // --- Async result store for fire-and-store pattern (CDP awaitPromise:false) ---
 let _lastAsyncResult: AgenticAsyncResult | null = null
+// Proof helpers keep each run's result under its run id, so a late run cannot
+// overwrite another; the shared slot only follows the most recent run.
+type ValidationResult = AgenticAsyncResult & { context: { runId: string } }
+const _validationResults = new Map<string, ValidationResult>()
+let _lastValidationRunId: string | undefined
+function publishValidationResult(result: ValidationResult) {
+    const { runId } = result.context
+    _validationResults.set(runId, result)
+    if (_validationResults.size > 20) {
+        const oldest = _validationResults.keys().next()
+        if (!oldest.done) _validationResults.delete(oldest.value)
+    }
+    if (result.status === 'pending') _lastValidationRunId = runId
+    if (_lastValidationRunId === runId) _lastAsyncResult = result
+}
 const _sherpaTtsRequests = createSherpaTtsRequests((result) => {
     _lastAsyncResult = result
 })
@@ -1110,12 +1125,19 @@ async function waitUntilSettled(count: () => number, quietMs: number, maxMs: num
     }
 }
 
-/** Reads a WAV and reports its size and whether it has a RIFF/WAVE header. */
+/** Decodes a mono 16-bit WAV and reports its rate, length and nonzero samples. */
 async function describeWav(uri: string) {
-    const bytes = new Uint8Array(await readFileAsArrayBuffer(uri))
-    const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4))
-    return { bytes: bytes.length, riffWave: tag(0) === 'RIFF' && tag(8) === 'WAVE' }
+    const wav = await readMonoPcm16Wav(uri)
+    return {
+        sampleRate: wav.sampleRate,
+        samples: wav.pcm16.length,
+        nonzeroSamples: wav.pcm16.reduce((n, v) => (v !== 0 ? n + 1 : n), 0),
+    }
 }
+
+// The take the bridge started last. The hook calls a take's own onRecordingStopped
+// whoever stops it, so `stopped` also catches a stop from the Record screen.
+let _bridgeTake: { stopped: boolean } | undefined
 
 let _validationRunSeq = 0
 
@@ -1132,6 +1154,8 @@ async function bridgeStartRecording(config: Record<string, unknown> = {}) {
         return await _recordingStarter.start(
             captureStream === true,
             (onAudioStream) => {
+                const take = { stopped: false }
+                _bridgeTake = take
                 _lastRecording = undefined
                 _lastRecordingReason = undefined
                 _lastRecordingAnalysisPointCount = 0
@@ -1139,6 +1163,7 @@ async function bridgeStartRecording(config: Record<string, unknown> = {}) {
                     ...(safeConfig as RecordingConfig),
                     ...(onAudioStream && { onAudioStream }),
                     onRecordingStopped: (recording, reason) => {
+                        take.stopped = true
                         _recordingStarter.release()
                         _lastRecordingReason = reason
                         _lastRecordingAnalysisPointCount =
@@ -1327,6 +1352,8 @@ if (__DEV__) {
             return _lastAsyncResult
         },
 
+        getValidationResult: (runId: string) => _validationResults.get(runId) ?? null,
+
         getStreamCapture: () => {
             return _recordingStarter.getCapture()
         },
@@ -1345,7 +1372,7 @@ if (__DEV__) {
         ) {
             const op = 'streamMatchesFile'
             const context = { runId: `${op}-${++_validationRunSeq}` }
-            _lastAsyncResult = { op, status: 'pending', context }
+            publishValidationResult({ op, status: 'pending', context })
             void (async () => {
                 try {
                     const started = await bridgeStartRecording({
@@ -1353,12 +1380,12 @@ if (__DEV__) {
                         captureStream: true,
                     })
                     if ('error' in started) throw new Error(String(started.error))
-                    // Every start replaces the capture, so this object identifies the take.
                     const capture = _recordingStarter.getCapture()
+                    const take = _bridgeTake
                     await new Promise((resolve) => setTimeout(resolve, (options.seconds ?? 3) * 1000))
-                    // Checked right before the stop, with no await between them: only
-                    // this take is stopped, and nothing can start while a stop runs.
-                    if (_recordingStarter.getCapture() !== capture || !_recorder?.isRecording) {
+                    // Checked right before the stop, with no await between them. Once this
+                    // take has stopped, by anyone, a later take is never stopped here.
+                    if (!take || take.stopped || _bridgeTake !== take) {
                         throw new Error('The validation take was stopped or replaced before its stop')
                     }
                     const stopped = await bridgeStopRecording()
@@ -1368,14 +1395,14 @@ if (__DEV__) {
                     if (!fileUri) throw new Error('The recording has no compressed file')
                     // Native can deliver the last chunk just after stop resolves.
                     await waitUntilSettled(() => capture.events.length, 500, 5000)
-                    _lastAsyncResult = {
+                    publishValidationResult({
                         op,
                         status: 'success',
                         context,
                         result: await compareCaptureToFile(capture, fileUri),
-                    }
+                    })
                 } catch (e) {
-                    _lastAsyncResult = { op, status: 'error', context, error: String(e) }
+                    publishValidationResult({ op, status: 'error', context, error: String(e) })
                 }
             })()
             return _lastAsyncResult
@@ -1384,15 +1411,15 @@ if (__DEV__) {
         /**
          * Web only. Makes MediaRecorder.stop a no-op, records until an auto-stop at
          * 2 s, and reports how the stop ended and which recording errors it raised.
-         * Fire-and-store: poll getLastResult() until its context.runId is the one
+         * Fire-and-store: poll getValidationResult(runId) with the context.runId
          * returned here.
          */
         testWebStopDeadline(options: { primary: boolean }) {
             const op = 'webStopDeadline'
             const context = { runId: `${op}-${++_validationRunSeq}` }
-            _lastAsyncResult = { op, status: 'pending', context }
+            publishValidationResult({ op, status: 'pending', context })
             if (Platform.OS !== 'web') {
-                _lastAsyncResult = { op, status: 'error', context, error: 'web only' }
+                publishValidationResult({ op, status: 'error', context, error: 'web only' })
                 return _lastAsyncResult
             }
             const errorsBefore = _recordingErrors.length
@@ -1403,6 +1430,7 @@ if (__DEV__) {
                     const started = await bridgeStartRecording({
                         sampleRate: 44100,
                         channels: 1,
+                        encoding: 'pcm_16bit',
                         maxDurationMs: 2000,
                         autoStopOnMaxDuration: true,
                         output: {
@@ -1428,7 +1456,7 @@ if (__DEV__) {
                         throw new Error('Another recording started during the validation')
                     }
                     const recording = _lastRecording
-                    _lastAsyncResult = {
+                    publishValidationResult({
                         op,
                         status: 'success',
                         context,
@@ -1444,9 +1472,9 @@ if (__DEV__) {
                             errorCount: _recordingErrors.length - errorsBefore,
                             errors: _recordingErrors.slice(errorsBefore).map((e) => e.message),
                         },
-                    }
+                    })
                 } catch (e) {
-                    _lastAsyncResult = { op, status: 'error', context, error: String(e) }
+                    publishValidationResult({ op, status: 'error', context, error: String(e) })
                 } finally {
                     MediaRecorder.prototype.stop = realStop
                 }

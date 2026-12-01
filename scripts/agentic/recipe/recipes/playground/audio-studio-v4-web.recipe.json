@@ -9,7 +9,7 @@
     },
     {
       "id": "deadline",
-      "claim": "When MediaRecorder never stops, an auto-stop raises exactly one recording error event. With WAV output the returned WAV is a readable RIFF/WAVE file and no compressed file is returned; with compressed output only, no recording is returned."
+      "claim": "When MediaRecorder never stops, an auto-stop raises exactly one recording error event. With WAV output the returned WAV decodes as mono 16-bit PCM at 44,100 Hz with at least the 2 s recorded and nonzero samples, and no compressed file is returned; with compressed output only, no recording is returned."
     },
     {
       "id": "ranges",
@@ -61,7 +61,7 @@
       "web-both-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 3 s WAV + Opus recording's stream equals its compressed file",
-        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.web-both-fire.context.runId}}') })); })()",
+        "expression": "(function () { var id = '{{outputs.web-both-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
@@ -141,7 +141,7 @@
       "web-compressed-only-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: a 3 s Opus-only recording's stream equals its file",
-        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.web-compressed-only-fire.context.runId}}') })); })()",
+        "expression": "(function () { var id = '{{outputs.web-compressed-only-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
@@ -221,7 +221,7 @@
       "deadline-only-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: auto-stop with a hung MediaRecorder and compressed output only",
-        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.deadline-only-fire.context.runId}}') })); })()",
+        "expression": "(function () { var id = '{{outputs.deadline-only-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
@@ -306,7 +306,7 @@
       "deadline-both-wait": {
         "action": "audiolab.query",
         "intent": "Wait for: auto-stop with a hung MediaRecorder and WAV + compressed output",
-        "expression": "(function () { var r = globalThis.__AGENTIC__.getLastResult() || {}; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === '{{outputs.deadline-both-fire.context.runId}}') })); })()",
+        "expression": "(function () { var id = '{{outputs.deadline-both-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
         "poll": true,
         "poll_ms": 500,
         "timeout_ms": 60000,
@@ -368,14 +368,19 @@
               "value": false
             },
             {
-              "path": "$.result.wav.riffWave",
+              "path": "$.result.wav.sampleRate",
               "operator": "eq",
-              "value": true
+              "value": 44100
             },
             {
-              "path": "$.result.wav.bytes",
+              "path": "$.result.wav.samples",
+              "operator": "gte",
+              "value": 88200
+            },
+            {
+              "path": "$.result.wav.nonzeroSamples",
               "operator": "gt",
-              "value": 44100
+              "value": 0
             }
           ]
         },
