@@ -232,19 +232,21 @@ function createAgenticRecordingSnapshot(recording: AudioRecording): AudioRecordi
 // --- Async result store for fire-and-store pattern (CDP awaitPromise:false) ---
 let _lastAsyncResult: AgenticAsyncResult | null = null
 // Proof helpers keep each run's result under its run id, so a late run cannot
-// overwrite another; the shared slot only follows the most recent run.
+// overwrite another. A run's final result replaces the shared slot only while the
+// slot still holds that run's pending entry, so it never hides a later op of any kind.
 type ValidationResult = AgenticAsyncResult & { context: { runId: string } }
 const _validationResults = new Map<string, ValidationResult>()
-let _lastValidationRunId: string | undefined
 function publishValidationResult(result: ValidationResult) {
     const { runId } = result.context
+    const previous = _validationResults.get(runId)
+    // Re-inserting keeps the map in last-update order, so eviction drops the stalest run.
+    _validationResults.delete(runId)
     _validationResults.set(runId, result)
     if (_validationResults.size > 20) {
         const oldest = _validationResults.keys().next()
         if (!oldest.done) _validationResults.delete(oldest.value)
     }
-    if (result.status === 'pending') _lastValidationRunId = runId
-    if (_lastValidationRunId === runId) _lastAsyncResult = result
+    if (result.status === 'pending' || _lastAsyncResult === previous) _lastAsyncResult = result
 }
 const _sherpaTtsRequests = createSherpaTtsRequests((result) => {
     _lastAsyncResult = result
@@ -1135,9 +1137,19 @@ async function describeWav(uri: string) {
     }
 }
 
-// The take the bridge started last. The hook calls a take's own onRecordingStopped
-// whoever stops it, so `stopped` also catches a stop from the Record screen.
+// The take the bridge started last. `stopped` is set by the take's own
+// onRecordingStopped, which the hook calls when a stop resolves, and by
+// waitWhileRecording, which sees any other end: a failed stop or a native end.
 let _bridgeTake: { stopped: boolean } | undefined
+
+/** Waits `ms`, marking `take` stopped the first time the recorder reads idle. */
+async function waitWhileRecording(take: { stopped: boolean }, ms: number) {
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(100, end - Date.now())))
+        if (!_recorder?.isRecording) take.stopped = true
+    }
+}
 
 let _validationRunSeq = 0
 
@@ -1365,7 +1377,7 @@ if (__DEV__) {
         /**
          * Records with captureStream, stops, then compares the compressed bytes
          * onAudioStream delivered with the saved compressed file. Fire-and-store:
-         * poll getLastResult() until its context.runId is the one returned here.
+         * poll getValidationResult(runId) with the context.runId returned here.
          */
         testStreamMatchesFile(
             options: { seconds?: number; recording?: Record<string, unknown> } = {}
@@ -1382,9 +1394,9 @@ if (__DEV__) {
                     if ('error' in started) throw new Error(String(started.error))
                     const capture = _recordingStarter.getCapture()
                     const take = _bridgeTake
-                    await new Promise((resolve) => setTimeout(resolve, (options.seconds ?? 3) * 1000))
+                    if (take) await waitWhileRecording(take, (options.seconds ?? 3) * 1000)
                     // Checked right before the stop, with no await between them. Once this
-                    // take has stopped, by anyone, a later take is never stopped here.
+                    // take has ended, however it ended, a later take is never stopped here.
                     if (!take || take.stopped || _bridgeTake !== take) {
                         throw new Error('The validation take was stopped or replaced before its stop')
                     }
