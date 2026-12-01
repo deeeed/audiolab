@@ -17,7 +17,10 @@ pushes before it publishes.
    for a prerelease version), and pushes only the tag. If npm has the version but the
    tag never reached origin, because the push failed or npm's response was lost,
    rerun `./publish.sh --push-tag` from the same clone. It pushes the tag only if it
-   points at `HEAD` and npm's integrity matches the recorded one.
+   points at `HEAD` and npm's integrity matches the recorded one. If `npm publish`
+   itself fails, the local tag is kept, since npm may still have accepted the upload:
+   use `--push-tag` once npm shows the version, or delete the tag and rerun if it
+   never does.
 3. Optionally deploy the docs site and the apps when it asks.
 4. After a stable release, move or remove the `beta` dist-tag if it points at an older
    prerelease.
@@ -27,10 +30,11 @@ device with `packages/audio-studio/scripts/run_tests.sh`.
 
 ### Maintenance releases
 
-A patch for an older line is cut from a `release/audio-studio-<version>` branch. The
-bump goes through a reviewed PR into that branch, then
-`./publish.sh --branch <branch> --dist-tag <tag>` publishes from a clean checkout of
-it; the script refuses any other branch name. The dist-tag is required there: use `latest` only while main has no newer stable
+A patch for an older line is cut from a `release/audio-studio-<line>` branch, for
+example `release/audio-studio-3.x`. The bump goes through a reviewed PR into that
+branch, then `./publish.sh --branch <branch> --dist-tag <tag>` publishes from a clean
+checkout of it. The script only checks the `release/audio-studio-` prefix; the reviewed
+PR into the branch is what approves the release. The dist-tag is required there: use `latest` only while main has no newer stable
 release (3.2.2 during the 4.0 betas), otherwise a line tag such as `v3`, so `latest`
 keeps pointing at the newest major. Deploy prompts are skipped. Merge that branch back into main with a merge commit (not a
 squash) before the next release from main, so the stable tag is an ancestor of

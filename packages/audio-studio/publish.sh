@@ -121,19 +121,19 @@ yarn build:plugin
 # Pack once and publish that file, so the integrity recorded in the tag is the one
 # npm stores.
 pack_dir=$(mktemp -d)
+trap 'rm -rf "$pack_dir"' EXIT
 pack_json=$(npm pack --json --pack-destination "$pack_dir")
 tarball="${pack_dir}/$(node -e 'console.log(JSON.parse(process.argv[1])[0].filename)' "$pack_json")"
 integrity=$(node -e 'console.log(JSON.parse(process.argv[1])[0].integrity)' "$pack_json")
 git tag -a "$tag" "$head" -m "integrity ${integrity}"
 
 retry_hint="--push-tag$( [[ $branch == main ]] || echo " --branch ${branch} --dist-tag ${dist_tag}")"
-if ! npm publish "$tarball" --tag "$dist_tag"; then
-    if [[ $(npm_state) == missing ]]; then
-        git tag -d "$tag" >/dev/null
-        die "npm publish failed and ${version} is not on npm. Nothing was released."
-    fi
-    echo -e "${YELLOW}npm publish reported a failure, but ${version} is on npm.${NC}"
-fi
+# A failed publish may still have reached npm, which can take a while to show it, so
+# the local tag stays: it is the only record of which tarball this was.
+npm publish "$tarball" --tag "$dist_tag" ||
+    die "npm publish failed; npm may or may not have ${version}. The local tag ${tag} is kept.
+  If npm shows ${version} in a few minutes: rerun with ${retry_hint}.
+  If it does not: git tag -d ${tag}, then rerun."
 push_tag || die "Published, but ${tag} was not pushed. Rerun with ${retry_hint} once origin is reachable."
 echo -e "${GREEN}Published and tagged ${tag}${NC}"
 
