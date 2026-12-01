@@ -22,13 +22,13 @@ test('cuts native chunks at the cap and keeps cutting smaller ones after it', as
         maxBase64Chars: 8,
         maxEvents: 10,
     })
-    await onAudioStream(event('QUJDREVG')) // 8 chars, 6 bytes: kept
-    await onAudioStream(event('QURUUw==')) // 8 chars, 4 bytes: over the cap
-    await onAudioStream(event('QQ==')) // smaller, but after a cut
+    await onAudioStream(event('QUJD')) // 4 chars, 3 bytes: kept
+    await onAudioStream(event('QURUUw==')) // 4 + 8 > 8: cut
+    await onAudioStream(event('QQ==')) // 4 + 4 would fit, but follows a cut
     await onAudioStream(event())
 
     assert.deepEqual(capture.events, [
-        { eventDataSize: 3, dataLength: 4, compressionData: 'QUJDREVG' },
+        { eventDataSize: 3, dataLength: 4, compressionData: 'QUJD' },
         { eventDataSize: 3, dataLength: 4, compressionBytes: 4 },
         { eventDataSize: 3, dataLength: 4, compressionBytes: 1 },
         { eventDataSize: 3, dataLength: 4 },
@@ -36,15 +36,17 @@ test('cuts native chunks at the cap and keeps cutting smaller ones after it', as
     assert.equal(capture.truncated, true)
 })
 
-test('counts events past the row cap without storing them', async () => {
+test('reports web Blobs by size, and counts rows past the cap without storing them', async () => {
     const { capture, onAudioStream } = createStreamCapture({
-        maxBase64Chars: 100,
+        maxBase64Chars: 1,
         maxEvents: 1,
     })
     await onAudioStream(event(new Blob(['opus'])))
-    await onAudioStream(event(new Blob(['opus'])))
-
     assert.deepEqual(capture.events, [{ eventDataSize: 3, dataLength: 4, compressionBytes: 4 }])
+    assert.equal(capture.truncated, false)
+
+    await onAudioStream(event(new Blob(['opus'])))
+    assert.equal(capture.events.length, 1)
     assert.equal(capture.truncated, true)
     assert.equal(capture.droppedEvents, 1)
 })
@@ -79,12 +81,43 @@ test('a retry during a pending start is refused and the accepted recording keeps
     assert.equal(await starter.start(false, async () => 'next'), 'next')
 })
 
-test('a failed start releases the claim', async () => {
+test('a failed start releases the claim and clears the previous capture', async () => {
     const starter = createCapturedRecordingStarter(() => false)
+    let deliver: ((e: StreamCaptureEvent) => Promise<void>) | undefined
+    await starter.start(true, async (onAudioStream) => {
+        deliver = onAudioStream
+    })
+    await deliver!(event('QUJD'))
+    starter.release()
+
     await assert.rejects(
         starter.start(true, async () => {
             throw new Error('permission denied')
         }),
     )
+    assert.deepEqual(starter.getCapture().events, [])
     assert.equal(await starter.start(false, async () => 'ok'), 'ok')
+})
+
+test('a stop that fails but clears recorder state frees the starter', async () => {
+    let busy = false
+    const starter = createCapturedRecordingStarter(() => busy)
+    await starter.start(false, async () => 'started')
+
+    // State has not reported the recording yet: still claimed.
+    assert.deepEqual(await starter.start(false, async () => 'early'), {
+        error: 'ALREADY_RECORDING',
+    })
+
+    busy = true
+    starter.observe(true)
+    assert.deepEqual(await starter.start(false, async () => 'busy'), {
+        error: 'ALREADY_RECORDING',
+    })
+
+    // The hook rejects the stop but clears its state; no stopped callback runs
+    // and nothing calls release().
+    busy = false
+    starter.observe(false)
+    assert.equal(await starter.start(false, async () => 'restarted'), 'restarted')
 })

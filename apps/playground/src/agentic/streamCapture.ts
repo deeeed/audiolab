@@ -73,31 +73,44 @@ export function createStreamCapture(limits: StreamCaptureLimits = STREAM_CAPTURE
 /**
  * Owns bridge-started recordings. useAudioRecorder replaces its onAudioStream
  * before native rejects a duplicate start, so a second start must be refused
- * here, synchronously, including while the first is still in flight and before
- * React state reports isRecording.
+ * here. Recorder state can't vouch for the window between the start call and
+ * the state reporting a recording, so the starter claims that window itself,
+ * synchronously. Once the state reports busy it is the authority again: a
+ * stop that clears it, failed or not, frees the starter. release() covers a
+ * recording that ends before the state ever reported it.
  */
 export function createCapturedRecordingStarter(isBusy: () => boolean) {
-    let claimed = false
+    let claim: 'none' | 'pending' | 'awaitingState' = 'none'
+    let busySeenWhilePending = false
     let current = emptyStreamCapture()
     return {
         getCapture: () => current,
-        /** Call when the bridge-started recording has stopped. */
+        /** Feed every recorder state update. */
+        observe: (busy: boolean) => {
+            if (!busy) return
+            if (claim === 'pending') busySeenWhilePending = true
+            else if (claim === 'awaitingState') claim = 'none'
+        },
+        /** Call when a stop settles, whatever its outcome. */
         release: () => {
-            claimed = false
+            claim = 'none'
         },
         async start<R>(
             captureStream: boolean,
             start: (onAudioStream?: (event: StreamCaptureEvent) => Promise<void>) => Promise<R>,
         ): Promise<R | { error: 'ALREADY_RECORDING' }> {
-            if (claimed || isBusy()) return { error: 'ALREADY_RECORDING' }
-            claimed = true
+            if (claim !== 'none' || isBusy()) return { error: 'ALREADY_RECORDING' }
+            claim = 'pending'
+            busySeenWhilePending = false
             const capture = captureStream ? createStreamCapture() : undefined
             try {
                 const result = await start(capture?.onAudioStream)
                 current = capture?.capture ?? emptyStreamCapture()
+                claim = busySeenWhilePending || isBusy() ? 'none' : 'awaitingState'
                 return result
             } catch (e) {
-                claimed = false
+                current = emptyStreamCapture()
+                claim = 'none'
                 throw e
             }
         },

@@ -186,6 +186,7 @@ export function registerAgenticStepHudCallback(fn: AgenticHudCallback) {
 
 export function setAgenticRecorder(recorder: UseAudioRecorderState) {
     _recorder = recorder
+    _recordingStarter.observe(recorder.isRecording || recorder.isPaused)
 }
 
 /**
@@ -1202,6 +1203,8 @@ if (__DEV__) {
                 return result
             } catch (e) {
                 return { error: String(e) }
+            } finally {
+                _recordingStarter.release()
             }
         },
 
