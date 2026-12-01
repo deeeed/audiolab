@@ -76,6 +76,18 @@ describe('isStartRecordingErrorCode', () => {
         }
     })
 
+    // Android rejects a start with this while the previous stop is still finalising
+    // (AudioRecorderManager.kt). Before 4.0 it narrowed to START_FAILED, which read as
+    // permanent although retrying after the stop settles succeeds.
+    it('includes RECORDING_STOPPING as a recoverable code', () => {
+        expect(startRecordingErrorCode({ code: 'RECORDING_STOPPING' })).toBe(
+            'RECORDING_STOPPING'
+        )
+        expect(isRecoverableStartRecordingError('RECORDING_STOPPING')).toBe(
+            true
+        )
+    })
+
     it('rejects anything else', () => {
         expect(isStartRecordingErrorCode('NOPE')).toBe(false)
         expect(isStartRecordingErrorCode(42)).toBe(false)
