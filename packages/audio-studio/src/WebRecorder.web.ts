@@ -12,6 +12,7 @@ import {
 } from './AudioStudio.web'
 import { CompressedChunks } from './utils/compressedChunks'
 import { encodingToBitDepth } from './utils/encodingToBitDepth'
+import { waitForMediaRecorderStop } from './utils/waitForMediaRecorderStop'
 import { writeWavHeader } from './utils/writeWavHeader'
 import { InlineFeaturesExtractor } from './workers/InlineFeaturesExtractor.web'
 import { InlineAudioWebWorker } from './workers/inlineAudioWebWorker.web'
@@ -746,32 +747,20 @@ export class WebRecorder {
      * Stops the audio recording process and returns the recorded data
      * @returns Promise resolving to an object containing compressed and/or uncompressed blobs
      */
-    async stop(): Promise<{ compressedBlob?: Blob; uncompressedBlob?: Blob }> {
+    async stop(): Promise<{
+        compressedBlob?: Blob
+        uncompressedBlob?: Blob
+        compressedIncomplete?: boolean
+    }> {
         try {
-            // Stop the compressed recorder and wait for its final chunk: MediaRecorder
-            // fires its last dataavailable before 'stop'. A fixed delay could end early.
-            const recorder = this.compressedMediaRecorder
-            let compressedComplete = true
-            if (recorder && recorder.state !== 'inactive') {
-                compressedComplete = await new Promise<boolean>((resolve) => {
-                    const timeout = setTimeout(
-                        () => resolve(false),
-                        COMPRESSED_STOP_TIMEOUT_MS
-                    )
-                    recorder.addEventListener(
-                        'stop',
-                        () => {
-                            clearTimeout(timeout)
-                            resolve(true)
-                        },
-                        { once: true }
-                    )
-                    recorder.stop()
-                })
-            }
+            // Wait for the compressed recorder's final chunk. A fixed delay could end early.
+            const compressedComplete = await waitForMediaRecorderStop(
+                this.compressedMediaRecorder,
+                COMPRESSED_STOP_TIMEOUT_MS
+            )
             if (!compressedComplete) {
-                // Without the final chunk the file is truncated; return none rather
-                // than a broken file. The PCM output is unaffected.
+                // Without the final chunk the file is truncated: neither the file nor
+                // the unsent chunks go out. The PCM output is unaffected.
                 this.logger?.error(
                     `MediaRecorder did not stop within ${COMPRESSED_STOP_TIMEOUT_MS} ms; dropping the incomplete compressed output`
                 )
@@ -779,7 +768,9 @@ export class WebRecorder {
 
             // Chunks that arrived after the last PCM event, including the final one,
             // go out on their own so onAudioStream receives the whole file.
-            const finalCompression = this.takePendingCompression()
+            const finalCompression = compressedComplete
+                ? this.takePendingCompression()
+                : undefined
             if (finalCompression) {
                 this.emitAudioEventCallback({
                     data: new Float32Array(0),
@@ -802,6 +793,7 @@ export class WebRecorder {
                     ? this.compressedChunks.toBlob('audio/webm;codecs=opus')
                     : undefined,
                 uncompressedBlob,
+                compressedIncomplete: !compressedComplete,
             }
         } finally {
             this.cleanup()

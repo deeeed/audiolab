@@ -604,7 +604,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
 
         try {
             this.pauseMaxDurationTimer()
-            const { compressedBlob, uncompressedBlob } =
+            const { compressedBlob, uncompressedBlob, compressedIncomplete } =
                 await this.customRecorder.stop()
 
             this.isRecording = false
@@ -688,6 +688,14 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             this.lastEmittedCompressionSize = 0
             this.audioChunks = []
             this.resetMaxDurationState(true)
+
+            // The compressed file was the only output and it is incomplete, so there
+            // is no file to return. State is already reset for the next recording.
+            if (compressedIncomplete && compressedEnabled && !primaryEnabled) {
+                throw new Error(
+                    'The compressed recording could not be finalized: MediaRecorder did not stop'
+                )
+            }
 
             return result
         } catch (error) {

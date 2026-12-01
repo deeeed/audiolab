@@ -141,6 +141,8 @@ build/cjs/utils/nativeRecordingOptions.js
 build/cjs/utils/nativeRecordingOptions.js.map
 build/cjs/utils/resampleAudioBuffer.web.js
 build/cjs/utils/resampleAudioBuffer.web.js.map
+build/cjs/utils/waitForMediaRecorderStop.js
+build/cjs/utils/waitForMediaRecorderStop.js.map
 build/cjs/utils/writeWavHeader.js
 build/cjs/utils/writeWavHeader.js.map
 build/cjs/workers/InlineFeaturesExtractor.web.js
@@ -248,6 +250,8 @@ build/esm/utils/nativeRecordingOptions.js
 build/esm/utils/nativeRecordingOptions.js.map
 build/esm/utils/resampleAudioBuffer.web.js
 build/esm/utils/resampleAudioBuffer.web.js.map
+build/esm/utils/waitForMediaRecorderStop.js
+build/esm/utils/waitForMediaRecorderStop.js.map
 build/esm/utils/writeWavHeader.js
 build/esm/utils/writeWavHeader.js.map
 build/esm/workers/InlineFeaturesExtractor.web.js
@@ -354,6 +358,8 @@ build/types/utils/nativeRecordingOptions.d.ts
 build/types/utils/nativeRecordingOptions.d.ts.map
 build/types/utils/resampleAudioBuffer.web.d.ts
 build/types/utils/resampleAudioBuffer.web.d.ts.map
+build/types/utils/waitForMediaRecorderStop.d.ts
+build/types/utils/waitForMediaRecorderStop.d.ts.map
 build/types/utils/writeWavHeader.d.ts
 build/types/utils/writeWavHeader.d.ts.map
 build/types/workers/InlineFeaturesExtractor.web.d.ts
@@ -476,6 +482,7 @@ src/utils/encodingToBitDepth.ts
 src/utils/getWavFileInfo.ts
 src/utils/nativeRecordingOptions.ts
 src/utils/resampleAudioBuffer.web.ts
+src/utils/waitForMediaRecorderStop.ts
 src/utils/writeWavHeader.ts
 src/workers/InlineFeaturesExtractor.web.tsx
 src/workers/inlineAudioWebWorker.web.tsx
