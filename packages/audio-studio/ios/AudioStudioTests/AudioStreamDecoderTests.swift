@@ -117,7 +117,7 @@ final class AudioStreamDecoderTests: XCTestCase {
 
     // A real AVFoundation decode. Its first AudioToolbox use takes about 8 s on a cold
     // simulator, over the default suite's per-test budget, so it runs only on request:
-    //   TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 yarn test:ios
+    //   TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 npm run test:ios
     // (xcodebuild passes TEST_RUNNER_-prefixed variables to the test process without
     // the prefix).
     func testDecoderEmitsChunksForTinyWav() throws {
