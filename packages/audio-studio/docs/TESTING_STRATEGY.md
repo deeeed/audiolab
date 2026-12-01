@@ -1,8 +1,8 @@
-# Testing Strategy for expo-audio-studio
+# Testing Strategy for @siteed/audio-studio
 
 ## Overview
 
-The expo-audio-studio library uses a **CDP bridge validation system** for fast, reliable validation during development. Agents interact with the running app directly via Chrome DevTools Protocol, proving features work on real devices in under 2 minutes.
+The @siteed/audio-studio library uses a **CDP bridge validation system** for fast, reliable validation during development. Agents interact with the running app directly via Chrome DevTools Protocol, proving features work on real devices in under 2 minutes.
 
 ## Core Philosophy
 

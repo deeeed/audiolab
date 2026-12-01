@@ -11,8 +11,10 @@ The `extractMelSpectrogram` function generates a mel spectrogram from an audio f
 ## Syntax
 
 ```typescript
-async function extractMelSpectrogram(options: MelSpectrogramOptions): Promise<MelSpectrogramResult>
+async function extractMelSpectrogram(options: ExtractMelSpectrogramOptions): Promise<MelSpectrogram>
 ```
+
+This API is experimental. It runs on iOS, Android and web; all three use the same C++ implementation (native on iOS and Android, WASM on web).
 
 ## Parameters
 
@@ -20,28 +22,32 @@ The function accepts a single object with the following properties:
 
 | Property | Type | Required | Default | Description |
 |----------|------|----------|---------|-------------|
-| `fileUri` | string | Yes | - | Path to the audio file to analyze |
-| `windowSizeMs` | number | No | 25 | Window size in milliseconds for the STFT |
-| `hopLengthMs` | number | No | 10 | Hop length in milliseconds between consecutive frames |
-| `nMels` | number | No | 40 | Number of mel bands to generate |
+| `fileUri` | string | iOS/Android: yes | - | Path to the audio file to analyze |
+| `arrayBuffer` | ArrayBuffer | No | - | Raw audio data. Web only; native platforms require `fileUri` |
+| `windowSizeMs` | number | Yes | - | Window size in milliseconds for the STFT (e.g. 25) |
+| `hopLengthMs` | number | Yes | - | Hop length in milliseconds between consecutive frames (e.g. 10) |
+| `nMels` | number | Yes | - | Number of mel bands to generate |
 | `fMin` | number | No | 0 | Lowest frequency (in Hz) |
-| `fMax` | number | No | 22050 | Highest frequency (in Hz). If null, use sampleRate/2 |
-| `normalize` | boolean | No | true | Whether to normalize the spectrogram |
+| `fMax` | number | No | sampleRate / 2 | Highest frequency (in Hz) |
+| `windowType` | `'hann'` \| `'hamming'` | No | `'hann'` | Window function |
+| `normalize` | boolean | No | false | Mean normalization |
+| `logScale` | boolean | No | true | Log scaling of mel energies |
+| `decodingOptions` | DecodingConfig | No | - | Audio decoding settings |
+| `startTimeMs` | number | No | 0 | Start of the range to analyze |
+| `endTimeMs` | number | No | - | End of the range. The range is clamped to 30 seconds (`MAX_DURATION_MS`); with no range set, the first 30 seconds are analyzed |
+| `logger` | ConsoleLike | No | - | Optional logger |
 
 ## Return Value
 
-The function returns a Promise that resolves to a `MelSpectrogramResult` object with the following properties:
+The function returns a Promise that resolves to a `MelSpectrogram` object with the following properties:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `melSpectrogram` | number[][] | 2D array containing the mel spectrogram values |
-| `timeAxis` | number[] | Time values for each frame (in seconds) |
-| `freqAxis` | number[] | Frequency values for each mel band (in Hz) |
-| `durationMs` | number | Duration of the audio in milliseconds |
+| `spectrogram` | number[][] | 2D array of mel values, indexed `[time][mel]` |
 | `sampleRate` | number | Sample rate of the audio in Hz |
-| `windowSizeMs` | number | Window size used for the STFT in milliseconds |
-| `hopLengthMs` | number | Hop length used between consecutive frames in milliseconds |
 | `nMels` | number | Number of mel bands generated |
+| `timeSteps` | number | Number of time frames |
+| `durationMs` | number | Duration of the audio in milliseconds |
 
 ## Example
 
@@ -60,10 +66,9 @@ async function generateMelSpectrogram() {
       normalize: true
     });
     
-    console.log(`Generated mel spectrogram with ${result.melSpectrogram.length} frames`);
-    console.log(`Each frame has ${result.melSpectrogram[0].length} mel bands`);
-    console.log(`Time range: ${result.timeAxis[0]}s to ${result.timeAxis[result.timeAxis.length-1]}s`);
-    console.log(`Frequency range: ${result.freqAxis[0]}Hz to ${result.freqAxis[result.freqAxis.length-1]}Hz`);
+    console.log(`Generated mel spectrogram with ${result.timeSteps} frames`);
+    console.log(`Each frame has ${result.nMels} mel bands`);
+    console.log(`Duration: ${result.durationMs}ms at ${result.sampleRate}Hz`);
     
     // Use the mel spectrogram data for visualization or machine learning
     return result;
@@ -109,9 +114,9 @@ const SpectrogramView = ({ audioUri }) => {
   
   return (
     <MelSpectrogramVisualizer
-      data={spectrogramData.melSpectrogram}
+      data={spectrogramData}
       height={200}
-      width="100%"
+      width={320}
       colorMap="viridis"
     />
   );

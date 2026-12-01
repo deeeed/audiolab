@@ -75,7 +75,7 @@ scripts/agentic/app-state.sh eval "__AGENTIC__.testTrimAudio()"
 sleep 5
 scripts/agentic/app-state.sh eval "__AGENTIC__.getLastResult()"
 
-# Test extractMelSpectrogram (Android only)
+# Test extractMelSpectrogram (iOS, Android and web)
 scripts/agentic/app-state.sh eval "__AGENTIC__.testExtractMelSpectrogram()"
 sleep 5
 scripts/agentic/app-state.sh eval "__AGENTIC__.getLastResult()"

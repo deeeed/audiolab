@@ -6,7 +6,7 @@
 
 # Interface: NotificationAction
 
-Defined in: [src/AudioStudio.types.ts:635](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L635)
+Defined in: src/AudioStudio.types.ts:679
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [src/AudioStudio.types.ts:635](https://github.com/deeeed/audiolab/bl
 
 > `optional` **icon?**: `string`
 
-Defined in: [src/AudioStudio.types.ts:643](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L643)
+Defined in: src/AudioStudio.types.ts:687
 
 Icon to be displayed for the action (Android only)
 
@@ -24,7 +24,7 @@ Icon to be displayed for the action (Android only)
 
 > **identifier**: `string`
 
-Defined in: [src/AudioStudio.types.ts:640](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L640)
+Defined in: src/AudioStudio.types.ts:684
 
 Unique identifier for the action
 
@@ -34,6 +34,6 @@ Unique identifier for the action
 
 > **title**: `string`
 
-Defined in: [src/AudioStudio.types.ts:637](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L637)
+Defined in: src/AudioStudio.types.ts:681
 
 Display title for the action

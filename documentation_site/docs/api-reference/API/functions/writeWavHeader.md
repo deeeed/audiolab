@@ -8,7 +8,7 @@
 
 > **writeWavHeader**(`options`): `ArrayBuffer`
 
-Defined in: [src/utils/writeWavHeader.ts:36](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/utils/writeWavHeader.ts#L36)
+Defined in: src/utils/writeWavHeader.ts:36
 
 Writes or updates a WAV (RIFF) header based on the provided options.
 

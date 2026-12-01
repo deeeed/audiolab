@@ -7,7 +7,7 @@ sidebar_label: Recording Configuration
 The recording configuration specifies the settings used for audio recording on different platforms. Below are the default settings for Android, iOS, and web platforms:
 
 - On Android: 16kHz sample rate, 16-bit depth, 1 channel.
-- On IOS: 48kHz sample rate, 16-bit depth, 1 channel.
+- On IOS: 44.1kHz sample rate, 16-bit depth, 1 channel.
 - On the web, default configuration is 44.1kHz sample rate, 32-bit depth, 1 channel.
 
 > **Note on iOS Recording**: The library now automatically detects and adapts to the hardware's actual sample rate on both iOS devices and simulators. This means you can specify any supported sample rate (e.g., 16kHz, 44.1kHz, 48kHz) in your configuration, and the library will:
@@ -27,22 +27,20 @@ export interface RecordingConfig {
     intervalAnalysis?: number // Interval in milliseconds at which to emit analysis data (minimum: 10ms)
 
     // Device and notification settings
-    keepAwake?: boolean // Continue recording when app is in background. On iOS, requires both 'audio' and 'processing' background modes (default is true)
+    keepAwake?: boolean // Keep recording when the app is in the background (default is true on iOS and Android; ignored on web). On iOS, requires the 'audio' background mode
     showNotification?: boolean // Show a notification during recording (default is false)
     showWaveformInNotification?: boolean // Show waveform in the notification (Android only)
     notification?: NotificationConfig // Configuration for the notification
-    audioFocusStrategy?: 'background' | 'interactive' | 'communication' | 'none' // Audio focus strategy for handling interruptions (Android)
 
     // Audio processing settings
     enableProcessing?: boolean // Enable audio processing (default is false)
     keepFullAnalysis?: boolean // Retain the full live-analysis history for stopRecording().analysisData (default is true)
-    pointsPerSecond?: number // Number of data points to extract per second of audio (default is 10)
-    algorithm?: AmplitudeAlgorithm // Algorithm to use for amplitude computation (default is "rms")
     features?: AudioFeaturesOptions // Feature options to extract (default is empty)
 
     // Platform specific configuration
     ios?: IOSConfig // iOS-specific configuration
-    web?: WebConfig // Web-specific configuration
+    android?: AndroidConfig // Android-specific configuration: audioFocusStrategy, audioSource
+    web?: WebConfig // Web-specific configuration (no options yet)
 
     // Output configuration
     output?: OutputConfig // Control which files are created during recording
@@ -64,7 +62,7 @@ export interface RecordingConfig {
     onAudioAnalysis?: (_: AudioAnalysisEvent) => Promise<void> // Callback function to handle audio features
     
     // Performance options
-    bufferDurationSeconds?: number // Buffer duration in seconds (controls audio buffer size)
+    bufferDurationSeconds?: number // Buffer duration in seconds (controls audio buffer size; ignored on web)
 
     // Stream format
     streamFormat?: 'float32' | 'raw' // Controls data type in onAudioStream. 'float32' delivers Float32Array on all platforms; 'raw' (default) delivers base64 string on native, Float32Array on web.
@@ -221,6 +219,7 @@ export interface StartRecordingResult {
     channels?: number
     bitDepth?: BitDepth
     sampleRate?: SampleRate
+    androidAudioSource?: 'mic' | 'voiceRecognition' | 'unprocessed' // Android only: the source actually opened
     compression?: {
         compressedFileUri: string
         size: number
@@ -377,61 +376,11 @@ function VoiceCommandScreen() {
 }
 ```
 
-## Web Memory Optimization {#web-memory-optimization}
-
-On the web platform, audio recording can consume significant memory, especially for longer recordings. The library offers a memory optimization option to reduce memory usage by controlling how uncompressed audio data is stored.
-
-### Web Configuration Options
-
-```tsx
-interface WebConfig {
-    /**
-     * Whether to store uncompressed audio data for WAV generation (web only)
-     * 
-     * Default: true (for backward compatibility)
-     */
-    storeUncompressedAudio?: boolean
-}
-```
-
-### Memory Usage Control
-
-The `storeUncompressedAudio` option lets you control how audio data is handled in memory:
-
-- **When true (default)**: All PCM chunks are stored in memory during recording, enabling WAV file generation when compression is disabled. This provides maximum flexibility but can use significant memory for long recordings.
-
-- **When false**: Only compressed audio is kept (if compression is enabled), significantly reducing memory usage. This is ideal for long recordings where memory constraints are a concern.
-
-### Example Usage
-
-```tsx
-const { startRecording } = useAudioRecorder();
-
-// Memory-efficient recording for long sessions
-await startRecording({
-  sampleRate: 44100,
-  channels: 1,
-  compression: {
-    enabled: true,  // Enable compression to ensure audio is captured
-    format: 'opus',
-    bitrate: 64000
-  },
-  web: {
-    storeUncompressedAudio: false  // Only store compressed data
-  }
-});
-```
-
-### Platform Behavior
-
-- **Web**: The `storeUncompressedAudio` setting controls in-memory storage of PCM data
-- **iOS/Android**: This setting has no effect, as these platforms always write directly to files rather than storing in memory
-
 ## Output Configuration {#output-configuration}
 
 The library provides flexible control over which audio files are created during recording. You can choose to save uncompressed WAV files, compressed audio files, both, or neither (for streaming-only scenarios).
 
-> **⚠️ Breaking Change (Web)**: The web-specific `web.storeUncompressedAudio` option has been removed and replaced with `output.primary.enabled`. See the [Output Configuration](#output-configuration) section below for migration details.
+> **⚠️ Breaking Change (Web)**: The web-specific `web.storeUncompressedAudio` option has been removed and replaced with `output.primary.enabled`. Set `output.primary.enabled: false` to stop the web recorder from keeping PCM data in memory for the WAV file.
 
 ### Configuration Structure
 
@@ -445,6 +394,7 @@ output?: {
         enabled?: boolean    // Whether to create a compressed file (default: false)
         format?: 'aac' | 'opus'  // Compression format
         bitrate?: number     // Bitrate in bits per second (default: 128000)
+        preferRawStream?: boolean // AAC on Android and iOS: true writes raw ADTS (.aac), false/undefined writes M4A (.m4a)
     }
 }
 ```
@@ -553,16 +503,16 @@ const handleStopRecording = async () => {
 ### Platform Considerations
 
 - **iOS**: 
-  - AAC is supported and recommended
-  - Opus format is **not supported** on iOS - if requested, the library will automatically fall back to AAC format and emit a warning
+  - AAC is supported and recommended. It is written as M4A (`.m4a`) by default, or as raw ADTS AAC (`.aac`) with `preferRawStream: true`
+  - Opus format is **not supported** on iOS - if requested, the library will automatically fall back to AAC format (always M4A) and emit a warning
   - Files are written directly to disk rather than stored in memory
 - **Android**: 
-  - Both AAC and Opus are supported
+  - Both AAC and Opus are supported. AAC is written as M4A by default, or as raw ADTS AAC with `preferRawStream: true`; Opus is written in an OGG container
   - Files are written directly to disk rather than stored in memory
 - **Web**: 
-  - Opus is supported
-  - AAC support depends on browser
-  - Data is stored in memory during recording unless `storeUncompressedAudio: false` is set
+  - The compressed output is always Opus in a WebM container (`audio/webm`), whatever `format` you request. The result's `compression.format` echoes the requested format, so check `compression.mimeType` instead
+  - `preferRawStream` has no effect
+  - Data is stored in memory during recording; set `output.primary.enabled: false` to skip keeping PCM for the WAV file
 
 ### Streaming Audio Data
 
@@ -611,7 +561,8 @@ const config = {
 - The library requests 1024 frames (platform default)
 - At 44.1kHz, this equals ~23ms
 - However, iOS enforces a minimum of ~0.1s (4800 frames at 48kHz)
-- Android and Web respect the 1024 frame default
+- Android respects the 1024 frame default
+- Web ignores `bufferDurationSeconds`; chunk size follows `interval`
 
 ### Performance Trade-offs
 
@@ -625,7 +576,7 @@ const config = {
 
 - **iOS**: Enforces a minimum buffer size of ~0.1 seconds (4800 frames at 48kHz). Smaller requests are automatically handled through buffer accumulation.
 - **Android**: Respects requested buffer sizes within hardware limits
-- **Web**: Fully configurable through Web Audio API
+- **Web**: Ignored. Chunks are sized from `interval`
 
 ### Example: Low-Latency Voice Detection
 
@@ -765,11 +716,11 @@ const config = {
             bitrate: 128000
         }
     },
-    pointsPerSecond: 1000,
-    algorithm: 'rms',
     features: { energy: true, rms: true },
     autoResumeAfterInterruption: true,
-    audioFocusStrategy: 'background', // Continue recording through interruptions
+    android: {
+        audioFocusStrategy: 'background', // Continue recording through interruptions
+    },
     onAudioStream: async (event) => {
         console.log('Audio data:', event);
     },
@@ -817,6 +768,12 @@ type RecordingInterruptionReason =
     | 'audioFocusGain'    // Audio focus has been regained
     | 'phoneCall'         // An incoming phone call has interrupted recording
     | 'phoneCallEnded'    // The interrupting phone call has ended
+    | 'recordingStopped'  // Recording was stopped by the system or another app
+    | 'deviceDisconnected' // Recording device was disconnected
+    | 'deviceFallback'    // Recording switched to the default device after disconnection
+    | 'deviceConnected'   // A new audio device was connected
+    | 'deviceChanged'     // Recording restarted on a changed audio device
+    | 'deviceSwitchFailed' // Device switching failed
 ```
 
 ### Handling Interruptions
@@ -863,12 +820,12 @@ const config = {
   - Interruptions are managed via AudioManager focus changes
   - Phone call handling is enabled by default (can be disabled via `enablePhoneStateHandling: false`)
 - **Web**: 
-  - Interruptions are handled through the Web Audio API's state changes
+  - Interruptions come from the input track ending (`deviceDisconnected`) and failed device switching (`deviceSwitchFailed`)
   - Phone call handling is not supported
 
 ## Audio Focus Strategy (Android)
 
-The `audioFocusStrategy` option controls how your app handles audio focus changes on Android. This affects how recording behaves when other apps want to play audio or when the user interacts with system audio controls.
+The `android.audioFocusStrategy` option controls how your app handles audio focus changes on Android. This affects how recording behaves when other apps want to play audio or when the user interacts with system audio controls.
 
 ### Available Strategies
 
@@ -904,7 +861,7 @@ The library automatically selects an appropriate strategy based on your configur
 // Long-term recording (voice recorder, meeting recording)
 const voiceRecorderConfig = {
   keepAwake: true,
-  audioFocusStrategy: 'background', // Continue recording through interruptions
+  android: { audioFocusStrategy: 'background' }, // Continue recording through interruptions
   autoResumeAfterInterruption: true,
   // ... other config
 };
@@ -912,7 +869,7 @@ const voiceRecorderConfig = {
 // Interactive recording (music app, game)
 const interactiveConfig = {
   keepAwake: false,
-  audioFocusStrategy: 'interactive', // Pause on interruptions
+  android: { audioFocusStrategy: 'interactive' }, // Pause on interruptions
   autoResumeAfterInterruption: true,
   // ... other config
 };
@@ -920,14 +877,14 @@ const interactiveConfig = {
 // Real-time communication (video call, voice chat)
 const communicationConfig = {
   sampleRate: 16000, // Optimized for speech
-  audioFocusStrategy: 'communication', // High priority audio access
+  android: { audioFocusStrategy: 'communication' }, // High priority audio access
   autoResumeAfterInterruption: false, // Manual handling for communication apps
   // ... other config
 };
 
 // Custom audio focus handling
 const customConfig = {
-  audioFocusStrategy: 'none', // No automatic handling
+  android: { audioFocusStrategy: 'none' }, // No automatic handling
   onRecordingInterrupted: (event) => {
     // Implement custom logic for audio focus changes
     if (event.reason === 'audioFocusLoss') {
@@ -943,6 +900,25 @@ const customConfig = {
 - **Android**: Full support for all audio focus strategies
 - **iOS**: This option has no effect on iOS (audio session management is handled differently)
 - **Web**: This option has no effect on web platforms
+
+## Audio Source (Android)
+
+`android.audioSource` picks the `MediaRecorder.AudioSource` to capture from. The default `'mic'` may get OEM voice processing (noise suppression, AGC, sometimes an "AI voice enhancement" pass), which varies by vendor. That suits voice memos, not speech-to-text or signal measurement.
+
+- **`'mic'`** (default): the primary microphone, with whatever processing the OEM applies
+- **`'voiceRecognition'`**: tuned for ASR; usually skips AGC and aggressive noise suppression
+- **`'unprocessed'`**: raw capture. Needs hardware support; falls back to `'mic'` on devices without it
+- **`'auto'`**: `'unprocessed'` where supported, otherwise `'voiceRecognition'`
+
+The source actually opened is returned as `androidAudioSource` on the start result, so you can tell whether a fallback happened. This option has no effect on iOS or web; the iOS counterpart is `ios.audioSession.mode: 'Measurement'`.
+
+```tsx
+await startRecording({
+  sampleRate: 16000,
+  channels: 1,
+  android: { audioSource: 'voiceRecognition' },
+})
+```
 
 ## Background Recording on iOS
 
@@ -1008,11 +984,11 @@ const config = {
             bitrate: 128000
         }
     },
-    pointsPerSecond: 1000,
-    algorithm: 'rms',
     features: { energy: true, rms: true },
     autoResumeAfterInterruption: true,
-    audioFocusStrategy: 'background', // Continue recording through interruptions
+    android: {
+        audioFocusStrategy: 'background', // Continue recording through interruptions
+    },
     onAudioStream: async (event) => {
         console.log('Audio data:', event);
     },

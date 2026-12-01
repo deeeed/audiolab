@@ -1,6 +1,6 @@
 # Platform Limitations and Capabilities
 
-This document outlines platform-specific limitations and capabilities for audio recording in expo-audio-studio.
+This document outlines platform-specific limitations and capabilities for audio recording in `@siteed/audio-studio`.
 
 ## Bit Depth Support
 
@@ -29,7 +29,6 @@ Example:
 const { startRecording } = useAudioRecorder()
 await startRecording({
   encoding: 'pcm_8bit',  // Will become 'pcm_16bit' on iOS
-  bitDepth: 8,           // Will become 16 on iOS
 })
 ```
 
@@ -38,7 +37,7 @@ await startRecording({
 You can check platform capabilities before starting recording:
 
 ```typescript
-import { getPlatformCapabilities, validateRecordingConfig } from '@siteed/expo-audio-studio'
+import { getPlatformCapabilities, validateRecordingConfig } from '@siteed/audio-studio'
 
 // Get current platform capabilities
 const capabilities = getPlatformCapabilities()
@@ -50,7 +49,6 @@ console.log('Supported bit depths:', capabilities.supportedBitDepths)
 // Validate a recording configuration
 const validation = validateRecordingConfig({
   encoding: 'pcm_8bit',
-  bitDepth: 8
 })
 
 if (validation.warnings.length > 0) {
@@ -60,7 +58,6 @@ if (validation.warnings.length > 0) {
 // Use validated configuration
 await startRecording({
   encoding: validation.encoding,
-  bitDepth: validation.bitDepth,
   // ... other options
 })
 ```
@@ -81,9 +78,9 @@ The actual recorded file will use the requested bit depth (or fallback), while a
 
 | Platform | AAC | Opus | MP3 | Notes |
 |----------|-----|------|-----|-------|
-| iOS | ✅ | ❌ | ❌ | Outputs M4A container, not raw AAC |
-| Android | ✅ | ✅ | ❌ | Can output both raw AAC and M4A |
-| Web | ❌ | ✅ | ❌ | Limited to Opus in WebM container |
+| iOS | ✅ | ❌ | ❌ | AAC as M4A by default, raw ADTS `.aac` with `output.compressed.preferRawStream: true`. Opus requests fall back to AAC (M4A) |
+| Android | ✅ | ✅ | ❌ | AAC as M4A by default, raw ADTS `.aac` with `preferRawStream: true`. Opus in an OGG container |
+| Web | ❌ | ✅ | ❌ | Always Opus in a WebM container, see [Web](#web) |
 
 ## Sample Rate Support
 
@@ -98,6 +95,16 @@ All platforms support:
 - Mono (1 channel)
 - Stereo (2 channels)
 
+## Web
+
+Web recording runs on the Web Audio API and `MediaRecorder`, so some options behave differently or do nothing.
+
+- **Compressed output is always Opus in WebM.** `output.compressed.format` does not change the codec. The result reports `compression.mimeType: 'audio/webm'`, but `compression.format` echoes the requested format (`'aac'` if you asked for AAC), so check `mimeType`. `preferRawStream` has no effect. If the browser does not support `audio/webm;codecs=opus`, no compressed output is produced and a warning is logged.
+- **Ignored options:** `bufferDurationSeconds` (chunk size follows `interval`), `keepAwake`, `showNotification`, `showWaveformInNotification`, `notification`, `autoResumeAfterInterruption`, and the `android` and `ios` blocks.
+- **Interruptions:** `onRecordingInterrupted` reports `deviceDisconnected` (the input track ended) and `deviceSwitchFailed`, plus `userResumed` and `resumeFailed`, which only web emits. There is no phone-call or audio-focus handling.
+- **`addRecordingErrorListener` never fires on web.** The web recorder does not emit the `error` event; failures surface as rejected calls or logged warnings.
+- **Memory:** recorded audio is kept in memory until stop. Set `output.primary.enabled: false` to skip keeping PCM for the WAV file.
+
 ## Best Practices
 
 1. **Always use 16-bit or 32-bit** for cross-platform compatibility
@@ -108,7 +115,7 @@ All platforms support:
 ## Example: Cross-Platform Recording
 
 ```typescript
-import { useAudioRecorder, getPlatformCapabilities } from '@siteed/expo-audio-studio'
+import { useAudioRecorder, getPlatformCapabilities } from '@siteed/audio-studio'
 
 function AudioRecorder() {
   const { startRecording } = useAudioRecorder()
@@ -119,7 +126,6 @@ function AudioRecorder() {
     // Use 16-bit for maximum compatibility
     const config = {
       encoding: 'pcm_16bit' as const,
-      bitDepth: 16,
       sampleRate: 44100,
       channels: 1,
     }

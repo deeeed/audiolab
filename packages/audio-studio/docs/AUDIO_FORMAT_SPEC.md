@@ -15,7 +15,7 @@ On iOS, `startRecording` records `format: 'opus'` as AAC in an `.m4a` file; `pre
 
 ## Executive Summary
 
-This document outlines a comprehensive enhancement to expo-audio-studio's audio format support, addressing:
+This document outlines a comprehensive enhancement to @siteed/audio-studio's audio format support, addressing:
 1. Fixing file extension inconsistency on iOS (Issue #253)
 2. Clarifying container vs codec distinctions
 3. Implementing platform-appropriate format handling
@@ -57,7 +57,7 @@ Despite `kAudioFormatOpus` being defined in iOS SDK:
 1. **Constant Exists**: `kAudioFormatOpus = 1869641075` (0x6f707573 = 'opus')
 2. **No Errors**: AVAudioRecorder accepts Opus settings without throwing errors
 3. **Silent Failure**: Recording produces 0-byte files - no actual encoding occurs
-4. **Fallback Required**: The expo-audio-studio correctly implements AAC fallback
+4. **Fallback Required**: @siteed/audio-studio correctly implements AAC fallback
 
 ## Proposed Enhancement
 
@@ -236,4 +236,4 @@ The issue reported in #253 stems from a simple file extension mismatch on iOS:
 - A proper fix will correct the extension and add M4A support for Android
 - No slow post-processing is needed - native APIs output the desired format directly
 
-This positions expo-audio-studio to provide the seeking performance requested while maintaining backward compatibility.
+This positions @siteed/audio-studio to provide the seeking performance requested while maintaining backward compatibility.

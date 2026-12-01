@@ -6,6 +6,6 @@
 
 # Type Alias: RecordingInterruptionReason
 
-> **RecordingInterruptionReason** = `"audioFocusLoss"` \| `"audioFocusGain"` \| `"phoneCall"` \| `"phoneCallEnded"` \| `"recordingStopped"` \| `"deviceDisconnected"` \| `"deviceFallback"` \| `"deviceConnected"` \| `"deviceSwitchFailed"`
+> **RecordingInterruptionReason** = `"audioFocusLoss"` \| `"audioFocusGain"` \| `"phoneCall"` \| `"phoneCallEnded"` \| `"recordingStopped"` \| `"deviceDisconnected"` \| `"deviceFallback"` \| `"deviceConnected"` \| `"deviceChanged"` \| `"deviceSwitchFailed"` \| `"userResumed"` \| `"resumeFailed"`
 
-Defined in: [src/AudioStudio.types.ts:296](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L296)
+Defined in: src/AudioStudio.types.ts:331

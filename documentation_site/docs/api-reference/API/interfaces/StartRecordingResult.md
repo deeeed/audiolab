@@ -6,15 +6,29 @@
 
 # Interface: StartRecordingResult
 
-Defined in: [src/AudioStudio.types.ts:179](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L179)
+Defined in: src/AudioStudio.types.ts:179
 
 ## Properties
+
+### androidAudioSource?
+
+> `optional` **androidAudioSource?**: `"mic"` \| `"voiceRecognition"` \| `"unprocessed"`
+
+Defined in: src/AudioStudio.types.ts:197
+
+The `MediaRecorder.AudioSource` recording actually opened. Android only.
+
+May differ from `android.audioSource` when the request could not be honoured — for
+example `'unprocessed'` on a device that does not support it falls back to `'mic'`.
+Check this rather than assuming the requested source was used.
+
+***
 
 ### bitDepth?
 
 > `optional` **bitDepth?**: [`BitDepth`](../type-aliases/BitDepth.md)
 
-Defined in: [src/AudioStudio.types.ts:187](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L187)
+Defined in: src/AudioStudio.types.ts:187
 
 Bit depth of the audio (8, 16, or 32 bits)
 
@@ -24,7 +38,7 @@ Bit depth of the audio (8, 16, or 32 bits)
 
 > `optional` **channels?**: `number`
 
-Defined in: [src/AudioStudio.types.ts:185](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L185)
+Defined in: src/AudioStudio.types.ts:185
 
 Number of audio channels (1 for mono, 2 for stereo)
 
@@ -34,7 +48,7 @@ Number of audio channels (1 for mono, 2 for stereo)
 
 > `optional` **compression?**: [`CompressionInfo`](CompressionInfo.md) & `object`
 
-Defined in: [src/AudioStudio.types.ts:191](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L191)
+Defined in: src/AudioStudio.types.ts:199
 
 Information about compression if enabled, including the URI to the compressed file
 
@@ -52,7 +66,7 @@ URI to the compressed audio file
 
 > **fileUri**: `string`
 
-Defined in: [src/AudioStudio.types.ts:181](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L181)
+Defined in: src/AudioStudio.types.ts:181
 
 URI to the file being recorded
 
@@ -62,7 +76,7 @@ URI to the file being recorded
 
 > **mimeType**: `string`
 
-Defined in: [src/AudioStudio.types.ts:183](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L183)
+Defined in: src/AudioStudio.types.ts:183
 
 MIME type of the recording
 
@@ -72,6 +86,6 @@ MIME type of the recording
 
 > `optional` **sampleRate?**: [`SampleRate`](../type-aliases/SampleRate.md)
 
-Defined in: [src/AudioStudio.types.ts:189](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L189)
+Defined in: src/AudioStudio.types.ts:189
 
 Sample rate of the audio in Hz
