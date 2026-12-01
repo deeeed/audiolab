@@ -2535,34 +2535,27 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             compression: compression
         )
 
-        // Remaining state teardown stays asynchronous after returning result
-        let stoppedStreamUUID = recordingUUID
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            guard let self = self else { return }
-            
-            // Cleanup
-            self.recordingSettings = nil
-            self.startTime = nil
-            self.totalPausedDuration = 0
-            self.currentPauseStart = nil
-            self.lastEmissionTime = nil
-            self.lastEmissionTimeAnalysis = nil
-            self.lastEmittedSize = 0
-            self.lastEmittedSizeAnalysis = 0
-            self.lastEmittedCompressedSize = 0
-            self.resetAccumulated()
-            // A take prepared before this block runs already has its own id.
-            if self.recordingUUID == stoppedStreamUUID {
-                self.recordingUUID = nil
-            }
-            self.totalDataSize = 0
-            self.cachedWavFileSize = 0
-            self.cachedCompressedFileSize = 0
-            self.recordingFileURL = nil
-            self.compressedFileURL = nil
-            self.fileHandle = nil
-        }
-        
+        // Reset this take's state before the stop returns. Done later on another queue,
+        // it could run after the next take's prepare and wipe that take's settings, id,
+        // buffers and file handle.
+        recordingSettings = nil
+        startTime = nil
+        totalPausedDuration = 0
+        currentPauseStart = nil
+        lastEmissionTime = nil
+        lastEmissionTimeAnalysis = nil
+        lastEmittedSize = 0
+        lastEmittedSizeAnalysis = 0
+        lastEmittedCompressedSize = 0
+        resetAccumulated()
+        recordingUUID = nil
+        totalDataSize = 0
+        cachedWavFileSize = 0
+        cachedCompressedFileSize = 0
+        recordingFileURL = nil
+        compressedFileURL = nil
+        fileHandle = nil
+
         stopping = false
 
         // A primary WAV too short to hold a header, or one that could not be trimmed to

@@ -1,7 +1,11 @@
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 
-import type { AudioDataEvent } from '../AudioStudio.types'
+import type {
+    AudioDataEvent,
+    AudioRecording,
+    StartRecordingResult,
+} from '../AudioStudio.types'
 import type { AudioEventPayload } from '../events'
 import { useAudioRecorder, UseAudioRecorderState } from '../useAudioRecorder'
 
@@ -140,7 +144,7 @@ const tail = { data: 'QURUUw==', position: 0, eventDataSize: 4, totalSize: 4 }
 
 function nextStartStreamUuid(
     streamUuid: string,
-    overrides: Record<string, unknown> = {}
+    overrides: Partial<StartRecordingResult> = {}
 ) {
     const module = jest.requireMock<{
         default: { startRecording: jest.Mock }
@@ -149,6 +153,17 @@ function nextStartStreamUuid(
     module.startRecording.mockImplementationOnce(async () => ({
         ...(await defaultStart()),
         streamUuid,
+        ...overrides,
+    }))
+}
+
+function nextStopResult(overrides: Partial<AudioRecording>) {
+    const module = jest.requireMock<{
+        default: { stopRecording: jest.Mock }
+    }>('../AudioStudioModule').default
+    const defaultStop = module.stopRecording.getMockImplementation()!
+    module.stopRecording.mockImplementationOnce(async () => ({
+        ...(await defaultStop()),
         ...overrides,
     }))
 }
@@ -287,8 +302,16 @@ describe('useAudioRecorder native audio events', () => {
 
     it("delivers a take's only chunk after the stop when it writes no file", async () => {
         // Streaming only: no primary or compressed file, but still a stream id.
+        // What iOS returns for a take with primary and compressed output disabled.
         nextStartStreamUuid('stream-only', {
             fileUri: '',
+            mimeType: 'audio/wav',
+            compression: undefined,
+        })
+        nextStopResult({
+            fileUri: '',
+            filename: '',
+            size: 6,
             compression: undefined,
         })
         const onAudioStream = await startWithStream()
