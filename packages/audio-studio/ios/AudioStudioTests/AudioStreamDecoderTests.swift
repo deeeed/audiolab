@@ -119,7 +119,7 @@ final class AudioStreamDecoderTests: XCTestCase {
     // simulator, over the default suite's per-test budget, so it runs only on request:
     //   TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 yarn test:ios
     // (xcodebuild passes TEST_RUNNER_-prefixed variables to the test process without
-    // the prefix; `swift test` takes AUDIOSTUDIO_DECODER_INTEGRATION=1 directly).
+    // the prefix).
     func testDecoderEmitsChunksForTinyWav() throws {
         try XCTSkipUnless(
             ProcessInfo.processInfo.environment["AUDIOSTUDIO_DECODER_INTEGRATION"] == "1",

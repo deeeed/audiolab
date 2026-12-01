@@ -7,8 +7,7 @@ This directory contains test scripts for validating audio format support on iOS/
 `AudioStreamDecoderTests.testDecoderEmitsChunksForTinyWav` decodes a real file through AVFoundation. On a cold simulator the first AudioToolbox use takes about 8 s, so the default suite skips it. Run it with:
 
 ```bash
-TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 npm run test:ios   # simulator
-AUDIOSTUDIO_DECODER_INTEGRATION=1 swift test                    # macOS
+TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 npm run test:ios
 ```
 
 ## Standalone scripts
