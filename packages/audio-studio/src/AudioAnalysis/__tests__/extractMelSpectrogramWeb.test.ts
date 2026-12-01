@@ -90,6 +90,20 @@ describe('extractMelSpectrogram (web) range', () => {
         expect(samples.some(Number.isNaN)).toBe(false)
     })
 
+    it('rejects a start at or past the end of the clip', async () => {
+        clipSeconds = 11
+        await expect(
+            extractMelSpectrogram({
+                arrayBuffer: new ArrayBuffer(8),
+                windowSizeMs: 25,
+                hopLengthMs: 10,
+                nMels: 40,
+                startTimeMs: 11_000,
+            })
+        ).rejects.toThrow('starts at or past the end of the audio (11.000 s)')
+        expect(mockWasm).not.toHaveBeenCalled()
+    })
+
     it('caps a long clip at MAX_DURATION_MS', async () => {
         clipSeconds = 40
         const result = await extractMelSpectrogram({

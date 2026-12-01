@@ -93,8 +93,7 @@ export async function processAudioBuffer({
         buffer = await ctx.decodeAudioData(audioData)
 
         const effectiveTargetSampleRate = targetSampleRate ?? buffer.sampleRate
-        const effectiveTargetChannels =
-            targetChannels ?? buffer.numberOfChannels
+        const effectiveTargetChannels = targetChannels ?? buffer.numberOfChannels
 
         logger?.debug('Decoded audio buffer:', {
             originalChannels: buffer.numberOfChannels,
@@ -140,6 +139,11 @@ export async function processAudioBuffer({
             samplesRequested,
             buffer.length - adjustedStartSample
         )
+        if (samplesNeeded <= 0) {
+            throw new Error(
+                `The range starts at or past the end of the audio (${buffer.duration.toFixed(3)} s)`
+            )
+        }
 
         logger?.debug('Sample calculations (adjusted):', {
             originalStartSample: startSample,
