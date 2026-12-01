@@ -11,9 +11,12 @@ pushes before it publishes.
    validation.
 2. After it merges, run `yarn release` from `packages/audio-studio/` on a clean
    checkout of `origin/main`. `publish.sh` refuses a dirty tree, a commit that is not on
-   main, an existing tag or a version already on npm. It builds, runs
-   `npm publish --tag latest` (`beta` for a prerelease version), then tags the
-   published commit `@siteed/audio-studio@<version>` and pushes only that tag.
+   main, an existing tag, a version already on npm, or a registry it cannot reach. It
+   builds, runs `npm publish --tag latest` (`beta` for a prerelease version), then
+   tags the published commit `@siteed/audio-studio@<version>` and pushes only that
+   tag. If that push fails, the version is on npm and the tag only exists locally:
+   rerun `./publish.sh --push-tag` from the same clone, which checks the tag points at
+   `HEAD` and pushes it.
 3. Optionally deploy the docs site and the apps when it asks.
 4. After a stable release, move or remove the `beta` dist-tag if it points at an older
    prerelease.
@@ -23,8 +26,12 @@ device with `packages/audio-studio/scripts/run_tests.sh`.
 
 ### Maintenance releases
 
-A stable patch can be cut from a `release/<package>-<version>` branch while main
-is on a prerelease. Merge that branch back into main with a merge commit (not a
+A patch for an older line is cut from a `release/<package>-<version>` branch. The
+bump goes through a reviewed PR into that branch, then
+`./publish.sh --branch <branch> --dist-tag <tag>` publishes from a clean checkout of
+it. The dist-tag is required there: use `latest` only while main has no newer stable
+release (3.2.2 during the 4.0 betas), otherwise a line tag such as `v3`, so `latest`
+keeps pointing at the newest major. Deploy prompts are skipped. Merge that branch back into main with a merge commit (not a
 squash) before the next release from main, so the stable tag is an ancestor of
 main and its fixes are not lost. 3.2.2 skipped this step and 4.0.0-beta.1 shipped
 without its iOS ADTS final flush.
