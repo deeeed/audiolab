@@ -81,6 +81,8 @@
         "!**/__fixtures__",
         "!**/__mocks__",
         "!**/__typetests__",
+        "!**/*.test.*",
+        "!ios/ISSUE_IOS.md",
         "!**/.*"
     ],
     "scripts": {
