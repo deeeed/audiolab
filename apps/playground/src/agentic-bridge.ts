@@ -72,10 +72,7 @@ import Moonshine, {
 import { readMonoPcm16Wav } from './utils/wav'
 import { createAudioStudioAgenticContracts } from './agentic/audioStudioContracts'
 import { createSherpaTtsRequests, runSherpaTtsProbe } from './agentic/sherpaTtsProbe'
-import {
-    createStreamCapture,
-    type AgenticStreamCapture,
-} from './agentic/streamCapture'
+import { createCapturedRecordingStarter } from './agentic/streamCapture'
 import type { AgenticAsyncResult } from './agentic/types'
 
 // State holders updated by AgenticBridgeSync component
@@ -93,7 +90,9 @@ let _lastRecording: AudioRecording | undefined
 let _lastRecordingReason: RecordingStopReason | undefined
 let _lastRecordingAnalysisPointCount = 0
 
-let _streamCapture: AgenticStreamCapture = { events: [], truncated: false }
+const _recordingStarter = createCapturedRecordingStarter(
+    () => !!_recorder && (_recorder.isRecording || _recorder.isPaused)
+)
 
 export interface AgenticAudioPlayerProbeState {
     pointsReceived: number
@@ -1158,46 +1157,37 @@ if (__DEV__) {
         // --- Recording control ---
 
         startRecording: async (config: Record<string, unknown> = {}) => {
-            if (!_recorder) {
+            const recorder = _recorder
+            if (!recorder) {
                 return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
-            }
-            // The hook swaps in the new onAudioStream before native rejects a
-            // second start, which would divert the running recording's stream.
-            if (_recorder.isRecording || _recorder.isPaused) {
-                return { error: 'ALREADY_RECORDING' }
             }
             try {
                 const { captureStream, ...safeConfig } = stripFunctions(config)
-                _lastRecording = undefined
-                _lastRecordingReason = undefined
-                _lastRecordingAnalysisPointCount = 0
                 // Records what the public onAudioStream callback receives, so
                 // validation can check delivery after the hook, not only the
-                // native event. Published by getStreamCapture() once started.
-                const streamCapture =
-                    captureStream === true ? createStreamCapture() : undefined
-
-                const bridgeConfig: RecordingConfig = {
-                    ...(safeConfig as RecordingConfig),
-                    ...(streamCapture && {
-                        onAudioStream: streamCapture.onAudioStream,
-                    }),
-                    onRecordingStopped: (recording, reason) => {
-                        _lastRecordingReason = reason
-                        _lastRecordingAnalysisPointCount =
-                            recording.analysisData?.dataPoints?.length ?? 0
-                        _lastRecording =
-                            reason === 'maxDuration'
-                                ? createAgenticRecordingSnapshot(recording)
-                                : undefined
-                    },
-                }
-                const result = await _recorder.startRecording(bridgeConfig)
-                _streamCapture = streamCapture?.capture ?? {
-                    events: [],
-                    truncated: false,
-                }
-                return result
+                // native event. Read it back with getStreamCapture().
+                return await _recordingStarter.start(
+                    captureStream === true,
+                    (onAudioStream) => {
+                        _lastRecording = undefined
+                        _lastRecordingReason = undefined
+                        _lastRecordingAnalysisPointCount = 0
+                        return recorder.startRecording({
+                            ...(safeConfig as RecordingConfig),
+                            ...(onAudioStream && { onAudioStream }),
+                            onRecordingStopped: (recording, reason) => {
+                                _recordingStarter.release()
+                                _lastRecordingReason = reason
+                                _lastRecordingAnalysisPointCount =
+                                    recording.analysisData?.dataPoints?.length ?? 0
+                                _lastRecording =
+                                    reason === 'maxDuration'
+                                        ? createAgenticRecordingSnapshot(recording)
+                                        : undefined
+                            },
+                        })
+                    }
+                )
             } catch (e) {
                 return { error: String(e) }
             }
@@ -1259,7 +1249,7 @@ if (__DEV__) {
         },
 
         getStreamCapture: () => {
-            return _streamCapture
+            return _recordingStarter.getCapture()
         },
 
         getLongAudioValidationProgress: () => {
