@@ -1,0 +1,272 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "audio-studio 4.0.0 native validation",
+  "description": "Proves the 4.0.0 native changes on iOS and Android: the mel spectrogram 30 s cap with both bounds sent, and raw AAC onAudioStream chunks that join into the saved file byte for byte. Opus is Android-only (audio-studio-v4-android-opus): iOS records format 'opus' as AAC in an M4A container, whose header is written at stop.",
+  "proofTargets": [
+    {
+      "id": "mel-range",
+      "claim": "extractMelSpectrogram sends native both bounds, capped at 30 s: no range on the 11 s sample returns 11,000 ms, no range on the 33.6 s sample returns 30,000 ms, and a 10 s start alone returns the remaining 23.6 s."
+    },
+    {
+      "id": "stream-aac",
+      "claim": "Raw AAC chunks delivered to onAudioStream join into the saved compressed file byte for byte."
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "playground.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "intent": "The playground is running with the agentic bridge.",
+        "next": "record-tab"
+      },
+      "record-tab": {
+        "action": "ui.navigate",
+        "path": "/(tabs)/record",
+        "intent": "Open the recorder, which mounts the bridge's recorder.",
+        "next": "mel-fire"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      },
+      "mel-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: mel spectrogram ranges on the 11 s and 33.6 s samples",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testExtractMelSpectrogram())",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "mel-wait"
+      },
+      "mel-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: mel spectrogram ranges on the 11 s and 33.6 s samples",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 120000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "extractMelSpectrogram"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "mel-assert"
+      },
+      "mel-assert": {
+        "action": "assert_output",
+        "source": "mel-wait",
+        "intent": "mel spectrogram ranges on the 11 s and 33.6 s samples",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.noRangeShortFile.durationMs",
+              "operator": "eq",
+              "value": 11000
+            },
+            {
+              "path": "$.result.noRangeLongFile.durationMs",
+              "operator": "eq",
+              "value": 30000
+            },
+            {
+              "path": "$.result.startOnlyLongFile.durationMs",
+              "operator": "gte",
+              "value": 23600
+            },
+            {
+              "path": "$.result.startOnlyLongFile.durationMs",
+              "operator": "lte",
+              "value": 23650
+            }
+          ]
+        },
+        "proves": [
+          "mel-range"
+        ],
+        "next": "aac-4s-fire"
+      },
+      "aac-4s-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: a 4 s raw AAC recording's stream equals its file",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 4, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"aac\", \"bitrate\": 128000, \"preferRawStream\": true}}}}))",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
+        },
+        "next": "aac-4s-wait"
+      },
+      "aac-4s-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: a 4 s raw AAC recording's stream equals its file",
+        "expression": "(function () { var id = '{{outputs.aac-4s-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "streamMatchesFile"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "aac-4s-assert"
+      },
+      "aac-4s-assert": {
+        "action": "assert_output",
+        "source": "aac-4s-wait",
+        "intent": "a 4 s raw AAC recording's stream equals its file",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.identical",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "path": "$.result.truncated",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.fileBytes",
+              "operator": "gt",
+              "value": 10000
+            }
+          ]
+        },
+        "proves": [
+          "stream-aac"
+        ],
+        "next": "aac-2s-fire"
+      },
+      "aac-2s-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: a 2 s raw AAC recording's stream equals its file",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 2, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"aac\", \"bitrate\": 128000, \"preferRawStream\": true}}}}))",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
+        },
+        "next": "aac-2s-wait"
+      },
+      "aac-2s-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: a 2 s raw AAC recording's stream equals its file",
+        "expression": "(function () { var id = '{{outputs.aac-2s-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "streamMatchesFile"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "aac-2s-assert"
+      },
+      "aac-2s-assert": {
+        "action": "assert_output",
+        "source": "aac-2s-wait",
+        "intent": "a 2 s raw AAC recording's stream equals its file",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.identical",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "path": "$.result.truncated",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.fileBytes",
+              "operator": "gt",
+              "value": 10000
+            }
+          ]
+        },
+        "proves": [
+          "stream-aac"
+        ],
+        "next": "done"
+      }
+    }
+  }
+}

@@ -275,6 +275,7 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
                         } catch {
                             outcome = .failure(error)
                         }
+                        let streamUuid = self.streamManager.recordingUUID?.uuidString
                         DispatchQueue.main.async {
                             switch outcome {
                             case .success(let result):
@@ -285,6 +286,9 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
                                     "sampleRate": result.sampleRate,
                                     "mimeType": result.mimeType,
                                 ]
+                                if let streamUuid = streamUuid {
+                                    resultDict["streamUuid"] = streamUuid
+                                }
 
                                 if let compression = result.compression {
                                     resultDict["compression"] = [

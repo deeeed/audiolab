@@ -6,7 +6,7 @@
 
 # Interface: OutputConfig
 
-Defined in: [src/AudioStudio.types.ts:369](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L369)
+Defined in: [src/AudioStudio.types.ts:412](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L412)
 
 Configuration for audio output files during recording
 
@@ -16,7 +16,7 @@ Configuration for audio output files during recording
 
 > `optional` **compressed?**: `object`
 
-Defined in: [src/AudioStudio.types.ts:383](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L383)
+Defined in: [src/AudioStudio.types.ts:426](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L426)
 
 Configuration for the compressed output file
 
@@ -44,10 +44,9 @@ Format for compression
 
 > `optional` **preferRawStream?**: `boolean`
 
-Prefer raw stream over container format (Android only)
-- true: Use raw AAC stream (.aac files) like in v2.10.6
+Prefer raw stream over container format (AAC on Android and iOS)
+- true: Use raw ADTS AAC (.aac files) like in v2.10.6, so streamed compression chunks can be joined and decoded
 - false/undefined: Use M4A container (.m4a files) for better seeking support
-Note: iOS always produces M4A containers and ignores this flag
 
 ***
 
@@ -55,7 +54,7 @@ Note: iOS always produces M4A containers and ignores this flag
 
 > `optional` **primary?**: `object`
 
-Defined in: [src/AudioStudio.types.ts:373](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/AudioStudio.types.ts#L373)
+Defined in: [src/AudioStudio.types.ts:416](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/AudioStudio.types.ts#L416)
 
 Configuration for the primary (uncompressed) output file
 

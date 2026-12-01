@@ -12,6 +12,14 @@ import PackageDescription
 // This package compiles only the files that are pure parsing logic, so the tests
 // need no Xcode project and nothing inside the gitignored apps/playground/ios/.
 //
+// Not compiled here, because what they test does not build without the app:
+//   - CompressedOnlyOutputTests, EventEmissionIntervalTests: AudioStreamManager, which
+//     needs AudioDeviceManager and so ExpoModulesCore.
+//   - AudioFileHandlerTests: AudioProcessor, which needs the Objective-C++ feature
+//     wrappers.
+//   - AudioFormatUtilsTests: tests an AudioFormatUtils type that no longer exists.
+// Their paths are covered by on-device validation instead.
+//
 // It targets the iOS simulator, not macOS: RecordingSettings imports AVAudioSession,
 // which is unavailable on macOS, so plain `swift test` will not work. Run it with
 // `yarn workspace @siteed/audio-studio test:ios`.
@@ -29,6 +37,8 @@ let package = Package(
                 "OutputPromotion.swift",
                 "SafeFilename.swift",
                 "TrimFormatResolution.swift",
+                "AudioInterruptionPolicy.swift",
+                "AudioStreamDecoder.swift",
             ]
         ),
         .testTarget(
@@ -42,6 +52,9 @@ let package = Package(
                 "OutputPromotionTests.swift",
                 "SafeFilenameTests.swift",
                 "TrimFormatResolutionTests.swift",
+                "AudioInterruptionPolicyTests.swift",
+                "AudioStreamDecoderTests.swift",
+                "SimpleAudioTest.swift",
             ]
         ),
     ]

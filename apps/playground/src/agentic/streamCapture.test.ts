@@ -41,8 +41,12 @@ test('reports web Blobs by size, and counts rows past the cap without storing th
         maxBase64Chars: 1,
         maxEvents: 1,
     })
-    await onAudioStream(event(new Blob(['opus'])))
-    assert.deepEqual(capture.events, [{ eventDataSize: 3, dataLength: 4, compressionBytes: 4 }])
+    const blob = new Blob(['opus'])
+    await onAudioStream(event(blob))
+    assert.deepEqual(capture.events, [
+        { eventDataSize: 3, dataLength: 4, compressionBytes: 4, compressionBlob: blob },
+    ])
+    assert.equal(capture.events[0].compressionBlob, blob)
     assert.equal(capture.truncated, false)
 
     await onAudioStream(event(new Blob(['opus'])))

@@ -195,6 +195,8 @@ export interface StartRecordingResult {
      * Check this rather than assuming the requested source was used.
      */
     androidAudioSource?: 'mic' | 'voiceRecognition' | 'unprocessed'
+    /** The id this take's audio events carry as `streamUuid`. iOS and Android. */
+    streamUuid?: string
     /** Information about compression if enabled, including the URI to the compressed file */
     compression?: CompressionInfo & {
         /** URI to the compressed audio file */
@@ -349,6 +351,10 @@ export type RecordingInterruptionReason =
     | 'deviceChanged'
     /** Device switching failed */
     | 'deviceSwitchFailed'
+    /** Recording resumed after `resumeRecording()` (web) */
+    | 'userResumed'
+    /** `resumeRecording()` failed and the recording stays paused (web) */
+    | 'resumeFailed'
 
 // Add new interface for interruption events
 export interface RecordingInterruptionEvent {
@@ -475,7 +481,7 @@ export interface RecordingConfig {
     /** Interval in milliseconds at which to emit analysis data (minimum: 10ms) */
     intervalAnalysis?: number
 
-    /** Keep the device awake while recording (default is false) */
+    /** Keep the device awake while recording (default is true) */
     keepAwake?: boolean
 
     /** Show a notification during recording (default is false) */
@@ -516,7 +522,11 @@ export interface RecordingConfig {
     /** Feature options to extract during audio processing */
     features?: AudioFeaturesOptions
 
-    /** Callback function to handle audio stream data */
+    /**
+     * Callback function to handle audio stream data. The recording's last chunk can
+     * arrive after stopRecording resolves and after onRecordingStopped (seen on iOS);
+     * it is still delivered here.
+     */
     onAudioStream?: (_: AudioDataEvent) => Promise<void>
 
     /** Callback function to handle audio features extraction results */
@@ -600,7 +610,7 @@ export interface RecordingConfig {
      * Platform Notes:
      * - iOS/macOS: Minimum effective 0.1s, uses accumulation below
      * - Android: Respects all sizes within hardware limits
-     * - Web: Fully configurable
+     * - Web: Ignored; chunk size follows `interval`
      *
      * Default: undefined (uses platform default ~23ms at 44.1kHz)
      * Recommended: 0.01 - 0.5 seconds

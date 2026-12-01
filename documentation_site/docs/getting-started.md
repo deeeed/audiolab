@@ -51,7 +51,7 @@ module.exports = config;
 ## 3. Install and configure @siteed/audio-studio
 
 ```bash
-yarn add @siteed/audio-studio@3.0.2
+yarn add @siteed/audio-studio
 yarn add expo-router expo-constants expo-linking react-native-safe-area-context react-native-screens react-dom
 ```
 

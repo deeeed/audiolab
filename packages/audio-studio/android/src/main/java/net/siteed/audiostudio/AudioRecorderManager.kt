@@ -22,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.nio.ByteBuffer
@@ -1108,6 +1109,8 @@ class AudioRecorderManager(
                     // The source actually opened, which may differ from the request when the
                     // device does not support it (#428).
                     "androidAudioSource" to requireAudioSource.name,
+                    // The id this take's audio events carry, known before the first one.
+                    "streamUuid" to streamUuid,
                     "compression" to if (compressedFile != null) bundleOf(
                         "mimeType" to if (recordingConfig.output.compressed.format == "aac") "audio/aac" else "audio/opus",
                         "bitrate" to recordingConfig.output.compressed.bitrate,
@@ -1587,6 +1590,9 @@ class AudioRecorderManager(
             // Reset cached file sizes
             cachedPrimaryFileSize = 44L  // WAV header size
             cachedCompressedFileSize = 0L
+            // The manager is a singleton, so without this the next recording's first
+            // compressed read is measured against the previous file and dropped.
+            lastEmittedCompressedSize = 0L
             
             // Only create file if primary output is enabled
             if (recordingConfig.output.primary.enabled) {
@@ -1780,6 +1786,7 @@ class AudioRecorderManager(
             // Declare variables at the synchronized block level to ensure they're accessible in both try blocks
             var duration: Long = 0
             var fileSize: Long = 0
+            var compressedStoppedForFlush = false
 
             try {
                 
@@ -1804,13 +1811,31 @@ class AudioRecorderManager(
                     AudioRecordingService.stopService(context)
                 }
 
-                // This ensures complete audio data is captured even when stopped before interval threshold
-                accumulatedAudioData?.let { audioData ->
-                    if (audioData.size() > 0) {
-                        LogUtils.d(CLASS_NAME, "Emitting final accumulated audio chunk of ${audioData.size()} bytes before stopping")
-                        emitAudioData(audioData.toByteArray(), audioData.size())
-                        streamPosition += audioData.size()  // Update stream position for final data
+                // Stop the encoder before the final emit: MediaRecorder writes its last
+                // frames (and any container trailer) on stop(), and emitting first left
+                // those bytes out of onAudioStream. Same order as the iOS 3.2.2 flush.
+                if (compressedRecorder != null) {
+                    try {
+                        compressedRecorder?.stop()
+                        compressedStoppedForFlush = true
+                    } catch (e: Exception) {
+                        LogUtils.e(CLASS_NAME, "Error stopping MediaRecorder before the final flush: ${e.message}")
                     }
+                }
+
+                // This ensures complete audio data is captured even when stopped before interval threshold
+                val finalPcm = accumulatedAudioData?.takeIf { it.size() > 0 }
+                if (finalPcm != null) {
+                    LogUtils.d(CLASS_NAME, "Emitting final accumulated audio chunk of ${finalPcm.size()} bytes before stopping")
+                    emitAudioData(finalPcm.toByteArray(), finalPcm.size())
+                    streamPosition += finalPcm.size()  // Update stream position for final data
+                } else if (
+                    compressedStoppedForFlush &&
+                    (compressedFile?.length() ?: 0L) > lastEmittedCompressedSize
+                ) {
+                    // No PCM left, but the encoder wrote bytes at stop: send them alone.
+                    LogUtils.d(CLASS_NAME, "Emitting final compressed-only chunk before stopping")
+                    emitAudioData(ByteArray(0), 0)
                 }
 
                 LogUtils.d(CLASS_NAME, "Stopping recording state = ${audioRecord?.state}")
@@ -1876,10 +1901,12 @@ class AudioRecorderManager(
                     // Separate try blocks. Sharing one meant a throwing stop() skipped
                     // release(), and the reference was cleared immediately below — leaking
                     // the recorder on precisely the failure that makes stop() throw (#446).
-                    try {
-                        compressedRecorder?.stop()
-                    } catch (e: Exception) {
-                        LogUtils.e(CLASS_NAME, "Error stopping MediaRecorder: ${e.message}")
+                    if (!compressedStoppedForFlush) {
+                        try {
+                            compressedRecorder?.stop()
+                        } catch (e: Exception) {
+                            LogUtils.e(CLASS_NAME, "Error stopping MediaRecorder: ${e.message}")
+                        }
                     }
                     try {
                         compressedRecorder?.release()
@@ -2559,24 +2586,23 @@ class AudioRecorderManager(
         val positionInMs = (streamPosition * 1000) / byteRate
 
         val compressionBundle = if (recordingConfig.output.compressed.enabled) {
-            // For compressed files, we need to get actual size as MediaRecorder handles the writing
-            // Only update cache periodically to avoid frequent file system calls
-            val currentTime = System.currentTimeMillis()
-            if (cachedCompressedFileSize == 0L || (currentTime - lastEmittedCompressedSize) > 5000) {
-                cachedCompressedFileSize = compressedFile?.length() ?: 0
-            }
-            
+            // MediaRecorder writes the file, so its length is the only measure of
+            // what is new since the last event.
+            cachedCompressedFileSize = compressedFile?.length() ?: 0
             val compressedSize = cachedCompressedFileSize
             val eventDataSize = compressedSize - lastEmittedCompressedSize
-            
-            // Read the new compressed data
+
+            // Read exactly the new bytes. skip() and read() may each do less than asked,
+            // which would drop or misplace bytes in the joined stream.
             val compressedData = if (eventDataSize > 0) {
                 try {
-                    compressedFile?.inputStream()?.use { input ->
-                        input.skip(lastEmittedCompressedSize)
-                        val buffer = ByteArray(eventDataSize.toInt())
-                        input.read(buffer)
-                        audioDataEncoder.encodeToBase64(buffer)
+                    compressedFile?.let { file ->
+                        RandomAccessFile(file, "r").use { input ->
+                            input.seek(lastEmittedCompressedSize)
+                            val buffer = ByteArray(eventDataSize.toInt())
+                            input.readFully(buffer)
+                            audioDataEncoder.encodeToBase64(buffer)
+                        }
                     }
                 } catch (e: Exception) {
                     LogUtils.e(CLASS_NAME, "Failed to read compressed data", e)
@@ -2584,7 +2610,9 @@ class AudioRecorderManager(
                 }
             } else null
 
-            lastEmittedCompressedSize = compressedSize
+            // Advance only past bytes that were delivered, so a failed read is retried
+            // by the next event instead of leaving a gap.
+            if (compressedData != null) lastEmittedCompressedSize = compressedSize
             
             bundleOf(
                 "position" to positionInMs,

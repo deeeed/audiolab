@@ -16,6 +16,7 @@
  * missing from both.
  *
  *  - `ALREADY_RECORDING`            a recording is already running
+ *  - `RECORDING_STOPPING`           the previous recording is still stopping (Android)
  *  - `ONGOING_CALL`                 a phone call is active
  *  - `FILE_CREATION_FAILED`         the output file could not be created or opened
  *  - `INVALID_SETTINGS`             settings were rejected during validation (iOS)
@@ -32,6 +33,7 @@
  */
 export const START_RECORDING_ERROR_CODES = [
     'ALREADY_RECORDING',
+    'RECORDING_STOPPING',
     'ONGOING_CALL',
     'FILE_CREATION_FAILED',
     'INVALID_SETTINGS',
@@ -59,6 +61,7 @@ export type StartRecordingErrorCode =
 export const RECOVERABLE_START_RECORDING_ERROR_CODES = [
     'ONGOING_CALL',
     'ALREADY_RECORDING',
+    'RECORDING_STOPPING',
     'AUDIO_FOCUS_ERROR',
     'PERMISSION_DENIED',
     'NOTIFICATION_PERMISSION_DENIED',

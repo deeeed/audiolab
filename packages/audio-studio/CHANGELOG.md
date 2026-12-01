@@ -7,10 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-01
+
+Stable release of the 4.0.0 betas, with the 3.2.2 fixes merged back. The beta sections below list everything else that changed since 3.2.1. To upgrade from 3.x, see [MIGRATION.md](../../MIGRATION.md).
+
+### Breaking
+
+- Requires Expo SDK 58 and React Native 0.88 (`expo >=58.0.0`, `@expo/config-plugins >=58.0.0`, `react-native >=0.88.0`, `react >=19.3.0`). The old peers allowed `expo >=52` and any React Native, but nothing below SDK 58 has been built or tested.
+- The deprecated `ExpoAudioStreamModule` export is removed. Use `AudioStudioModule`.
+- iOS `startRecording` and `prepareRecording` reject with specific codes instead of `"ERROR"` (4.0.0-beta.0). Switch on `error.code`, narrowed with `startRecordingErrorCode()`.
+- `StartRecordingErrorCode` gains `RECORDING_STOPPING`. A `switch` that handles every code needs a case for it.
+- Filenames that are not a single path component are rejected by `startRecording` and `trimAudio` on both platforms (4.0.0-beta.0, #433, #452).
+- iOS now reads the numeric options it used to ignore (4.0.0-beta.0, #431). `interval`, `intervalAnalysis`, `channels`, `bitDepth`, `segmentDurationMs` and the decode and stream options all fell back to their defaults, so `onAudioStream` fired every second whatever `interval` was set. Apps that passed these values now get them. Values out of range or not finite still fall back to the default (#432).
+- iOS `extractAudioAnalysis` and `extractAudioData` reject a negative or inverted time range with `INVALID_RANGE` instead of clamping it. iOS `extractMelSpectrogram` returns an error for a window or range too large for the file instead of clamping it (4.0.0-beta.0, #433, #450).
+- iOS `trimAudio` returns an error for an AAC bitrate or sample rate the encoder cannot produce, instead of quietly substituting another (4.0.0-beta.0, #451).
+- `RecordingInterruptionReason` gains `deviceChanged`, which Android emits after it restarts recording on a new device (4.0.0-beta.0, #479), and `userResumed` and `resumeFailed`, which web has always emitted outside the type.
+
+### Added
+
+- `StartRecordingResult.streamUuid` on iOS and Android: the id the take's audio events carry, known before the first one.
+- `RECORDING_STOPPING`, a recoverable start error code. Android rejects a start with it while the previous stop is still finishing. Before this it was narrowed to `START_FAILED`, which reads as permanent.
+
 ### Fixed
 
+- The last `onAudioStream` chunk is no longer dropped when it reaches JS after `stopRecording` resolves. On iOS a large final chunk could lose that race, most often on a max-duration auto-stop, which dropped up to about a second of streamed audio and compressed bytes. On iOS and Android, `useAudioRecorder` now sends a chunk carrying a stopped take's `streamUuid` to that take's `onAudioStream`, even after the next start. iOS also gives every take a stable `streamUuid`, including one recorded under a custom `filename` or with no file output; those used a new random one on every event.
+- iOS resets a take's state before `stopRecording` resolves. The reset ran later on another queue, where it could clear the settings, buffers, stream id and file handle of a take started right after the stop.
+- The Android `onAudioStream` compression chunks now join into the saved file. The last chunk went out before `MediaRecorder` stopped, so whatever the encoder wrote at stop was lost: 0.4–7 KB per recording on a Pixel 6a. The read offset also carried over between recordings, so the next recording lost its first chunk. When no PCM is left at stop, the last chunk comes in an event with an empty PCM payload. On a Pixel 6a the joined chunks were byte-identical to the file in four back-to-back raw AAC recordings and one Opus recording. The default M4A output is the one exception: its header is rewritten at stop, so the joined chunks match the file in size but not in its first bytes. Use `preferRawStream` to get a stream you can join.
+- On web, every compressed chunk now reaches `onAudioStream`. Only the latest `MediaRecorder` chunk was kept between PCM events, and the final chunk was never emitted, so 19–20% of the compressed bytes went missing in Chrome. The final blob is built from the same chunks in the same order, so joining what `onAudioStream` received gives the file; in Chrome the delivered sizes added up to the blob. The last chunk can come in an event with an empty PCM payload.
+- On web, a second `stopRecording()` while one is in progress now waits for the same stop. Auto-stop on max duration starts a stop from both the hook and the module, and the second call could clear the recording before the first had read it.
+- `extractMelSpectrogram` caps a range at `MAX_DURATION_MS` (30 s) on iOS and Android too, and always sends both bounds: a start alone analyses at most 30 s from it, an end alone starts at 0. Native received the caller's range, or none, and analysed the whole file; Android also ignored a range with only one bound.
+- On web, if `MediaRecorder` has not reported that it stopped after 2 s, the compressed file is dropped instead of returned truncated, and its unsent chunks are not passed to `onAudioStream`. Either way an `addRecordingErrorListener` event reports it, which also covers an auto-stop on max duration that nothing awaits; this is the only error web emits. A listener that throws does not change the stop's result. With the WAV output enabled, `stopRecording()` returns the WAV and no `compression`. When the compressed file was the only output, `stopRecording()` rejects.
+- On web, a range that runs past the end of the audio stops at its last sample in `extractMelSpectrogram`, `extractAudioData`, `extractAudioAnalysis`, `trimAudio` and `streamAudioData`. The segment used to be padded with NaN to the requested length and its duration overstated, which also hit `extractMelSpectrogram` with no range on a clip shorter than 30 s. A range that starts at or past the end, or an empty or inverted range, now rejects with that cause instead of a browser error about the buffer length.
 - iOS flushes the final raw ADTS bytes when a `preferRawStream` AAC recording stops, and the hook delivers that compression-only chunk to `onAudioStream`, so the joined stream matches the saved `.aac` file. Shipped in 3.2.2 but missing from 4.0.0-beta.1.
 - iOS sets the session category and mode before activating it when `keepAwake` is off, instead of activating the previous category first. Shipped in 3.2.2 but missing from 4.0.0-beta.1.
+
+### Changed
+
+- The npm package no longer includes test files or `ios/ISSUE_IOS.md`.
 
 ## [4.0.0-beta.1] - 2026-11-30
 
@@ -32,12 +65,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- iOS reads bridged numeric options through `NSNumber`. The Expo bridge passes JS numbers as `Double`, so every `as? Int` read returned nil and the option fell back to its default: `onAudioStream` stayed at one event per second whatever `interval` asked for, and `intervalAnalysis`, `channels`, `bitDepth`, `segmentDurationMs` and the decode options were dropped the same way (#431).
+- iOS bounds the numeric options #431 started reading. A negative `channels` used to fail the cast and default to 1; once read, it trapped in the WAV header. Out-of-range and non-finite values now fall back to the default. `stopRecording` also resolves only after the WAV header is final, so the reported size matches the bytes on disk (#432, #424).
+- iOS `extractAudioAnalysis` and `extractAudioData` reject a negative or inverted time range with `INVALID_RANGE` instead of clamping it, which turned -200…-100 ms into the first 100 ms. `extractMelSpectrogram` refuses a window or range that would overflow the native wrapper (#433, #450).
+- Android stops the foreground service that the default config starts. Start checked `showNotification || keepAwake` while stop checked `showNotification` alone, so with the defaults the ongoing notification stayed after the recording ended (#477).
 - Android recording notifications no longer fail to initialize when the host package has no launch Activity. Headless and self-instrumenting hosts now omit the notification content intent while keeping recording actions available, instead of logging update failures throughout the recording.
 - Android device changes now claim their recording session before the transition delay and recheck it before restart. A concurrent stop could previously finish during that delay, leaving a header-only WAV or restarting an `AudioRecord` after the manager had stopped. Pauses now defer restart without double-pausing compressed output, and a failed switch emits one truthful interruption event (#472).
 - iOS `trimAudio` AAC output now honours the requested sample rate. Writing source-format buffers to a target-rate writer mis-timed the output — one second at 44.1kHz came back as 2.0s at 22.05kHz and 0.92s at 48kHz. The AAC path now converts against the writer's resolved format, the same treatment the WAV path received. An explicitly requested bitrate the encoder cannot serve is now an error rather than a silent substitution; only the library's own default gives way. A requested rate the AAC encoder would resolve to something else — 1Hz to 8kHz, 384kHz to 192kHz — is refused rather than returned as success (#451).
 - iOS `trimAudio` preserves the input's bit depth when none is requested, and honours a bitDepth-only request instead of ignoring it via the fast path. An omitted depth previously forced 16-bit during any rate or channel change, contrary to the documented contract (#451).
 
-- `trimAudio` and `startRecording` now reject a filename that is not a single path component, on both platforms. Each appended the caller's value to a directory, so `../../../../tmp/pwned` wrote outside it — `File(filesDir, ...)` and `appendingPathComponent` resolve `..` alike. Android trim rejects with `INVALID_OUTPUT_FILENAME`, Android recording with `INVALID_CONFIG`, iOS with an invalid-settings failure (#452).
+- `trimAudio` and `startRecording` now reject a filename that is not a single path component, on both platforms. Each appended the caller's value to a directory, so `../../../../tmp/pwned` wrote outside it — `File(filesDir, ...)` and `appendingPathComponent` resolve `..` alike. Trim rejects with `INVALID_OUTPUT_FILENAME` on both platforms; recording rejects with `INVALID_CONFIG` on Android and `INVALID_SETTINGS` on iOS (#452).
 - iOS `trimAudio` now rejects an `outputFileName` that is not a single filename. The value is appended to the output directory, so a path could traverse out of it — `../../../../tmp/pwned` resolved to `/var/tmp/pwned.wav` and the trim wrote there (#433).
 - iOS `extractMelSpectrogram` no longer crashes on a large `windowSizeMs`, `hopLengthMs`, `startTimeMs` or `endTimeMs`. Those options are validated as representable, but the value is then multiplied by the file's sample rate, and the product can overflow the type it is narrowed to — `windowSizeMs: 100000000` is 4.41e9 samples at 44.1 kHz, which fits `Int` and traps the `Int32` the native wrapper takes. The conversions now clamp where the sample rate is known, since no bound on the option alone can be correct (#433).
 

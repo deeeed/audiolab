@@ -40,6 +40,7 @@ import {
     getAudioDecodeCapabilities,
     AudioDeviceManager,
     AudioStudioModule,
+    addRecordingErrorListener,
 } from '@siteed/audio-studio'
 import {
     ASR as SherpaASR,
@@ -72,7 +73,11 @@ import Moonshine, {
 import { readMonoPcm16Wav } from './utils/wav'
 import { createAudioStudioAgenticContracts } from './agentic/audioStudioContracts'
 import { createSherpaTtsRequests, runSherpaTtsProbe } from './agentic/sherpaTtsProbe'
-import { createCapturedRecordingStarter } from './agentic/streamCapture'
+import { readFileAsArrayBuffer } from './utils/fileUtils'
+import {
+    createCapturedRecordingStarter,
+    type AgenticStreamCapture,
+} from './agentic/streamCapture'
 import type { AgenticAsyncResult } from './agentic/types'
 
 // State holders updated by AgenticBridgeSync component
@@ -226,6 +231,23 @@ function createAgenticRecordingSnapshot(recording: AudioRecording): AudioRecordi
 
 // --- Async result store for fire-and-store pattern (CDP awaitPromise:false) ---
 let _lastAsyncResult: AgenticAsyncResult | null = null
+// Proof helpers keep each run's result under its run id, so a late run cannot
+// overwrite another. A run's final result replaces the shared slot only while the
+// slot still holds that run's pending entry, so it never hides a later op of any kind.
+type ValidationResult = AgenticAsyncResult & { context: { runId: string } }
+const _validationResults = new Map<string, ValidationResult>()
+function publishValidationResult(result: ValidationResult) {
+    const { runId } = result.context
+    const previous = _validationResults.get(runId)
+    // Re-inserting keeps the map in last-update order, so eviction drops the stalest run.
+    _validationResults.delete(runId)
+    _validationResults.set(runId, result)
+    if (_validationResults.size > 20) {
+        const oldest = _validationResults.keys().next()
+        if (!oldest.done) _validationResults.delete(oldest.value)
+    }
+    if (result.status === 'pending' || _lastAsyncResult === previous) _lastAsyncResult = result
+}
 const _sherpaTtsRequests = createSherpaTtsRequests((result) => {
     _lastAsyncResult = result
 })
@@ -1053,6 +1075,134 @@ async function stopOwnedWebRecording(recordingRunId: string) {
     }
 }
 
+function base64ToBytes(base64: string): Uint8Array {
+    const binary = atob(base64)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    return bytes
+}
+
+/**
+ * Joins the compressed chunks onAudioStream delivered and compares them with the
+ * saved compressed file, byte for byte.
+ */
+async function compareCaptureToFile(capture: AgenticStreamCapture, fileUri: string) {
+    const file = new Uint8Array(await readFileAsArrayBuffer(fileUri))
+    let parts: Uint8Array[]
+    if (Platform.OS === 'web') {
+        const blobs = capture.events.flatMap((e) => (e.compressionBlob ? [e.compressionBlob] : []))
+        parts = [new Uint8Array(await new Blob(blobs).arrayBuffer())]
+    } else {
+        parts = capture.events.flatMap((e) =>
+            e.compressionData ? [base64ToBytes(e.compressionData)] : []
+        )
+    }
+    const joined = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+    let offset = 0
+    for (const part of parts) {
+        joined.set(part, offset)
+        offset += part.length
+    }
+    return {
+        events: capture.events.length,
+        truncated: capture.truncated,
+        fileBytes: file.length,
+        joinedBytes: joined.length,
+        identical: joined.length === file.length && joined.every((b, i) => b === file[i]),
+    }
+}
+
+/** Resolves once `count()` has not changed for `quietMs`, or after `maxMs`. */
+async function waitUntilSettled(count: () => number, quietMs: number, maxMs: number) {
+    const end = Date.now() + maxMs
+    let last = count()
+    let quietSince = Date.now()
+    while (Date.now() < end && Date.now() - quietSince < quietMs) {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const now = count()
+        if (now !== last) {
+            last = now
+            quietSince = Date.now()
+        }
+    }
+}
+
+/** Decodes a mono 16-bit WAV and reports its rate, length and nonzero samples. */
+async function describeWav(uri: string) {
+    const wav = await readMonoPcm16Wav(uri)
+    return {
+        sampleRate: wav.sampleRate,
+        samples: wav.pcm16.length,
+        nonzeroSamples: wav.pcm16.reduce((n, v) => (v !== 0 ? n + 1 : n), 0),
+    }
+}
+
+// The take the bridge started last, filled in by that take's own onRecordingStopped.
+type BridgeTake = { stopped?: { recording: AudioRecording; reason: RecordingStopReason } }
+let _bridgeTake: BridgeTake | undefined
+
+let _validationRunSeq = 0
+
+async function bridgeStartRecording(config: Record<string, unknown> = {}) {
+    const recorder = _recorder
+    if (!recorder) {
+        return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
+    }
+    try {
+        const { captureStream, ...safeConfig } = stripFunctions(config)
+        // Records what the public onAudioStream callback receives, so
+        // validation can check delivery after the hook, not only the
+        // native event. Read it back with getStreamCapture().
+        return await _recordingStarter.start(
+            captureStream === true,
+            (onAudioStream) => {
+                const take: BridgeTake = {}
+                _bridgeTake = take
+                _lastRecording = undefined
+                _lastRecordingReason = undefined
+                _lastRecordingAnalysisPointCount = 0
+                return recorder.startRecording({
+                    ...(safeConfig as RecordingConfig),
+                    ...(onAudioStream && { onAudioStream }),
+                    onRecordingStopped: (recording, reason) => {
+                        take.stopped = { recording, reason }
+                        _recordingStarter.release()
+                        _lastRecordingReason = reason
+                        _lastRecordingAnalysisPointCount =
+                            recording.analysisData?.dataPoints?.length ?? 0
+                        _lastRecording =
+                            reason === 'maxDuration'
+                                ? createAgenticRecordingSnapshot(recording)
+                                : undefined
+                    },
+                })
+            }
+        )
+    } catch (e) {
+        return { error: String(e) }
+    }
+}
+
+async function bridgeStopRecording() {
+    if (!_recorder) {
+        return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
+    }
+    const recorder = _recorder
+    try {
+        return await _recordingStarter.stop(() => recorder.stopRecording())
+    } catch (e) {
+        return { error: String(e) }
+    }
+}
+
+// Recording errors arrive as events, not results; keep them for getRecordingErrors().
+const _recordingErrors: { message: string; at: number }[] = []
+if (__DEV__) {
+    addRecordingErrorListener((event) => {
+        _recordingErrors.push({ message: event.message, at: Date.now() })
+    })
+}
+
 if (__DEV__) {
     const agenticGlobal = globalThis as Record<string, unknown>
     agenticGlobal.__AGENTIC__ = {
@@ -1157,54 +1307,9 @@ if (__DEV__) {
 
         // --- Recording control ---
 
-        startRecording: async (config: Record<string, unknown> = {}) => {
-            const recorder = _recorder
-            if (!recorder) {
-                return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
-            }
-            try {
-                const { captureStream, ...safeConfig } = stripFunctions(config)
-                // Records what the public onAudioStream callback receives, so
-                // validation can check delivery after the hook, not only the
-                // native event. Read it back with getStreamCapture().
-                return await _recordingStarter.start(
-                    captureStream === true,
-                    (onAudioStream) => {
-                        _lastRecording = undefined
-                        _lastRecordingReason = undefined
-                        _lastRecordingAnalysisPointCount = 0
-                        return recorder.startRecording({
-                            ...(safeConfig as RecordingConfig),
-                            ...(onAudioStream && { onAudioStream }),
-                            onRecordingStopped: (recording, reason) => {
-                                _recordingStarter.release()
-                                _lastRecordingReason = reason
-                                _lastRecordingAnalysisPointCount =
-                                    recording.analysisData?.dataPoints?.length ?? 0
-                                _lastRecording =
-                                    reason === 'maxDuration'
-                                        ? createAgenticRecordingSnapshot(recording)
-                                        : undefined
-                            },
-                        })
-                    }
-                )
-            } catch (e) {
-                return { error: String(e) }
-            }
-        },
+        startRecording: bridgeStartRecording,
 
-        stopRecording: async () => {
-            if (!_recorder) {
-                return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
-            }
-            const recorder = _recorder
-            try {
-                return await _recordingStarter.stop(() => recorder.stopRecording())
-            } catch (e) {
-                return { error: String(e) }
-            }
-        },
+        stopRecording: bridgeStopRecording,
 
         pauseRecording: async () => {
             if (!_recorder) {
@@ -1249,8 +1354,143 @@ if (__DEV__) {
             return _lastAsyncResult
         },
 
+        getValidationResult: (runId: string) => _validationResults.get(runId) ?? null,
+
         getStreamCapture: () => {
             return _recordingStarter.getCapture()
+        },
+
+        getRecordingErrors: () => {
+            return _recordingErrors.slice()
+        },
+
+        /**
+         * Records with captureStream until the recorder auto-stops the take at
+         * `seconds`, then compares the compressed bytes onAudioStream delivered
+         * with the saved compressed file. Fire-and-store: poll
+         * getValidationResult(runId) with the context.runId returned here.
+         */
+        testStreamMatchesFile(
+            options: { seconds?: number; recording?: Record<string, unknown> } = {}
+        ) {
+            const op = 'streamMatchesFile'
+            const context = { runId: `${op}-${++_validationRunSeq}` }
+            publishValidationResult({ op, status: 'pending', context })
+            void (async () => {
+                try {
+                    // The recorder stops this take itself at maxDurationMs, so the helper
+                    // never calls stop and cannot stop any other take.
+                    const seconds = options.seconds ?? 3
+                    const started = await bridgeStartRecording({
+                        ...options.recording,
+                        maxDurationMs: seconds * 1000,
+                        autoStopOnMaxDuration: true,
+                        captureStream: true,
+                    })
+                    if ('error' in started) throw new Error(String(started.error))
+                    const capture = _recordingStarter.getCapture()
+                    const take = _bridgeTake
+                    if (!take) throw new Error('The bridge did not record its take')
+                    // Pauses extend the take, so this is only a safety limit.
+                    const deadline = Date.now() + seconds * 1000 + 30_000
+                    while (!take.stopped && Date.now() < deadline) {
+                        await new Promise((resolve) => setTimeout(resolve, 100))
+                    }
+                    if (!take.stopped) throw new Error('The validation take did not stop')
+                    if (take.stopped.reason !== 'maxDuration') {
+                        throw new Error(
+                            `The validation take was stopped before its auto-stop (${take.stopped.reason})`
+                        )
+                    }
+                    const fileUri = take.stopped.recording.compression?.compressedFileUri
+                    if (!fileUri) throw new Error('The recording has no compressed file')
+                    // Native can deliver the last chunk just after stop resolves.
+                    await waitUntilSettled(() => capture.events.length, 500, 5000)
+                    publishValidationResult({
+                        op,
+                        status: 'success',
+                        context,
+                        result: await compareCaptureToFile(capture, fileUri),
+                    })
+                } catch (e) {
+                    publishValidationResult({ op, status: 'error', context, error: String(e) })
+                }
+            })()
+            return _lastAsyncResult
+        },
+
+        /**
+         * Web only. Makes MediaRecorder.stop a no-op, records until an auto-stop at
+         * 2 s, and reports how the stop ended and which recording errors it raised.
+         * Fire-and-store: poll getValidationResult(runId) with the context.runId
+         * returned here.
+         */
+        testWebStopDeadline(options: { primary: boolean }) {
+            const op = 'webStopDeadline'
+            const context = { runId: `${op}-${++_validationRunSeq}` }
+            publishValidationResult({ op, status: 'pending', context })
+            if (Platform.OS !== 'web') {
+                publishValidationResult({ op, status: 'error', context, error: 'web only' })
+                return _lastAsyncResult
+            }
+            const errorsBefore = _recordingErrors.length
+            const realStop = MediaRecorder.prototype.stop
+            MediaRecorder.prototype.stop = function () {}
+            void (async () => {
+                try {
+                    const started = await bridgeStartRecording({
+                        sampleRate: 44100,
+                        channels: 1,
+                        encoding: 'pcm_16bit',
+                        maxDurationMs: 2000,
+                        autoStopOnMaxDuration: true,
+                        output: {
+                            primary: { enabled: options.primary },
+                            compressed: { enabled: true, format: 'opus' },
+                        },
+                    })
+                    if ('error' in started) throw new Error(String(started.error))
+                    const capture = _recordingStarter.getCapture()
+                    // The auto-stop at 2 s ends in the 2 s MediaRecorder deadline: wait for
+                    // the stop to settle, either with a returned recording or an error event.
+                    const deadline = Date.now() + 10_000
+                    while (
+                        Date.now() < deadline &&
+                        (_recorder?.isRecording ||
+                            (!_lastRecording && _recordingErrors.length === errorsBefore))
+                    ) {
+                        await new Promise((resolve) => setTimeout(resolve, 100))
+                    }
+                    // A duplicate event would follow the first at once.
+                    await waitUntilSettled(() => _recordingErrors.length, 500, 2000)
+                    if (_recordingStarter.getCapture() !== capture) {
+                        throw new Error('Another recording started during the validation')
+                    }
+                    const recording = _lastRecording
+                    publishValidationResult({
+                        op,
+                        status: 'success',
+                        context,
+                        result: {
+                            isRecording: _recorder?.isRecording ?? null,
+                            recordingReturned: Boolean(recording),
+                            lastRecordingMimeType: recording?.mimeType ?? null,
+                            lastRecordingHasCompression: Boolean(recording?.compression),
+                            wav:
+                                recording?.mimeType === 'audio/wav'
+                                    ? await describeWav(recording.fileUri)
+                                    : null,
+                            errorCount: _recordingErrors.length - errorsBefore,
+                            errors: _recordingErrors.slice(errorsBefore).map((e) => e.message),
+                        },
+                    })
+                } catch (e) {
+                    publishValidationResult({ op, status: 'error', context, error: String(e) })
+                } finally {
+                    MediaRecorder.prototype.stop = realStop
+                }
+            })()
+            return _lastAsyncResult
         },
 
         getLongAudioValidationProgress: () => {
@@ -2307,6 +2547,30 @@ if (__DEV__) {
                         startTimeMs: 0,
                         endTimeMs: 5000,
                     })
+                    // With no range, a short file comes back whole and a file past
+                    // MAX_DURATION_MS comes back capped.
+                    const noRangeShort = await extractMelSpectrogram({
+                        fileUri,
+                        windowSizeMs: 25,
+                        hopLengthMs: 10,
+                        nMels: 40,
+                    })
+                    const longUri = await loadOsrLongWavSampleFileUri()
+                    const longFile = await extractMelSpectrogram({
+                        fileUri: longUri,
+                        windowSizeMs: 25,
+                        hopLengthMs: 10,
+                        nMels: 40,
+                    })
+                    // A start alone covers at most MAX_DURATION_MS from it: 10 s to
+                    // the end of the 33.6 s file.
+                    const startOnly = await extractMelSpectrogram({
+                        fileUri: longUri,
+                        windowSizeMs: 25,
+                        hopLengthMs: 10,
+                        nMels: 40,
+                        startTimeMs: 10_000,
+                    })
                     _lastAsyncResult = {
                         op,
                         status: 'success',
@@ -2317,6 +2581,18 @@ if (__DEV__) {
                             sampleValues: result.spectrogram
                                 .slice(0, 3)
                                 .map((row) => row.slice(0, 5)),
+                            noRangeShortFile: {
+                                durationMs: noRangeShort.durationMs,
+                                timeSteps: noRangeShort.timeSteps,
+                            },
+                            noRangeLongFile: {
+                                durationMs: longFile.durationMs,
+                                timeSteps: longFile.timeSteps,
+                            },
+                            startOnlyLongFile: {
+                                durationMs: startOnly.durationMs,
+                                timeSteps: startOnly.timeSteps,
+                            },
                         },
                     }
                 } catch (e) {

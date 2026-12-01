@@ -1,10 +1,10 @@
-# Web Architecture: expo-audio-studio
+# Web Architecture: @siteed/audio-studio
 
-This document describes the architecture of the web implementation of the audio recording system in expo-audio-studio.
+This document describes the architecture of the web implementation of the audio recording system in @siteed/audio-studio.
 
 ## Overview
 
-The web implementation of expo-audio-studio provides a complete audio recording solution that works in web browsers. It supports:
+The web implementation of @siteed/audio-studio provides a complete audio recording solution that works in web browsers. It supports:
 
 - Recording compressed and uncompressed audio
 - Real-time audio analysis

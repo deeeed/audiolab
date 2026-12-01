@@ -112,6 +112,3 @@ export type {
 // Export all types
 export type * from './AudioAnalysis/AudioAnalysis.types'
 export type * from './AudioStudio.types'
-
-/** @deprecated Use AudioStudioModule instead */
-export const ExpoAudioStreamModule = AudioStudioModule

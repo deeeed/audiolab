@@ -93,7 +93,8 @@ export async function processAudioBuffer({
         buffer = await ctx.decodeAudioData(audioData)
 
         const effectiveTargetSampleRate = targetSampleRate ?? buffer.sampleRate
-        const effectiveTargetChannels = targetChannels ?? buffer.numberOfChannels
+        const effectiveTargetChannels =
+            targetChannels ?? buffer.numberOfChannels
 
         logger?.debug('Decoded audio buffer:', {
             originalChannels: buffer.numberOfChannels,
@@ -121,7 +122,9 @@ export async function processAudioBuffer({
                   )
                 : startSample
 
-        const samplesNeeded =
+        // A range past the end of the audio stops at the last sample; reading on would
+        // fill the segment with NaN and overstate its duration.
+        const samplesRequested =
             length !== undefined
                 ? Math.floor(
                       (length / bytesPerSample) *
@@ -133,6 +136,18 @@ export async function processAudioBuffer({
                             buffer.sampleRate
                     )
                   : buffer.length - adjustedStartSample
+        const samplesNeeded = Math.min(
+            samplesRequested,
+            buffer.length - adjustedStartSample
+        )
+        if (adjustedStartSample >= buffer.length) {
+            throw new Error(
+                `The range starts at or past the end of the audio (${buffer.duration.toFixed(3)} s)`
+            )
+        }
+        if (samplesNeeded <= 0) {
+            throw new Error('The range is empty or ends before it starts')
+        }
 
         logger?.debug('Sample calculations (adjusted):', {
             originalStartSample: startSample,

@@ -1,7 +1,12 @@
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 
-import type { AudioDataEvent } from '../AudioStudio.types'
+import type {
+    AudioDataEvent,
+    AudioRecording,
+    RecordingConfig,
+    StartRecordingResult,
+} from '../AudioStudio.types'
 import type { AudioEventPayload } from '../events'
 import { useAudioRecorder, UseAudioRecorderState } from '../useAudioRecorder'
 
@@ -34,6 +39,17 @@ jest.mock('../AudioStudioModule', () => {
                 format: 'aac',
                 size: 0,
             },
+        })),
+        stopRecording: jest.fn(async () => ({
+            fileUri: 'file:///recording.wav',
+            filename: 'recording.wav',
+            durationMs: 1000,
+            size: 4,
+            mimeType: 'audio/wav',
+            channels: 1,
+            bitDepth: 16,
+            sampleRate: 16000,
+            createdAt: 0,
         })),
         status: jest.fn(() => ({ isRecording: true, isPaused: false })),
     }
@@ -91,6 +107,7 @@ afterAll(() => {
 })
 
 let renderer: TestRenderer.ReactTestRenderer | undefined
+let mountedRecorder: UseAudioRecorderState | undefined
 
 // Unmount even when an assertion fails: the mounted hook polls status on an
 // interval that would otherwise keep Jest from exiting.
@@ -99,7 +116,7 @@ afterEach(() => {
     renderer = undefined
 })
 
-async function startWithStream() {
+async function startWithStream(config: Partial<RecordingConfig> = {}) {
     const onAudioStream = jest.fn<Promise<void>, [AudioDataEvent]>()
     let recorder: UseAudioRecorderState | undefined
     function Harness() {
@@ -110,8 +127,9 @@ async function startWithStream() {
         renderer = TestRenderer.create(React.createElement(Harness))
     })
     await act(async () => {
-        await recorder!.startRecording({ onAudioStream })
+        await recorder!.startRecording({ ...config, onAudioStream })
     })
+    mountedRecorder = recorder
     return onAudioStream
 }
 
@@ -120,6 +138,40 @@ async function emit(...events: AudioEventPayload[]) {
         for (const event of events) {
             await emitAudioEvent!(event)
         }
+    })
+}
+
+const tail = { data: 'QURUUw==', position: 0, eventDataSize: 4, totalSize: 4 }
+
+function nextStartStreamUuid(
+    streamUuid: string,
+    overrides: Partial<StartRecordingResult> = {}
+) {
+    const module = jest.requireMock<{
+        default: { startRecording: jest.Mock }
+    }>('../AudioStudioModule').default
+    const defaultStart = module.startRecording.getMockImplementation()!
+    module.startRecording.mockImplementationOnce(async () => ({
+        ...(await defaultStart()),
+        streamUuid,
+        ...overrides,
+    }))
+}
+
+function nextStopResult(overrides: Partial<AudioRecording>) {
+    const module = jest.requireMock<{
+        default: { stopRecording: jest.Mock }
+    }>('../AudioStudioModule').default
+    const defaultStop = module.stopRecording.getMockImplementation()!
+    module.stopRecording.mockImplementationOnce(async () => ({
+        ...(await defaultStop()),
+        ...overrides,
+    }))
+}
+
+async function stop() {
+    await act(async () => {
+        await mountedRecorder!.stopRecording()
     })
 }
 
@@ -176,6 +228,114 @@ describe('useAudioRecorder native audio events', () => {
         expect(event.compression).toMatchObject({ data: 'QURUUw==', size: 4 })
     })
 
+    it("delivers a named take's only chunk when it arrives after stop resolves", async () => {
+        // Native returns the take's stream id at start; a named iOS take has one too.
+        nextStartStreamUuid('take-1')
+        const onAudioStream = await startWithStream()
+        await stop()
+
+        await emit(
+            audioEvent({
+                encoded: 'AAAA',
+                deltaSize: 3,
+                streamUuid: 'take-1',
+                compression: tail,
+            }),
+            audioEvent({ encoded: 'AAAA', deltaSize: 3, streamUuid: 'other' })
+        )
+
+        expect(onAudioStream).toHaveBeenCalledTimes(1)
+        expect(onAudioStream.mock.calls[0][0].compression).toMatchObject({
+            data: 'QURUUw==',
+            format: 'aac',
+        })
+    })
+
+    it("sends an old take's late chunk to that take, not to the next one", async () => {
+        nextStartStreamUuid('take-1')
+        const first = await startWithStream()
+        await stop()
+        nextStartStreamUuid('take-2', {
+            compression: {
+                compressedFileUri: 'file:///second.opus',
+                mimeType: 'audio/opus',
+                bitrate: 32000,
+                format: 'opus',
+                size: 0,
+            },
+        })
+        const second = jest.fn<Promise<void>, [AudioDataEvent]>()
+        await act(async () => {
+            await mountedRecorder!.startRecording({ onAudioStream: second })
+        })
+
+        // Each take has its own PCM bytes and compressed bytes.
+        await emit(
+            audioEvent({
+                encoded: 'AQID',
+                deltaSize: 3,
+                position: 7,
+                streamUuid: 'take-1',
+                compression: { ...tail, data: 'T0xE' },
+            }),
+            audioEvent({
+                encoded: 'BAUG',
+                deltaSize: 3,
+                position: 0,
+                streamUuid: 'take-2',
+                compression: { ...tail, data: 'TkVX' },
+            })
+        )
+
+        expect(first).toHaveBeenCalledTimes(1)
+        expect(first.mock.calls[0][0]).toMatchObject({
+            data: 'AQID',
+            position: 7,
+            compression: { data: 'T0xE', format: 'aac', bitrate: 128000 },
+        })
+        expect(second).toHaveBeenCalledTimes(1)
+        expect(second.mock.calls[0][0]).toMatchObject({
+            data: 'BAUG',
+            position: 0,
+            compression: { data: 'TkVX', format: 'opus', bitrate: 32000 },
+        })
+    })
+
+    it("delivers a take's only chunk after the stop when it writes no file", async () => {
+        // Streaming only: no primary or compressed file, but still a stream id.
+        // What iOS returns for a take with primary and compressed output disabled.
+        nextStartStreamUuid('stream-only', {
+            fileUri: '',
+            mimeType: 'audio/wav',
+            compression: undefined,
+        })
+        nextStopResult({
+            fileUri: '',
+            filename: 'stream-only',
+            size: 6,
+            compression: undefined,
+        })
+        const onAudioStream = await startWithStream({
+            output: {
+                primary: { enabled: false },
+                compressed: { enabled: false },
+            },
+        })
+        await stop()
+
+        await emit(
+            audioEvent({
+                fileUri: '',
+                encoded: 'AQID',
+                deltaSize: 3,
+                streamUuid: 'stream-only',
+            })
+        )
+
+        expect(onAudioStream).toHaveBeenCalledTimes(1)
+        expect(onAudioStream.mock.calls[0][0]).toMatchObject({ data: 'AQID' })
+    })
+
     it('still drops an event with neither PCM nor compressed bytes', async () => {
         const onAudioStream = await startWithStream()
 
@@ -215,6 +375,18 @@ describe('useAudioRecorder web audio events', () => {
         const event = onAudioStream.mock.calls[0][0]
         expect(event.eventDataSize).toBe(0)
         expect(event.compression).toMatchObject({ data: blob, size: 4 })
+    })
+
+    it('does not route a chunk that arrives after the stop on web', async () => {
+        // Web emits its last chunk before the stop resolves, and its stream id
+        // comes from the filename, so a same-name retake could match.
+        const onAudioStream = await startWithStream()
+        await emit(audioEvent({ buffer: new Float32Array(4), deltaSize: 4 }))
+        await stop()
+
+        await emit(audioEvent({ buffer: new Float32Array(4), deltaSize: 4 }))
+
+        expect(onAudioStream).toHaveBeenCalledTimes(1)
     })
 
     it('still drops an empty PCM buffer without compressed bytes', async () => {

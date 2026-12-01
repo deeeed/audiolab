@@ -8,7 +8,7 @@
 
 > **useAudioRecorder**(`__namedParameters?`): `UseAudioRecorderState`
 
-Defined in: [src/useAudioRecorder.tsx:203](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/useAudioRecorder.tsx#L203)
+Defined in: [src/useAudioRecorder.tsx:234](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/useAudioRecorder.tsx#L234)
 
 ## Parameters
 

@@ -5136,13 +5136,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@farmslot/adapter-rn@npm:0.29.2":
-  version: 0.29.2
-  resolution: "@farmslot/adapter-rn@npm:0.29.2"
+"@farmslot/adapter-rn@npm:0.31.40":
+  version: 0.31.40
+  resolution: "@farmslot/adapter-rn@npm:0.31.40"
   dependencies:
-    "@farmslot/agent-runtime": "npm:0.39.8"
-    "@farmslot/protocol": "npm:0.74.0"
-    "@farmslot/recipe-runner": "npm:0.46.2"
+    "@farmslot/agent-runtime": "npm:0.51.7"
+    "@farmslot/protocol": "npm:0.92.6"
+    "@farmslot/recipe-runner": "npm:0.52.8"
     pngjs: "npm:^7.0.0"
     ws: "npm:^8.18.0"
   peerDependencies:
@@ -5161,72 +5161,64 @@ __metadata:
       optional: true
   bin:
     farmslot-adapter-rn: ./bin/farmslot-adapter-rn.mjs
-  checksum: 10/7cd64667d767185cfae24148da4de5174720b65de9fa9a020617df2d97c9cbabd2ae4a56678ce95edead2511c299c6c4f988e9900003c0c27b7486f55fbb0b03
+  checksum: 10/3cf246b05e61fc7e260b9978c0a545bf8e759d0e9752522b5b0fd828ef3f974a865a2d283ed9132710b7aef4b916a71b74fd1ae4aa6868acb0359998a49b46b2
   languageName: node
   linkType: hard
 
-"@farmslot/adapter-sdk@npm:0.25.2":
-  version: 0.25.2
-  resolution: "@farmslot/adapter-sdk@npm:0.25.2"
+"@farmslot/adapter-sdk@npm:0.31.5":
+  version: 0.31.5
+  resolution: "@farmslot/adapter-sdk@npm:0.31.5"
   dependencies:
-    "@farmslot/protocol": "npm:0.74.0"
-    "@farmslot/recipe-runner": "npm:0.46.2"
+    "@farmslot/protocol": "npm:0.92.6"
+    "@farmslot/recipe-runner": "npm:0.52.8"
     "@noble/hashes": "npm:^1.8.0"
-  checksum: 10/de4f14f5f5a70cac86e4e1660bfb35032492908e9cdd8f34f9d70b71f6340e461142e3a3c5f95b01d768bcb078270c54d8c703b57d2ddfeac0fe7d1460194f0b
+  checksum: 10/3fb25ef52288c44ba6170593773ccdef95a48f653bff04fd9b14366fe9555d96a1a46dda61d87eafe2cdf2fcf4f04a9487b7105b670b2cb05ac12d3fe223e24c
   languageName: node
   linkType: hard
 
-"@farmslot/agent-runtime@npm:0.39.8":
-  version: 0.39.8
-  resolution: "@farmslot/agent-runtime@npm:0.39.8"
+"@farmslot/agent-runtime@npm:0.51.7":
+  version: 0.51.7
+  resolution: "@farmslot/agent-runtime@npm:0.51.7"
   dependencies:
-    "@farmslot/adapter-sdk": "npm:0.25.2"
-    "@farmslot/protocol": "npm:0.74.0"
+    "@farmslot/adapter-sdk": "npm:0.31.5"
+    "@farmslot/protocol": "npm:0.92.6"
   bin:
     farmslot-agent: ./bin/farmslot-agent.mjs
-  checksum: 10/b7dbdb685fd892b6545481266a398800f50c7546fceb8152491e62922c5f87517a2ec0fd85c3568e1b334c9ef4b90f100e65e87c3b8e99623db20941d532fae7
+  checksum: 10/1e311c916b0273e866203e89b0cf064ffe27da95d7efd694fcb97044bb4b773c8e6cbb3c71ff33990bfd3787bb594cdb9ef1c168fb460928cfe34800019dc183
   languageName: node
   linkType: hard
 
-"@farmslot/protocol@npm:0.73.1":
-  version: 0.73.1
-  resolution: "@farmslot/protocol@npm:0.73.1"
+"@farmslot/protocol@npm:0.92.6":
+  version: 0.92.6
+  resolution: "@farmslot/protocol@npm:0.92.6"
   dependencies:
     "@noble/hashes": "npm:1.4.0"
-  checksum: 10/b34e5999a091d83f73218e01a40991415b51884541912e2593cc7cc084888a11e99b3df3258221d05296ce93a64fa12ccb1cf3cb7024eac5a761bacf8c282f21
+    diff: "npm:^9.0.0"
+  checksum: 10/403a6a89738be2228199044ab564faab8968284ee39d593de809581eae1ad8ce666772aada0b2e2d0d900c3407619c8a1bc4bf7120a803dafc7628d9944dc852
   languageName: node
   linkType: hard
 
-"@farmslot/protocol@npm:0.74.0":
-  version: 0.74.0
-  resolution: "@farmslot/protocol@npm:0.74.0"
+"@farmslot/recipe-cli@npm:0.35.38":
+  version: 0.35.38
+  resolution: "@farmslot/recipe-cli@npm:0.35.38"
   dependencies:
-    "@noble/hashes": "npm:1.4.0"
-  checksum: 10/34926f215561f56c5c2a4026019f874af92ff3e9a00bf2c4a61fd411efe199f9d8a88870ac5e37a6067569f8252be1d0da5a13bef89351b5bbb7f5aea3247ce0
-  languageName: node
-  linkType: hard
-
-"@farmslot/recipe-cli@npm:0.32.1":
-  version: 0.32.1
-  resolution: "@farmslot/recipe-cli@npm:0.32.1"
-  dependencies:
-    "@farmslot/adapter-sdk": "npm:0.25.2"
-    "@farmslot/agent-runtime": "npm:0.39.8"
-    "@farmslot/protocol": "npm:0.74.0"
-    "@farmslot/recipe-runner": "npm:0.46.2"
+    "@farmslot/adapter-sdk": "npm:0.31.5"
+    "@farmslot/agent-runtime": "npm:0.51.7"
+    "@farmslot/protocol": "npm:0.92.6"
+    "@farmslot/recipe-runner": "npm:0.52.8"
     commander: "npm:^12.0.0"
     es-module-lexer: "npm:2.3.1"
     esbuild: "npm:0.28.1"
     semver: "npm:^7.7.3"
-  checksum: 10/9848ab6023f42c67e98ec4db83117cf329b5f89514263c45b8668d9a33087009a4200aa267da632327902569fc19df7acc522ce1b073187afff7a8c8183b7df0
+  checksum: 10/b1add0935a7d73db806701288c192cea2c30e436485bac0f36531c95f3db1b445ee46420e78ff2199856c9d7a17dd2d8907fbd8e7c4a7603684c26de60dbefb9
   languageName: node
   linkType: hard
 
-"@farmslot/recipe-runner@npm:0.46.2":
-  version: 0.46.2
-  resolution: "@farmslot/recipe-runner@npm:0.46.2"
+"@farmslot/recipe-runner@npm:0.52.8":
+  version: 0.52.8
+  resolution: "@farmslot/recipe-runner@npm:0.52.8"
   dependencies:
-    "@farmslot/protocol": "npm:0.73.1"
+    "@farmslot/protocol": "npm:0.92.6"
     "@jsquash/webp": "npm:^1.5.0"
     commander: "npm:^12.0.0"
     pngjs: "npm:^7.0.0"
@@ -5234,7 +5226,7 @@ __metadata:
     ws: "npm:^8.18.0"
   bin:
     farmslot-visual-review: ./bin/farmslot-visual-review.mjs
-  checksum: 10/edb315f758459c230e3bc59510ab1809fce59c8da1546606b2f4afcab84219622926d5f07df043a18eecc12e7327003e3d2cfaa984b370354f08b5baca6a41da
+  checksum: 10/7c526781829600e54ccb61df44218513b0911a69298345ca90f13fdbb3c7bc59fb883056de5881abeae41f5f3d76d667578ca59effe75bf7574fc008ac4c4d31
   languageName: node
   linkType: hard
 
@@ -8692,10 +8684,10 @@ __metadata:
     typedoc-plugin-markdown: "npm:~4.11.0"
     typescript: "npm:~6.0.3"
   peerDependencies:
-    "@expo/config-plugins": ">=7.0.0"
-    expo: ">=52.0.0"
-    react: "*"
-    react-native: "*"
+    "@expo/config-plugins": ">=58.0.0"
+    expo: ">=58.0.0"
+    react: ">=19.3.0"
+    react-native: ">=0.88.0"
   languageName: unknown
   linkType: soft
 
@@ -8780,10 +8772,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@siteed/audiolab-agentic@workspace:scripts/agentic"
   dependencies:
-    "@farmslot/adapter-rn": "npm:0.29.2"
-    "@farmslot/adapter-sdk": "npm:0.25.2"
-    "@farmslot/recipe-cli": "npm:0.32.1"
-    "@farmslot/recipe-runner": "npm:0.46.2"
+    "@farmslot/adapter-rn": "npm:0.31.40"
+    "@farmslot/adapter-sdk": "npm:0.31.5"
+    "@farmslot/recipe-cli": "npm:0.35.38"
+    "@farmslot/recipe-runner": "npm:0.52.8"
     pngjs: "npm:^7.0.0"
   languageName: unknown
   linkType: soft
@@ -17350,6 +17342,13 @@ __metadata:
   version: 4.0.2
   resolution: "diff@npm:4.0.2"
   checksum: 10/ec09ec2101934ca5966355a229d77afcad5911c92e2a77413efda5455636c4cf2ce84057e2d7715227a2eeeda04255b849bd3ae3a4dd22eb22e86e76456df069
+  languageName: node
+  linkType: hard
+
+"diff@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "diff@npm:9.0.0"
+  checksum: 10/f8b5e38a6a7ec73d1850ccb7ff19cda1d02502dc0f2c562ada0f40d7211bfb3075c2f3742104619a1f8f47ae333d48a6c77bffb080a2df900db36935080ea4fb
   languageName: node
   linkType: hard
 

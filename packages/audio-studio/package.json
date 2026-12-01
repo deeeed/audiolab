@@ -1,6 +1,6 @@
 {
     "name": "@siteed/audio-studio",
-    "version": "4.0.0-beta.1",
+    "version": "4.0.0",
     "description": "Comprehensive audio processing library for React Native and Expo with recording, analysis, visualization, and streaming capabilities across iOS, Android, and web",
     "license": "MIT",
     "type": "commonjs",
@@ -81,6 +81,8 @@
         "!**/__fixtures__",
         "!**/__mocks__",
         "!**/__typetests__",
+        "!**/*.test.*",
+        "!ios/ISSUE_IOS.md",
         "!**/.*"
     ],
     "scripts": {
@@ -104,7 +106,7 @@
         "test:ios": "xcodebuild test -scheme AudioStudio-Package -destination \"platform=iOS Simulator,name=${IOS_SIMULATOR:-audiolab-1}\"",
         "test:coverage": "cd ../../apps/playground/android && ./gradlew :siteed-audio-studio:jacocoTestReport",
         "typecheck": "tsc --noEmit && tsc -p tsconfig.typetests.json && tsc -p tsconfig.tests.json",
-        "docgen": "typedoc src/index.ts --plugin typedoc-plugin-markdown --readme none --out ../../documentation_site/docs/api-reference/API && node ../../scripts/escape-mdx-generics.js ../../documentation_site/docs/api-reference",
+        "docgen": "typedoc src/index.ts --plugin typedoc-plugin-markdown --readme none --sourceLinkTemplate \"https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%40${npm_package_version}/{path}#L{line}\" --out ../../documentation_site/docs/api-reference/API && node ../../scripts/escape-mdx-generics.js ../../documentation_site/docs/api-reference",
         "prepare": "yarn build && node -e \"require('fs').renameSync('./plugin/build/index.d.ts', './plugin/build/index.d.cts')\"",
         "prepublishOnly.disabled": "expo-module prepublishOnly",
         "expo-module": "expo-module",
@@ -159,10 +161,10 @@
         "typescript": "~6.0.3"
     },
     "peerDependencies": {
-        "@expo/config-plugins": ">=7.0.0",
-        "expo": ">=52.0.0",
-        "react": "*",
-        "react-native": "*"
+        "@expo/config-plugins": ">=58.0.0",
+        "expo": ">=58.0.0",
+        "react": ">=19.3.0",
+        "react-native": ">=0.88.0"
     },
     "publishConfig": {
         "access": "public",

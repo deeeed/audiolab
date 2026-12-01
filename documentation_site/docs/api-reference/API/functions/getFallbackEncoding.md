@@ -8,7 +8,7 @@
 
 > **getFallbackEncoding**(`requestedEncoding`): [`EncodingType`](../type-aliases/EncodingType.md)
 
-Defined in: [src/constants/platformLimitations.ts:65](https://github.com/deeeed/audiolab/blob/c729585a5bba4d56b2e225795b3b4e8fe3e3cdfe/packages/audio-studio/src/constants/platformLimitations.ts#L65)
+Defined in: [src/constants/platformLimitations.ts:65](https://github.com/deeeed/audiolab/blob/%40siteed%2Faudio-studio%404.0.0/packages/audio-studio/src/constants/platformLimitations.ts#L65)
 
 Get a fallback encoding if the requested one is not supported
 

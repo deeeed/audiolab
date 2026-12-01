@@ -195,14 +195,15 @@ const analysis = await extractAudioAnalysis({
 // Lightweight waveform for visualization
 const preview = await extractPreview({
     fileUri: 'path/to/recording.wav',
-    pointsPerSecond: 50,
+    numberOfPoints: 100,
 })
 
 // Mel spectrogram for ML
 const mel = await extractMelSpectrogram({
     fileUri: 'path/to/recording.wav',
-    nMels: 40,
+    windowSizeMs: 25,
     hopLengthMs: 10,
+    nMels: 40,
 })
 
 // Trim audio

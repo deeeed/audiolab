@@ -1014,6 +1014,10 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         }
 
         recordingSettings = settings
+        // Every take gets its own stream id here, named, unnamed or with no file at all:
+        // events carry it, and the hook uses it to route a chunk that reaches JS after
+        // the stop. An unnamed file output replaces it below with its filename's UUID.
+        recordingUUID = UUID()
 
         // Check for active call using the new method
         if isPhoneCallActive() {
@@ -2410,7 +2414,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         // appends still queued, so the reported size matches the bytes on disk.
         //
         // This is a bounded write (a seek plus WAV_HEADER_SIZE bytes at the head of
-        // the file), not a re-encode. State teardown below stays asynchronous.
+        // the file), not a re-encode.
         var finalWavFileSize = capturedWavFileSize
         var degradedPrimary: String?
         var primaryUnusable = false
@@ -2531,30 +2535,27 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             compression: compression
         )
 
-        // Remaining state teardown stays asynchronous after returning result
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            guard let self = self else { return }
-            
-            // Cleanup
-            self.recordingSettings = nil
-            self.startTime = nil
-            self.totalPausedDuration = 0
-            self.currentPauseStart = nil
-            self.lastEmissionTime = nil
-            self.lastEmissionTimeAnalysis = nil
-            self.lastEmittedSize = 0
-            self.lastEmittedSizeAnalysis = 0
-            self.lastEmittedCompressedSize = 0
-            self.resetAccumulated()
-            self.recordingUUID = nil
-            self.totalDataSize = 0
-            self.cachedWavFileSize = 0
-            self.cachedCompressedFileSize = 0
-            self.recordingFileURL = nil
-            self.compressedFileURL = nil
-            self.fileHandle = nil
-        }
-        
+        // Reset this take's state before the stop returns. Done later on another queue,
+        // it could run after the next take's prepare and wipe that take's settings, id,
+        // buffers and file handle.
+        recordingSettings = nil
+        startTime = nil
+        totalPausedDuration = 0
+        currentPauseStart = nil
+        lastEmissionTime = nil
+        lastEmissionTimeAnalysis = nil
+        lastEmittedSize = 0
+        lastEmittedSizeAnalysis = 0
+        lastEmittedCompressedSize = 0
+        resetAccumulated()
+        recordingUUID = nil
+        totalDataSize = 0
+        cachedWavFileSize = 0
+        cachedCompressedFileSize = 0
+        recordingFileURL = nil
+        compressedFileURL = nil
+        fileHandle = nil
+
         stopping = false
 
         // A primary WAV too short to hold a header, or one that could not be trimmed to
@@ -2895,44 +2896,6 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         }
         
         Logger.debug("AudioStreamManager", "Audio session configured with category: \(category), mode: \(mode), options: \(options)")
-    }
-}
-
-internal struct AutoResumePolicy {
-    /// Auto-resume only when a system interruption caused the pause.
-    /// User-initiated pauses must remain paused after the interruption ends.
-    static func shouldAutoResume(
-        autoResumeAfterInterruption: Bool,
-        isRecording: Bool,
-        isPaused: Bool,
-        pausedBySystemInterruption: Bool
-    ) -> Bool {
-        return autoResumeAfterInterruption &&
-            isRecording &&
-            isPaused &&
-            pausedBySystemInterruption
-    }
-}
-
-internal struct InterruptionOptionsPolicy {
-    static func options(from userInfo: [AnyHashable: Any]) -> AVAudioSession.InterruptionOptions {
-        guard let optionsValue = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt else {
-            // Some background call-decline paths omit this key. Treat it as
-            // "no explicit shouldResume hint" instead of skipping ended
-            // handling entirely.
-            return []
-        }
-
-        return AVAudioSession.InterruptionOptions(rawValue: optionsValue)
-    }
-}
-
-internal struct AudioTapInstallPolicy {
-    static func shouldInstallTap(
-        channelCount: AVAudioChannelCount,
-        sampleRate: Double
-    ) -> Bool {
-        channelCount > 0 && sampleRate > 0
     }
 }
 

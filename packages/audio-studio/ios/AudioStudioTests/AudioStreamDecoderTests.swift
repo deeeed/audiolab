@@ -16,7 +16,8 @@ final class AudioStreamDecoderTests: XCTestCase {
 
     func testSafeFloatToInt16ClampsOutOfRange() {
         XCTAssertEqual(safeFloatToInt16(2.0), Int16.max)
-        XCTAssertEqual(safeFloatToInt16(-2.0), Int16.min)
+        // Scaling is symmetric (see the unity test below), so the floor is -Int16.max.
+        XCTAssertEqual(safeFloatToInt16(-2.0), -Int16.max)
         XCTAssertEqual(safeFloatToInt16(0.0), 0)
     }
 
@@ -36,7 +37,7 @@ final class AudioStreamDecoderTests: XCTestCase {
 
     func testSafeFloatToInt32ClampsOutOfRange() {
         XCTAssertEqual(safeFloatToInt32(5.0), Int32.max)
-        XCTAssertEqual(safeFloatToInt32(-5.0), Int32.min)
+        XCTAssertEqual(safeFloatToInt32(-5.0), -Int32.max)
     }
 
     // MARK: - Decoder option bounds
@@ -68,6 +69,7 @@ final class AudioStreamDecoderTests: XCTestCase {
         var completePayload: [String: Any]?
         var errorPayload: [String: Any]?
         let done = XCTestExpectation(description: "decoder terminal event")
+        let failed = XCTestExpectation(description: "decoder error")
 
         func streamDecoder(_ decoder: AudioStreamDecoder, didEmitChunk payload: [String: Any]) {
             chunks.append(payload)
@@ -84,7 +86,8 @@ final class AudioStreamDecoderTests: XCTestCase {
         }
         func streamDecoder(_ decoder: AudioStreamDecoder, didFailWith payload: [String: Any]) {
             errorPayload = payload
-            // Some flows emit an error then a complete; let complete fulfill.
+            failed.fulfill()
+            // Some flows emit an error then a complete; let complete fulfill done.
         }
     }
 
@@ -112,7 +115,16 @@ final class AudioStreamDecoderTests: XCTestCase {
         return url
     }
 
+    // A real AVFoundation decode. Its first AudioToolbox use takes about 8 s on a cold
+    // simulator, over the default suite's per-test budget, so it runs only on request:
+    //   TEST_RUNNER_AUDIOSTUDIO_DECODER_INTEGRATION=1 npm run test:ios
+    // (xcodebuild passes TEST_RUNNER_-prefixed variables to the test process without
+    // the prefix).
     func testDecoderEmitsChunksForTinyWav() throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["AUDIOSTUDIO_DECODER_INTEGRATION"] == "1",
+            "Set AUDIOSTUDIO_DECODER_INTEGRATION=1 to run the real decode"
+        )
         let url = try makeTinyWav()
         defer { try? FileManager.default.removeItem(at: url) }
 
@@ -133,7 +145,8 @@ final class AudioStreamDecoderTests: XCTestCase {
         decoder.delegate = delegate
         decoder.start()
 
-        wait(for: [delegate.done], timeout: 3.0)
+        // A bound on a hang, not the expected time (0.1 s warm, 8 s cold on CI).
+        wait(for: [delegate.done], timeout: 30.0)
         XCTAssertNil(delegate.errorPayload)
         XCTAssertFalse(delegate.chunks.isEmpty)
         XCTAssertEqual(delegate.chunks.last?["isFinal"] as? Bool, true)
@@ -159,14 +172,8 @@ final class AudioStreamDecoderTests: XCTestCase {
         let decoder = AudioStreamDecoder(options: opts)
         decoder.delegate = delegate
         decoder.start()
-        // Error path never calls complete, so wait directly on the error.
-        let exp = XCTestExpectation(description: "error received")
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
-            if delegate.errorPayload != nil {
-                exp.fulfill()
-            }
-        }
-        wait(for: [exp], timeout: 2.0)
+        // The error path never calls complete, so wait on the error itself.
+        wait(for: [delegate.failed], timeout: 2.0)
         XCTAssertEqual(delegate.errorPayload?["code"] as? String, "ERR_AUDIO_STREAM_FILE_NOT_FOUND")
         XCTAssertEqual(delegate.errorPayload?["requestId"] as? String, "missing")
     }

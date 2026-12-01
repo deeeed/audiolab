@@ -1,0 +1,565 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "audio-studio 4.0.0 web validation",
+  "description": "Proves the 4.0.0 web changes in a browser: compressed onAudioStream chunks join into the saved file byte for byte, a MediaRecorder that never stops is reported through the recording error event on auto-stop, and ranges past the end of the audio stop at the last sample or reject with their cause.",
+  "proofTargets": [
+    {
+      "id": "stream-web",
+      "claim": "Opus chunks delivered to onAudioStream join into the returned compressed file byte for byte, with and without the WAV output."
+    },
+    {
+      "id": "deadline",
+      "claim": "When MediaRecorder never stops, an auto-stop raises exactly one recording error event. With WAV output the returned WAV decodes as mono 16-bit PCM at 44,100 Hz with at least the 2 s recorded and nonzero samples, and no compressed file is returned; with compressed output only, no recording is returned."
+    },
+    {
+      "id": "ranges",
+      "claim": "A range past the end of the audio stops at the last sample (trim 1-20 s of the 11 s sample gives 10,000 ms); a start past the end and an empty range reject with their own causes."
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "playground.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "intent": "The playground is running with the agentic bridge.",
+        "next": "record-tab"
+      },
+      "record-tab": {
+        "action": "ui.navigate",
+        "path": "/(tabs)/record",
+        "intent": "Open the recorder, which mounts the bridge's recorder.",
+        "next": "web-both-fire"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      },
+      "web-both-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: a 3 s WAV + Opus recording's stream equals its compressed file",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 3, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": true}, \"compressed\": {\"enabled\": true, \"format\": \"opus\", \"bitrate\": 64000}}}}))",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
+        },
+        "next": "web-both-wait"
+      },
+      "web-both-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: a 3 s WAV + Opus recording's stream equals its compressed file",
+        "expression": "(function () { var id = '{{outputs.web-both-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "streamMatchesFile"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "web-both-assert"
+      },
+      "web-both-assert": {
+        "action": "assert_output",
+        "source": "web-both-wait",
+        "intent": "a 3 s WAV + Opus recording's stream equals its compressed file",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.identical",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "path": "$.result.truncated",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.fileBytes",
+              "operator": "gt",
+              "value": 10000
+            }
+          ]
+        },
+        "proves": [
+          "stream-web"
+        ],
+        "next": "web-compressed-only-fire"
+      },
+      "web-compressed-only-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: a 3 s Opus-only recording's stream equals its file",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testStreamMatchesFile({\"seconds\": 3, \"recording\": {\"sampleRate\": 44100, \"channels\": 1, \"interval\": 500, \"keepAwake\": false, \"output\": {\"primary\": {\"enabled\": false}, \"compressed\": {\"enabled\": true, \"format\": \"opus\", \"bitrate\": 64000}}}}))",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
+        },
+        "next": "web-compressed-only-wait"
+      },
+      "web-compressed-only-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: a 3 s Opus-only recording's stream equals its file",
+        "expression": "(function () { var id = '{{outputs.web-compressed-only-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "streamMatchesFile"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "web-compressed-only-assert"
+      },
+      "web-compressed-only-assert": {
+        "action": "assert_output",
+        "source": "web-compressed-only-wait",
+        "intent": "a 3 s Opus-only recording's stream equals its file",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.identical",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "path": "$.result.truncated",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.fileBytes",
+              "operator": "gt",
+              "value": 10000
+            }
+          ]
+        },
+        "proves": [
+          "stream-web"
+        ],
+        "next": "deadline-only-fire"
+      },
+      "deadline-only-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: auto-stop with a hung MediaRecorder and compressed output only",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testWebStopDeadline({primary:false}))",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
+        },
+        "next": "deadline-only-wait"
+      },
+      "deadline-only-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: auto-stop with a hung MediaRecorder and compressed output only",
+        "expression": "(function () { var id = '{{outputs.deadline-only-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "webStopDeadline"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "deadline-only-assert"
+      },
+      "deadline-only-assert": {
+        "action": "assert_output",
+        "source": "deadline-only-wait",
+        "intent": "auto-stop with a hung MediaRecorder and compressed output only",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.isRecording",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.errorCount",
+              "operator": "eq",
+              "value": 1
+            },
+            {
+              "path": "$.result.errors[0]",
+              "operator": "eq",
+              "value": "The compressed recording could not be finalized: MediaRecorder did not stop"
+            },
+            {
+              "path": "$.result.recordingReturned",
+              "operator": "eq",
+              "value": false
+            }
+          ]
+        },
+        "proves": [
+          "deadline"
+        ],
+        "next": "deadline-both-fire"
+      },
+      "deadline-both-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: auto-stop with a hung MediaRecorder and WAV + compressed output",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testWebStopDeadline({primary:true}))",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "pending"
+            },
+            {
+              "operator": "not_null",
+              "field": "context.runId"
+            }
+          ]
+        },
+        "next": "deadline-both-wait"
+      },
+      "deadline-both-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: auto-stop with a hung MediaRecorder and WAV + compressed output",
+        "expression": "(function () { var id = '{{outputs.deadline-both-fire.context.runId}}'; var r = globalThis.__AGENTIC__.getValidationResult(id) || { status: 'missing' }; return JSON.stringify(Object.assign({}, r, { mine: !!(r.context && r.context.runId === id) })); })()",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "mine",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "webStopDeadline"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "deadline-both-assert"
+      },
+      "deadline-both-assert": {
+        "action": "assert_output",
+        "source": "deadline-both-wait",
+        "intent": "auto-stop with a hung MediaRecorder and WAV + compressed output",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.isRecording",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.errorCount",
+              "operator": "eq",
+              "value": 1
+            },
+            {
+              "path": "$.result.errors[0]",
+              "operator": "eq",
+              "value": "The compressed recording could not be finalized: MediaRecorder did not stop"
+            },
+            {
+              "path": "$.result.lastRecordingMimeType",
+              "operator": "eq",
+              "value": "audio/wav"
+            },
+            {
+              "path": "$.result.lastRecordingHasCompression",
+              "operator": "eq",
+              "value": false
+            },
+            {
+              "path": "$.result.wav.sampleRate",
+              "operator": "eq",
+              "value": 44100
+            },
+            {
+              "path": "$.result.wav.samples",
+              "operator": "gte",
+              "value": 88200
+            },
+            {
+              "path": "$.result.wav.nonzeroSamples",
+              "operator": "gt",
+              "value": 0
+            }
+          ]
+        },
+        "proves": [
+          "deadline"
+        ],
+        "next": "trim-past-end-fire"
+      },
+      "trim-past-end-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: trim 1-20 s of the 11 s sample",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTrimAudioWith({mode:'single',startTimeMs:1000,endTimeMs:20000,outputFormat:{format:'wav'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "trim-past-end-wait"
+      },
+      "trim-past-end-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: trim 1-20 s of the 11 s sample",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "trimAudioWith"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "trim-past-end-assert"
+      },
+      "trim-past-end-assert": {
+        "action": "assert_output",
+        "source": "trim-past-end-wait",
+        "intent": "trim 1-20 s of the 11 s sample",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "success"
+            },
+            {
+              "path": "$.result.durationMs",
+              "operator": "eq",
+              "value": 10000
+            }
+          ]
+        },
+        "proves": [
+          "ranges"
+        ],
+        "next": "trim-start-past-end-fire"
+      },
+      "trim-start-past-end-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: trim 12-13 s of the 11 s sample",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTrimAudioWith({mode:'single',startTimeMs:12000,endTimeMs:13000,outputFormat:{format:'wav'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "trim-start-past-end-wait"
+      },
+      "trim-start-past-end-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: trim 12-13 s of the 11 s sample",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "trimAudioWith"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "trim-start-past-end-assert"
+      },
+      "trim-start-past-end-assert": {
+        "action": "assert_output",
+        "source": "trim-start-past-end-wait",
+        "intent": "trim 12-13 s of the 11 s sample",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "error"
+            },
+            {
+              "path": "$.error",
+              "operator": "contains",
+              "value": "The range starts at or past the end of the audio"
+            }
+          ]
+        },
+        "proves": [
+          "ranges"
+        ],
+        "next": "trim-empty-fire"
+      },
+      "trim-empty-fire": {
+        "action": "audiolab.query",
+        "intent": "Start: trim an empty 5-5 s range",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTrimAudioWith({mode:'single',startTimeMs:5000,endTimeMs:5000,outputFormat:{format:'wav'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "trim-empty-wait"
+      },
+      "trim-empty-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for: trim an empty 5-5 s range",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "trimAudioWith"
+            },
+            {
+              "operator": "matches",
+              "field": "status",
+              "value": "^(success|error)$"
+            }
+          ]
+        },
+        "next": "trim-empty-assert"
+      },
+      "trim-empty-assert": {
+        "action": "assert_output",
+        "source": "trim-empty-wait",
+        "intent": "trim an empty 5-5 s range",
+        "assert": {
+          "all": [
+            {
+              "path": "$.status",
+              "operator": "eq",
+              "value": "error"
+            },
+            {
+              "path": "$.error",
+              "operator": "contains",
+              "value": "The range is empty or ends before it starts"
+            }
+          ]
+        },
+        "proves": [
+          "ranges"
+        ],
+        "next": "done"
+      }
+    }
+  }
+}

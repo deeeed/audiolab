@@ -1,111 +1,165 @@
 #!/bin/bash
-set -e
+# Publishes the version already in package.json from a reviewed commit, then tags that
+# commit. The version bump and CHANGELOG land first in a reviewed PR; see RELEASING.md.
+# This script never edits, commits or pushes anything but the tag.
+#
+# Usage: publish.sh [--branch <name>] [--dist-tag <tag>] [--push-tag]
+#   --branch    release from origin/release/audio-studio-* instead of origin/main
+#   --dist-tag  npm dist-tag; required with --branch, else latest (beta for a prerelease)
+#   --push-tag  recovery: npm has the version but the tag never reached origin. Pushes
+#               the local tag once npm's tarball matches the one it recorded.
+set -euo pipefail
 
-# Define color codes
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+RED='\033[0;31m'
+NC='\033[0m'
 
-# Get absolute path of script directory
+die() {
+    echo -e "${RED}$1${NC}" >&2
+    exit 1
+}
+
+branch=main
+dist_tag=
+push_tag_only=false
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --branch) branch="${2:?--branch needs a name}"; shift 2 ;;
+        --dist-tag) dist_tag="${2:?--dist-tag needs a name}"; shift 2 ;;
+        --push-tag) push_tag_only=true; shift ;;
+        *) die "Unknown argument: $1" ;;
+    esac
+done
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-echo "Script directory: $SCRIPT_DIR"
 cd "$SCRIPT_DIR"
-echo -e "${BLUE}Changed to script directory: $(pwd)${NC}"
 
-# Cleanup and rebuild first
-echo -e "${YELLOW}Cleaning and rebuilding...${NC}"
-yarn lint --fix
+package=$(node -p "require('./package.json').name")
+version=$(node -p "require('./package.json').version")
+registry=$(node -p "require('./package.json').publishConfig.registry")
+tag="${package}@${version}"
+
+if [[ $branch != main && $branch != release/audio-studio-* ]]; then
+    die "--branch must be a release/audio-studio-* maintenance branch, not ${branch}."
+fi
+
+if [[ -z $dist_tag ]]; then
+    # On a maintenance branch, latest may belong to a newer major; make the caller choose.
+    [[ $branch == main ]] || die "--branch needs an explicit --dist-tag."
+    dist_tag=latest
+    if [[ $version == *-* ]]; then
+        dist_tag=beta
+    fi
+fi
+
+# Prints "published" or "missing"; any other registry failure stops the release.
+npm_state() {
+    local out err
+    err=$(mktemp)
+    if out=$(npm view "${package}@${version}" version --registry "$registry" --"${package%%/*}":registry="$registry" 2>"$err"); then
+        rm -f "$err"
+        [[ -n $out ]] && echo published || echo missing
+    elif grep -q E404 "$err"; then
+        rm -f "$err"
+        echo missing
+    else
+        die "Could not query ${registry} for ${package}@${version}:\n$(cat "$err")"
+    fi
+}
+
+git fetch -q origin "$branch" --tags
+[[ -z $(git status --porcelain) ]] || die "Uncommitted changes. Release from a clean checkout of origin/${branch}."
+head=$(git rev-parse HEAD)
+git merge-base --is-ancestor "$head" "origin/${branch}" || die "HEAD $head is not on origin/${branch}. Merge the release PR first."
+state=$(npm_state)
+
+# The local tag is created before the upload and records the tarball's integrity, so
+# a release npm accepted can always be matched to its commit, even if the client
+# never saw npm's response.
+push_tag() {
+    local local_target recorded published
+    local_target=$(git rev-parse -q --verify "refs/tags/${tag}^{commit}") ||
+        die "No local tag ${tag}. Run --push-tag from the clone that published it."
+    [[ $local_target == "$head" ]] || die "Local tag ${tag} points at ${local_target}, not HEAD ${head}."
+    recorded=$(git tag -l --format='%(contents:subject)' "$tag" | sed -n 's/^integrity //p')
+    # The registry can take a few seconds to serve a version it just accepted.
+    for _ in 1 2 3 4 5 6; do
+        published=$(npm view "${package}@${version}" dist.integrity --registry "$registry" --"${package%%/*}":registry="$registry" 2>/dev/null || true)
+        [[ -n $published ]] && break
+        sleep 5
+    done
+    [[ -n $recorded && $recorded == "$published" ]] ||
+        die "npm's tarball for ${version} (${published}) is not the one tagged locally (${recorded:-none}). Do not push ${tag}."
+    # Called under ||, where set -e is off, so a failed push must return explicitly.
+    git push origin "refs/tags/${tag}" || return 1
+    echo -e "${GREEN}Pushed ${tag}${NC}"
+}
+
+if $push_tag_only; then
+    [[ $state == published ]] || die "${package}@${version} is not on npm; run without --push-tag."
+    git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null && die "Tag ${tag} is already on origin."
+    push_tag
+    exit 0
+fi
+
+if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+    die "Tag ${tag} already exists. If npm has the version, rerun with --push-tag; if not, delete the local tag and rerun."
+fi
+[[ $state == missing ]] || die "${package}@${version} is already on npm."
+
+echo -e "${BLUE}Releasing ${tag} from ${head} (origin/${branch}) with dist-tag '${dist_tag}'${NC}"
+read -r -p "$(echo -e "${YELLOW}Continue? [y/N]: ${NC}")" confirm
+[[ $confirm =~ ^[Yy]$ ]] || exit 1
+
+yarn lint
 yarn clean
 yarn build
 yarn build:plugin
 
-echo -e "${YELLOW}Starting publication process...${NC}"
+# Pack once and publish that file, so the integrity recorded in the tag is the one
+# npm stores.
+pack_dir=$(mktemp -d)
+trap 'rm -rf "$pack_dir"' EXIT
+pack_json=$(npm pack --json --pack-destination "$pack_dir")
+tarball="${pack_dir}/$(node -e 'console.log(JSON.parse(process.argv[1])[0].filename)' "$pack_json")"
+integrity=$(node -e 'console.log(JSON.parse(process.argv[1])[0].integrity)' "$pack_json")
+git tag -a "$tag" "$head" -m "integrity ${integrity}"
 
-# Check for git changes
-if [[ -n $(git status -s) ]]; then
-    echo -e "${YELLOW}Warning: There are uncommitted changes in the repository.${NC}"
-    read -p "$(echo -e ${YELLOW}Do you want to proceed with --no-git-check? [y/N]: ${NC})" skip_git_check
-    if [[ $skip_git_check =~ ^[Yy]$ ]]; then
-        publisher release --no-git-check
-    else
-        echo -e "${BLUE}Please commit or stash your changes before proceeding.${NC}"
-        exit 1
-    fi
-else
-    publisher --debug release
-fi
+retry_hint="--push-tag$( [[ $branch == main ]] || echo " --branch ${branch} --dist-tag ${dist_tag}")"
+# A failed publish may still have reached npm, which can take a while to show it, so
+# the local tag stays: it is the only record of which tarball this was.
+npm publish "$tarball" --tag "$dist_tag" ||
+    die "npm publish failed; npm may or may not have ${version}. The local tag ${tag} is kept.
+  If npm shows ${version} in a few minutes: rerun with ${retry_hint}.
+  If it does not: git tag -d ${tag}, then rerun."
+push_tag || die "Published, but ${tag} was not pushed. Rerun with ${retry_hint} once origin is reachable."
+echo -e "${GREEN}Published and tagged ${tag}${NC}"
 
-# Get new version after bump
-version=$(node -p "require('./package.json').version")
-echo -e "${GREEN}New version: $version${NC}"
+# jsDelivr syncs from npm within about 5 minutes
+echo -e "${BLUE}Verify the WASM CDN URL once it propagates:${NC}"
+echo "  https://cdn.jsdelivr.net/npm/${package}@${version}/prebuilt/wasm/mel-spectrogram.js"
 
-# Print CDN URL for manual verification (jsDelivr syncs from npm within ~5 min)
-WASM_CDN_URL="https://cdn.jsdelivr.net/npm/@siteed/audio-studio@${version}/prebuilt/wasm/mel-spectrogram.js"
-echo -e "${BLUE}WASM CDN URL (verify once propagated): $WASM_CDN_URL${NC}"
-echo -e "${BLUE}GitHub release fallback (attach mel-spectrogram.js as asset):${NC}"
-echo -e "  https://github.com/deeeed/audiolab/releases/download/@siteed/audio-studio@${version}/mel-spectrogram.js"
+# Deploys run from main only: the docs site and apps track the current major.
+[[ $branch == main ]] || exit 0
 
-# Ask about publishing the compatibility shim
-read -p "$(echo -e ${YELLOW}Do you need to publish the deprecated @siteed/expo-audio-studio shim? [y/N]: ${NC})" publish_shim
-if [[ $publish_shim =~ ^[Yy]$ ]]; then
-    echo -e "${YELLOW}Publishing compatibility shim @siteed/expo-audio-studio...${NC}"
-    cd "$SCRIPT_DIR/../../packages/expo-audio-studio"
-    # Sync shim version to match audio-studio
-    node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json')); p.version='$version'; fs.writeFileSync('package.json', JSON.stringify(p, null, 4));"
-    npm publish --access public
-    npm deprecate "@siteed/expo-audio-studio@$version" "Deprecated: use @siteed/audio-studio instead. This compatibility shim only re-exports @siteed/audio-studio."
-    cd "$SCRIPT_DIR"
-    echo -e "${GREEN}Shim published successfully!${NC}"
-fi
-
-# Ask about generating documentation (default Yes)
-read -p "$(echo -e ${YELLOW}Do you want to generate updated documentation? [Y/n]: ${NC})" generate_docs
-if [[ $generate_docs =~ ^[Nn]$ ]]; then
-    echo -e "${BLUE}Skipping documentation generation${NC}"
-else
-    echo -e "${YELLOW}Generating updated documentation...${NC}"
-    yarn docgen
-
-    # Store the root directory path
-    ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-    
-    cd "$ROOT_DIR/documentation_site"
-
+# The API reference is regenerated and committed in the release PR (yarn docgen);
+# this only rebuilds and deploys the site from main.
+read -r -p "$(echo -e "${YELLOW}Deploy the documentation site? [y/N]: ${NC}")" deploy_docs
+if [[ $deploy_docs =~ ^[Yy]$ ]]; then
+    cd "$SCRIPT_DIR/../../documentation_site"
     yarn build
-    echo -e "${BLUE}Waiting while docs are generated...${NC}"
-    sleep 2
-
     yarn deploy
-    
-    # Change to root directory before git operations
-    cd "$ROOT_DIR"
-    git add "docs" "documentation_site"
-    git commit -m "docs: update api references for v$version"
-    git push
-    
-    # Return to script directory
     cd "$SCRIPT_DIR"
 fi
 
-# Ask about deploying playground app
-read -p "$(echo -e ${YELLOW}Do you want to deploy the playground app? [y/N]: ${NC})" deploy_playground
+read -r -p "$(echo -e "${YELLOW}Deploy the playground app? [y/N]: ${NC}")" deploy_playground
 if [[ $deploy_playground =~ ^[Yy]$ ]]; then
-    echo -e "${BLUE}Publishing playground app...${NC}"
-    cd ../../apps/playground
-    
-    # Use our new interactive deployment script
-    yarn publish
+    (cd "$SCRIPT_DIR/../../apps/playground" && yarn publish)
 fi
 
-# Ask about deploying minimal app
-read -p "$(echo -e ${YELLOW}Do you want to deploy the minimal app? [y/N]: ${NC})" deploy_minimal
+read -r -p "$(echo -e "${YELLOW}Deploy the minimal app? [y/N]: ${NC}")" deploy_minimal
 if [[ $deploy_minimal =~ ^[Yy]$ ]]; then
-    echo -e "${BLUE}Publishing minimal app...${NC}"
-    cd ../minimal
-    
-    # Use our new interactive deployment script
-    yarn publish
+    (cd "$SCRIPT_DIR/../../apps/minimal" && yarn publish)
 fi
-
-echo -e "${GREEN}Publication process completed successfully!${NC}"

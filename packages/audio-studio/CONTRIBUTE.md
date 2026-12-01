@@ -1,4 +1,4 @@
-# Contributing to @siteed/expo-audio-studio
+# Contributing to @siteed/audio-studio
 
 Thank you for your interest in contributing to this library! This document provides comprehensive guidelines for contributing using our **Agentic Framework** for 10x productivity gains.
 
@@ -398,8 +398,8 @@ Test audio files are located in `test-assets/`:
 
 **Android**
 ```bash
-adb logcat -v time | grep "ExpoAudioStudio"        # Module logs
-adb logcat -v time | grep "ExpoAudioStudio" | grep " E "  # Errors only
+adb logcat -v time | grep "AudioStudio:"        # Module logs
+adb logcat -v time | grep "AudioStudio:" | grep " E "  # Errors only
 ```
 
 **iOS**
@@ -615,8 +615,8 @@ Semantic versioning is used:
 
 3. **Release**
    ```bash
-   yarn release:prepare
-   yarn release:publish
+   # Version bump and CHANGELOG land first in a reviewed PR; see RELEASING.md at the repo root
+   yarn release
    ```
 
 ## Common Patterns

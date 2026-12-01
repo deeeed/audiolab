@@ -80,7 +80,7 @@ export interface RecordingErrorEvent {
 }
 
 /**
- * Recording errors reported by the native layer.
+ * Recording errors reported by the recorder (native, and on web a lost compressed file).
  *
  * This is the existing generic iOS `error` event, which had no typed subscription until
  * now — so a failure that does not reject a call was effectively unobservable. That
@@ -106,8 +106,10 @@ export interface RecordingErrorEvent {
  * Until the event carries a code, the practical use is logging and telemetry: surfacing
  * that something degraded, not deciding what.
  *
- * Both platforms emit it, but not for the same failures — the underlying APIs fail in
- * different places (#447). Android reports: the AudioRecord leaving its initialized state
+ * iOS and Android emit it, but not for the same failures — the underlying APIs fail in
+ * different places (#447). Web emits it only when the compressed (Opus) recorder has not
+ * stopped 2 s after a stop: the compressed file is dropped, and the stop rejects if it was
+ * the only output. Android reports: the AudioRecord leaving its initialized state
  * mid-recording, a read returning an error code, the primary WAV failing to flush, and the
  * recording loop dying. It reports at most one event per uninterrupted failure episode
  * per kind, so a persistent read fault cannot swallow an unrelated flush failure that

@@ -49,6 +49,11 @@ jobs:
       - name: Check
         run: yarn check
 
+      # The native LibrosaFeatures code against librosa reference values. Builds with
+      # the runner's compiler in a few seconds; the fixtures are committed.
+      - name: Librosa C++ parity
+        run: bash packages/audio-studio/scripts/librosa-parity/run_parity_test.sh
+
   android:
     name: Android Moonshine unit tests
     runs-on: ubuntu-latest

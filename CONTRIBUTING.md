@@ -34,7 +34,7 @@ yarn workspace @siteed/audio-ui build
 ## Testing
 
 ```bash
-./scripts/run_tests.sh
+cd packages/audio-studio && ./scripts/run_tests.sh
 ```
 
 ## Project Structure
@@ -63,7 +63,7 @@ apps/
 
 - [Package README](packages/audio-studio/README.md)
 - [Package contribution guide](packages/audio-studio/CONTRIBUTE.md)
-- [Testing strategy](packages/expo-audio-studio/docs/TESTING_STRATEGY.md)
+- [Testing strategy](packages/audio-studio/docs/TESTING_STRATEGY.md)
 
 ## License
 

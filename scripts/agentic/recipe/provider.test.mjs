@@ -284,13 +284,22 @@ test('the published shared host executes a default-healing call without overlay 
   await fs.mkdir(parent, { recursive: true });
   const artifacts = await fs.mkdtemp(path.join(parent, 'provider-default-heal-'));
   t.after(() => fs.rm(artifacts, { recursive: true, force: true }));
+  // The call runs unbound, which a task bound in the invoking shell would contradict.
+  const taskBinding = { RECIPE_TASK_DIR: process.env.RECIPE_TASK_DIR, FARMSLOT_TASK_DIR: process.env.FARMSLOT_TASK_DIR };
+  delete process.env.RECIPE_TASK_DIR;
+  delete process.env.FARMSLOT_TASK_DIR;
+  t.after(() => {
+    for (const [name, value] of Object.entries(taskBinding)) if (value !== undefined) process.env[name] = value;
+  });
   const relative = path.relative(repoRoot, artifacts);
   await withProjectRecipeHost({
     tokens: ['--project', 'audiolab-farm', '--target', repoRoot, '--app', 'apps/playground', '--adapter', 'web',
       '--watcher-port', '19746', '--cdp-port', '19767', '--artifacts-dir', relative],
     projectsDir: path.join(repoRoot, 'farmslot/projects'), command: 'call',
     options: { json: true, watcherPort: '19746', cdpPort: '19767', artifactsDir: relative,
-      recordVideo: 'off', recordingReason: 'Default-healing contract fixture without a live browser.', hud: 'hide', sourceTrust: 'trusted' },
+      recordVideo: 'off', recordingReason: 'Default-healing contract fixture without a live browser.', hud: 'hide', sourceTrust: 'trusted',
+      // A fixture call proves no task criterion; recipe-cli refuses an unbound call while .task exists.
+      unbound: true },
     deferOutput: true,
   }, async host => {
     assert.equal(host.cli.heal, undefined);
