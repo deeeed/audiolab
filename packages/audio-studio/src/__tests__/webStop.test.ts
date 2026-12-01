@@ -216,4 +216,24 @@ describe('AudioStudioWeb.stopRecording', () => {
         await module.stopRecording()
         expect(errorEvents()).toEqual([])
     })
+
+    it('keeps the WAV, and the compressed-only rejection, when an error listener throws', async () => {
+        emitEvent.mockImplementation((name) => {
+            if (name === 'error') throw new Error('listener failed')
+        })
+        stopMock.mockResolvedValue({
+            uncompressedBlob: wav,
+            compressedIncomplete: true,
+        })
+        const both = await recording({ primary: true, compressed: true })
+        await expect(both.stopRecording()).resolves.toMatchObject({
+            mimeType: 'audio/wav',
+        })
+
+        stopMock.mockResolvedValue({ compressedIncomplete: true })
+        const only = await recording({ primary: false, compressed: true })
+        await expect(only.stopRecording()).rejects.toThrow(
+            'could not be finalized'
+        )
+    })
 })

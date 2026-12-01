@@ -85,7 +85,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
     totalCompressedSize: number = 0
     private readonly maxBufferSize: number
     private eventCallback?: (event: AudioStreamEvent) => void
-    private readonly moduleEventEmitter?: (eventName: string, params: unknown) => void
+    private readonly moduleEventEmitter?: (
+        eventName: string,
+        params: unknown
+    ) => void
     private maxDurationTimer?: ReturnType<typeof setTimeout>
     private maxDurationTargetMs = 0
     private maxDurationAccumulatedActiveMs = 0
@@ -693,8 +696,16 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 const message =
                     'The compressed recording could not be finalized: MediaRecorder did not stop'
                 // The error event reaches callers that do not await this stop, such as
-                // an auto-stop on max duration.
-                this.emitModuleEvent('error', { message })
+                // an auto-stop on max duration. A listener that throws must not cost
+                // the caller the WAV or the original error.
+                try {
+                    this.emitModuleEvent('error', { message })
+                } catch (listenerError) {
+                    this.logger?.warn(
+                        'A recording error listener threw:',
+                        listenerError
+                    )
+                }
                 // With no WAV either, there is no file to return. State is already reset
                 // for the next recording.
                 if (!primaryEnabled) throw new Error(message)
@@ -815,7 +826,9 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                   }
                 : undefined,
             maxDurationMs:
-                this.maxDurationTargetMs > 0 ? this.maxDurationTargetMs : undefined,
+                this.maxDurationTargetMs > 0
+                    ? this.maxDurationTargetMs
+                    : undefined,
             maxDurationReached: this.maxDurationReached,
         }
         return status
