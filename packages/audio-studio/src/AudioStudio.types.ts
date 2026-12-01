@@ -520,7 +520,11 @@ export interface RecordingConfig {
     /** Feature options to extract during audio processing */
     features?: AudioFeaturesOptions
 
-    /** Callback function to handle audio stream data */
+    /**
+     * Callback function to handle audio stream data. The recording's last chunk can
+     * arrive after stopRecording resolves and after onRecordingStopped (seen on iOS);
+     * it is still delivered here.
+     */
     onAudioStream?: (_: AudioDataEvent) => Promise<void>
 
     /** Callback function to handle audio features extraction results */

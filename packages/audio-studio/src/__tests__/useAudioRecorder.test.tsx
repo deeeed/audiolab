@@ -35,6 +35,17 @@ jest.mock('../AudioStudioModule', () => {
                 size: 0,
             },
         })),
+        stopRecording: jest.fn(async () => ({
+            fileUri: 'file:///recording.wav',
+            filename: 'recording.wav',
+            durationMs: 1000,
+            size: 4,
+            mimeType: 'audio/wav',
+            channels: 1,
+            bitDepth: 16,
+            sampleRate: 16000,
+            createdAt: 0,
+        })),
         status: jest.fn(() => ({ isRecording: true, isPaused: false })),
     }
     return {
@@ -91,6 +102,7 @@ afterAll(() => {
 })
 
 let renderer: TestRenderer.ReactTestRenderer | undefined
+let mountedRecorder: UseAudioRecorderState | undefined
 
 // Unmount even when an assertion fails: the mounted hook polls status on an
 // interval that would otherwise keep Jest from exiting.
@@ -112,6 +124,7 @@ async function startWithStream() {
     await act(async () => {
         await recorder!.startRecording({ onAudioStream })
     })
+    mountedRecorder = recorder
     return onAudioStream
 }
 
@@ -174,6 +187,32 @@ describe('useAudioRecorder native audio events', () => {
         const event = onAudioStream.mock.calls[0][0]
         expect(event.data).toEqual(new Float32Array(0))
         expect(event.compression).toMatchObject({ data: 'QURUUw==', size: 4 })
+    })
+
+    it("delivers the stopped stream's last chunk when it arrives after stop resolves", async () => {
+        const onAudioStream = await startWithStream()
+        await emit(audioEvent({ encoded: 'AAAA', deltaSize: 3 }))
+        await act(async () => {
+            await mountedRecorder!.stopRecording()
+        })
+
+        // iOS can deliver the final chunk after the stop promise; another stream's
+        // event is still dropped.
+        const tail = {
+            data: 'QURUUw==',
+            position: 0,
+            eventDataSize: 4,
+            totalSize: 4,
+        }
+        await emit(
+            audioEvent({ encoded: 'AAAA', deltaSize: 3, compression: tail }),
+            audioEvent({ encoded: 'AAAA', deltaSize: 3, streamUuid: 'other' })
+        )
+
+        expect(onAudioStream).toHaveBeenCalledTimes(2)
+        expect(onAudioStream.mock.calls[1][0].compression).toMatchObject({
+            data: 'QURUUw==',
+        })
     })
 
     it('still drops an event with neither PCM nor compressed bytes', async () => {
