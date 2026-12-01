@@ -58,7 +58,9 @@ export class WebRecorder {
     private compressedMediaRecorder: MediaRecorder | null = null
     private compressedChunks: Blob[] = []
     private compressedSize: number = 0
-    private pendingCompressedChunk: Blob | null = null
+    // Every compressed chunk not yet attached to an emitted event. A list, since
+    // MediaRecorder can deliver more than one between two PCM chunks.
+    private pendingCompressedChunks: Blob[] = []
     private dataPointIdCounter: number = 0 // Add this property to track the counter
     private deviceDisconnectionHandler: (() => void) | null = null
     private readonly mediaStream: MediaStream | null = null
@@ -312,31 +314,12 @@ export class WebRecorder {
                         })
                     }
 
-                    // Prepare compression data if available
-                    const compression = this.pendingCompressedChunk
-                        ? {
-                              data: this.pendingCompressedChunk,
-                              size: this.pendingCompressedChunk.size,
-                              totalSize: this.compressedSize,
-                              mimeType: 'audio/webm',
-                              format:
-                                  this.config.output?.compressed?.format ??
-                                  'opus',
-                              bitrate:
-                                  this.config.output?.compressed?.bitrate ??
-                                  128000,
-                          }
-                        : undefined
-
                     // Emit chunk immediately - whether compressed or not
                     this.emitAudioEventCallback({
                         data: chunk,
                         position: chunkPosition,
-                        compression,
+                        compression: this.takePendingCompression(),
                     })
-
-                    // Reset pending compressed chunk after we've used it
-                    this.pendingCompressedChunk = null
                 }
 
                 // Update our position based on the worklet's position if provided
@@ -742,23 +725,58 @@ export class WebRecorder {
     }
 
     /**
+     * Joins and clears the compressed chunks not yet emitted, as one event's
+     * compression payload.
+     */
+    private takePendingCompression() {
+        if (this.pendingCompressedChunks.length === 0) return undefined
+        const data = new Blob(this.pendingCompressedChunks, {
+            type: this.pendingCompressedChunks[0].type,
+        })
+        this.pendingCompressedChunks = []
+        return {
+            data,
+            size: data.size,
+            totalSize: this.compressedSize,
+            mimeType: 'audio/webm',
+            format: this.config.output?.compressed?.format ?? 'opus',
+            bitrate: this.config.output?.compressed?.bitrate ?? 128000,
+        }
+    }
+
+    /**
      * Stops the audio recording process and returns the recorded data
      * @returns Promise resolving to an object containing compressed and/or uncompressed blobs
      */
     async stop(): Promise<{ compressedBlob?: Blob; uncompressedBlob?: Blob }> {
         try {
-            // Stop any compressed recording first
-            if (
-                this.compressedMediaRecorder &&
-                this.compressedMediaRecorder.state !== 'inactive'
-            ) {
-                this.compressedMediaRecorder.stop()
+            // Stop the compressed recorder and wait for its final chunk: MediaRecorder
+            // fires its last dataavailable before 'stop'. A fixed delay could end early.
+            const recorder = this.compressedMediaRecorder
+            if (recorder && recorder.state !== 'inactive') {
+                await new Promise<void>((resolve) => {
+                    const timeout = setTimeout(resolve, 2000)
+                    recorder.addEventListener(
+                        'stop',
+                        () => {
+                            clearTimeout(timeout)
+                            resolve()
+                        },
+                        { once: true }
+                    )
+                    recorder.stop()
+                })
             }
 
-            // Wait for any pending compressed chunks to be processed
-            if (this.compressedMediaRecorder) {
-                // Small delay to ensure all data is processed
-                await new Promise((resolve) => setTimeout(resolve, 100))
+            // Chunks that arrived after the last PCM event, including the final one,
+            // go out on their own so onAudioStream receives the whole file.
+            const finalCompression = this.takePendingCompression()
+            if (finalCompression) {
+                this.emitAudioEventCallback({
+                    data: new Float32Array(0),
+                    position: this.position,
+                    compression: finalCompression,
+                })
             }
 
             // Create uncompressed WAV file from the PCM data
@@ -784,7 +802,7 @@ export class WebRecorder {
             // Reset the chunks array
             this.compressedChunks = []
             this.compressedSize = 0
-            this.pendingCompressedChunk = null
+            this.pendingCompressedChunks = []
             this.pcmData = null
             this.totalSampleCount = 0
             this.dataPointIdCounter = 0 // Reset counter
@@ -964,8 +982,8 @@ export class WebRecorder {
                     this.compressedChunks.push(event.data)
                     this.compressedSize += event.data.size
 
-                    // Store the pending compressed chunk for the next PCM chunk to use
-                    this.pendingCompressedChunk = event.data
+                    // Held for the next emitted event
+                    this.pendingCompressedChunks.push(event.data)
                 }
             }
         } catch (error) {
