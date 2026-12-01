@@ -89,6 +89,16 @@ let _lastRecording: AudioRecording | undefined
 let _lastRecordingReason: RecordingStopReason | undefined
 let _lastRecordingAnalysisPointCount = 0
 
+/** One onAudioStream callback, as recorded by startRecording({ captureStream: true }). */
+interface AgenticStreamEvent {
+    eventDataSize: number
+    dataLength: number
+    /** Base64 compressed chunk on native; web Blobs are reported by size only. */
+    compressionData?: string
+    compressionBytes?: number
+}
+let _streamCapture: AgenticStreamEvent[] = []
+
 export interface AgenticAudioPlayerProbeState {
     pointsReceived: number
     totalPoints: number
@@ -1156,13 +1166,31 @@ if (__DEV__) {
                 return { error: 'Recorder not available (AgenticBridgeSync not mounted)' }
             }
             try {
-                const safeConfig = stripFunctions(config)
+                const { captureStream, ...safeConfig } = stripFunctions(config)
                 _lastRecording = undefined
                 _lastRecordingReason = undefined
                 _lastRecordingAnalysisPointCount = 0
+                _streamCapture = []
 
                 const bridgeConfig: RecordingConfig = {
                     ...(safeConfig as RecordingConfig),
+                    // Records what the public onAudioStream callback receives, so
+                    // validation can check delivery after the hook, not only the
+                    // native event. Read it back with getStreamCapture().
+                    ...(captureStream === true && {
+                        onAudioStream: async (event) => {
+                            const compressed = event.compression?.data
+                            _streamCapture.push({
+                                eventDataSize: event.eventDataSize,
+                                dataLength: event.data.length,
+                                ...(typeof compressed === 'string'
+                                    ? { compressionData: compressed }
+                                    : compressed && {
+                                          compressionBytes: compressed.size,
+                                      }),
+                            })
+                        },
+                    }),
                     onRecordingStopped: (recording, reason) => {
                         _lastRecordingReason = reason
                         _lastRecordingAnalysisPointCount =
@@ -1233,6 +1261,10 @@ if (__DEV__) {
 
         getLastResult: () => {
             return _lastAsyncResult
+        },
+
+        getStreamCapture: () => {
+            return _streamCapture
         },
 
         getLongAudioValidationProgress: () => {

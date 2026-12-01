@@ -35,11 +35,13 @@ All accept `--device <name>` for multi-device targeting.
 .startRecording(config)  .stopRecording()   .pauseRecording()  .resumeRecording()
 .pressTestId(testId)     .scrollView({testId, offset, animated})
 .getLastResult()         .getDevices()      .testExtractPreview()
+.getStreamCapture()
 .testAudioStudioAndroidDecodeContract()         .testExtractAudioData()
 .testMoonshineLoad()     .testMoonshineStart()  .benchmarkMoonshineSampleFile()  ...
 ```
 
 Config: JSON-serializable only (no callbacks). Poll `getState()` for recording progress. Poll `getLastResult()` for fire-and-store contracts.
+`startRecording({ ..., captureStream: true })` records every `onAudioStream` callback; `getStreamCapture()` returns `{ eventDataSize, dataLength, compressionData? (native base64), compressionBytes? (web Blob size) }[]`.
 
 
 ## Regression Contracts for PRs
