@@ -136,7 +136,10 @@ final class AudioStreamDecoderTests: XCTestCase {
         decoder.delegate = delegate
         decoder.start()
 
-        wait(for: [delegate.done], timeout: 3.0)
+        // A bound on a hang, not the expected time: it passes in 0.1 s on a warm
+        // simulator, but the first AudioToolbox use on a cold one takes several
+        // seconds, and the CI runner is slower still.
+        wait(for: [delegate.done], timeout: 30.0)
         XCTAssertNil(delegate.errorPayload)
         XCTAssertFalse(delegate.chunks.isEmpty)
         XCTAssertEqual(delegate.chunks.last?["isFinal"] as? Bool, true)
