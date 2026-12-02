@@ -18,7 +18,6 @@ class RecorderProcessor extends AudioWorkletProcessor {
         this.enableLogging = false
         this.exportIntervalSamples = 0
         this.currentPosition = 0 // Track current position in seconds
-        this.streamFormat = 'raw'
     }
 
     handleMessage(event) {
@@ -38,7 +37,6 @@ class RecorderProcessor extends AudioWorkletProcessor {
                 }
                 this.exportBitDepth =
                     event.data.exportBitDepth || this.recordBitDepth
-                this.streamFormat = event.data.streamFormat || 'raw'
                 
                 // Handle position parameter for device switching
                 if (typeof event.data.position === 'number' && event.data.position > 0) {
@@ -54,6 +52,8 @@ class RecorderProcessor extends AudioWorkletProcessor {
                 if (this.currentChunk.length > 0) {
                     this.processChunk()
                 }
+                // Posted after the last newData, so the recorder knows it has every sample.
+                this.port.postMessage({ command: 'stopped' })
                 break
                 
             case 'pause':
@@ -103,6 +103,19 @@ class RecorderProcessor extends AudioWorkletProcessor {
             )
         )
         const ratio = this.recordSampleRate / targetSampleRate
+        if (ratio < 1) {
+            // Upsampling: interpolate between neighbouring input samples. Averaging
+            // left the output samples that no input sample fell in at zero.
+            const last = samples.length - 1
+            for (let i = 0; i < resampledBuffer.length; i++) {
+                const position = i * ratio
+                const j = Math.floor(position)
+                const next = samples[Math.min(j + 1, last)]
+                resampledBuffer[i] =
+                    samples[j] + (next - samples[j]) * (position - j)
+            }
+            return resampledBuffer
+        }
         let offset = 0
         for (let i = 0; i < resampledBuffer.length; i++) {
             const nextOffset = Math.floor((i + 1) * ratio)
@@ -118,26 +131,6 @@ class RecorderProcessor extends AudioWorkletProcessor {
         return resampledBuffer
     }
 
-    // Keep bit depth conversion if needed
-    convertBitDepth(input, targetBitDepth) {
-        if (targetBitDepth === 32) {
-            const output = new Int32Array(input.length)
-            for (let i = 0; i < input.length; i++) {
-                const s = Math.max(-1, Math.min(1, input[i]))
-                output[i] = s < 0 ? s * 0x80000000 : s * 0x7fffffff
-            }
-            return output
-        } else if (targetBitDepth === 16) {
-            const output = new Int16Array(input.length)
-            for (let i = 0; i < input.length; i++) {
-                const s = Math.max(-1, Math.min(1, input[i]))
-                output[i] = s < 0 ? s * 0x8000 : s * 0x7fff
-            }
-            return output
-        }
-        return input
-    }
-
     processChunk() {
         if (this.currentChunk.length === 0) return
 
@@ -151,23 +144,15 @@ class RecorderProcessor extends AudioWorkletProcessor {
         // Resample if needed
         const resampledChunk = this.resample(mergedChunk, this.exportSampleRate)
 
-        // Convert bit depth if needed (used for file storage format)
-        const finalBuffer =
-            this.recordBitDepth !== this.exportBitDepth
-                ? this.convertBitDepth(resampledChunk, this.exportBitDepth)
-                : resampledChunk
-
-        // For float32 stream format, send the resampled Float32 data directly
-        // (skipping the bit-depth conversion roundtrip)
-        const streamData = this.streamFormat === 'float32' ? resampledChunk : finalBuffer
-
         // Calculate the duration in seconds
         const chunkDuration = resampledChunk.length / this.exportSampleRate
 
-        // Send processed chunk with the current position
+        // Always Float32: WebRecorder stores and streams floats and converts to the
+        // export bit depth only when it writes the WAV. Sending Int16 values here made it
+        // read them as floats, which clipped every pcm_16bit recording.
         this.port.postMessage({
             command: 'newData',
-            recordedData: streamData,
+            recordedData: resampledChunk,
             sampleRate: this.exportSampleRate,
             bitDepth: this.exportBitDepth,
             numberOfChannels: this.numberOfChannels,

@@ -43,20 +43,26 @@ function encodeBufferToWav(
     for (let c = 0; c < numberOfChannels; c++) {
         channels.push(buffer.getChannelData(c))
     }
-    const interleavedData = new Int16Array(length * numberOfChannels)
+    // 32-bit is written as float, anything else as 16-bit PCM. The header used to say
+    // 32-bit float over 16-bit samples, so a 32-bit trim played as noise.
+    const isFloat = bitDepth === 32
+    const interleavedData = isFloat
+        ? new Float32Array(length * numberOfChannels)
+        : new Int16Array(length * numberOfChannels)
     for (let i = 0; i < length; i++) {
         for (let c = 0; c < numberOfChannels; c++) {
             const clamped = Math.max(-1, Math.min(1, channels[c][i]))
-            interleavedData[i * numberOfChannels + c] = Math.round(
-                clamped * 32767
-            )
+            interleavedData[i * numberOfChannels + c] = isFloat
+                ? clamped
+                : Math.round(clamped * 32767)
         }
     }
     return writeWavHeader({
         buffer: interleavedData.buffer as ArrayBuffer,
         sampleRate,
         numChannels: numberOfChannels,
-        bitDepth,
+        bitDepth: isFloat ? 32 : 16,
+        isFloat,
     })
 }
 
@@ -102,6 +108,7 @@ export async function trimAudio(
     }
 
     if (isWeb) {
+        let audioContext: AudioContext | undefined
         try {
             const startTime = performance.now()
             const {
@@ -114,7 +121,7 @@ export async function trimAudio(
             } = options
 
             // Create AudioContext
-            const audioContext = new (window.AudioContext ||
+            audioContext = new (window.AudioContext ||
                 (window as any).webkitAudioContext)()
 
             // First, load the entire audio file to get its properties
@@ -132,7 +139,8 @@ export async function trimAudio(
             const targetSampleRate =
                 outputFormat?.sampleRate || originalSampleRate
             const targetChannels = outputFormat?.channels || originalChannels
-            const targetBitDepth = outputFormat?.bitDepth || 16
+            const targetBitDepth: BitDepth =
+                outputFormat?.bitDepth === 32 ? 32 : 16
 
             // Get file info from the URL
             const filename =
@@ -327,10 +335,7 @@ export async function trimAudio(
             }
 
             if (format === 'wav') {
-                outputData = encodeBufferToWav(
-                    resultBuffer,
-                    targetBitDepth as BitDepth
-                )
+                outputData = encodeBufferToWav(resultBuffer, targetBitDepth)
                 outputMimeType = 'audio/wav'
             } else if (format === 'opus') {
                 try {
@@ -346,10 +351,7 @@ export async function trimAudio(
                     console.warn(
                         `Failed to encode to ${format}, falling back to WAV: ${error}`
                     )
-                    outputData = encodeBufferToWav(
-                        resultBuffer,
-                        targetBitDepth as BitDepth
-                    )
+                    outputData = encodeBufferToWav(resultBuffer, targetBitDepth)
                     outputMimeType = 'audio/wav'
                 }
             } else {
@@ -357,10 +359,7 @@ export async function trimAudio(
                 console.warn(
                     `Format ${format} not supported on web, using WAV instead`
                 )
-                outputData = encodeBufferToWav(
-                    resultBuffer,
-                    targetBitDepth as BitDepth
-                )
+                outputData = encodeBufferToWav(resultBuffer, targetBitDepth)
                 outputMimeType = 'audio/wav'
             }
 
@@ -400,6 +399,9 @@ export async function trimAudio(
         } catch (error) {
             console.error('Error in trimAudio:', error)
             throw error
+        } finally {
+            // One context per trim was left open; browsers cap how many can exist.
+            audioContext?.close().catch(() => {})
         }
     }
 

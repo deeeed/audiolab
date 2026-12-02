@@ -21,6 +21,9 @@ import {
 import { AudioEventPayload } from './events'
 import { encodingToBitDepth } from './utils/encodingToBitDepth'
 
+/** The web WAV is 16-bit PCM. */
+const WAV_BYTES_PER_SAMPLE = 2
+
 export interface AudioStreamEvent {
     type: string
     device?: string
@@ -60,6 +63,17 @@ export class AudioStudioWeb extends LegacyEventEmitter {
     // The stop in progress. Auto-stop on max duration fires from this module and from
     // the hook, so a second caller must share the first stop, not tear down under it.
     private stopInFlight: Promise<AudioRecording> | null = null
+    // The device switch in progress, shared by everything that asks for one, and the
+    // recorder it is starting, which a stop releases at once.
+    private fallbackInFlight: {
+        take: symbol | undefined
+        promise: Promise<boolean>
+    } | null = null
+    private fallbackCandidate: WebRecorder | null = null
+    // Releases the microphone the switch opened to look up the current device.
+    private releaseFallbackLookup: (() => void) | null = null
+    // A device switch whose old worklet did not hand over its last samples.
+    private takePcmIncomplete = false
     audioChunks: Float32Array[]
     isRecording: boolean
     isPaused: boolean
@@ -396,9 +410,17 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 this.customRecorderAnalysisCallback.bind(this),
             onInterruption: this.handleRecordingInterruption.bind(this),
         })
-        await this.customRecorder.init()
-        this.customRecorder.start()
+        try {
+            await this.customRecorder.init()
+            this.customRecorder.start()
+        } catch (error) {
+            // Without this the microphone stayed open after a failed start.
+            this.customRecorder.cleanup()
+            this.customRecorder = null
+            throw error
+        }
         this.recordingId = Symbol()
+        this.takePcmIncomplete = false
 
         this.isRecording = true
         this.recordingStartTime = Date.now()
@@ -424,9 +446,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         const streamConfig: StartRecordingResult = {
             fileUri,
             mimeType: `audio/${this.extension}`,
-            bitDepth: this.bitDepth,
-            channels: recordingConfig.channels ?? 1,
-            sampleRate: recordingConfig.sampleRate ?? 44100,
+            // What the WAV will hold, as the stop result reports it.
+            bitDepth: 16,
+            channels: this.customRecorder.channelCount,
+            sampleRate: this.customRecorder.exportSampleRate,
             compression: recordingConfig.output?.compressed?.enabled
                 ? {
                       ...recordingConfig.output.compressed,
@@ -516,7 +539,8 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         if (this.audioChunks.length > this.maxBufferSize) {
             this.audioChunks.shift() // Remove oldest chunk
         }
-        this.currentSize += data.byteLength
+        // Sizes count the WAV's bytes, 16-bit per sample: the stream carries Float32.
+        this.currentSize += data.length * WAV_BYTES_PER_SAMPLE
         this.emitAudioEvent({ data, position, compression })
         this.lastEmittedTime = Date.now()
         this.lastEmittedSize = this.currentSize
@@ -552,25 +576,24 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         this.latestPosition = position
 
         // Calculate duration of this chunk in ms
-        const sampleRate = this.recordingConfig?.sampleRate || 44100
+        // The recorder's rate: without a configured sampleRate it records at the
+        // AudioContext's, often 48000, not 44100.
+        const sampleRate =
+            this.customRecorder?.exportSampleRate ??
+            this.recordingConfig?.sampleRate ??
+            44100
         const chunkDurationMs = (data.length / sampleRate) * 1000
 
-        // Handle duration calculation
-        if (this.customRecorder?.isFirstChunkAfterSwitch) {
-            this.logger?.debug(
-                `Processing first chunk after device switch, duration preserved at ${this.currentDurationMs}ms`
-            )
-            this.customRecorder.isFirstChunkAfterSwitch = false
-        } else {
-            this.currentDurationMs += chunkDurationMs
-        }
+        // Every chunk is new audio, the first after a device switch included: the new
+        // recorder starts empty. Skipping that one left durationMs an interval short.
+        this.currentDurationMs += chunkDurationMs
         this.flushExpiredMaxDuration()
 
         const audioEventPayload: AudioEventPayload = {
             fileUri,
             mimeType: `audio/${this.extension}`,
             lastEmittedSize: this.lastEmittedSize,
-            deltaSize: data.byteLength,
+            deltaSize: data.length * WAV_BYTES_PER_SAMPLE,
             position,
             totalSize: this.currentSize,
             buffer: data,
@@ -602,13 +625,27 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         if (!this.customRecorder) {
             throw new Error('Recorder is not initialized')
         }
+        // As on iOS and Android. The finished recorder used to stop again and return a
+        // made-up recording (null.wav, 0 ms), which fired onRecordingStopped a second time.
+        if (!this.isRecording) {
+            throw new Error('Recording is not active')
+        }
 
         this.logger?.debug('Starting stop process')
+        // A device switch still in progress: release its microphones now.
+        this.fallbackCandidate?.cleanup()
+        this.fallbackCandidate = null
+        this.releaseFallbackLookup?.()
 
         try {
             this.pauseMaxDurationTimer()
-            const { compressedBlob, uncompressedBlob, compressedIncomplete } =
-                await this.customRecorder.stop()
+            const recorder = this.customRecorder
+            const {
+                compressedBlob,
+                uncompressedBlob,
+                compressedIncomplete,
+                pcmIncomplete,
+            } = await recorder.stop()
 
             this.isRecording = false
             this.isPaused = false
@@ -670,12 +707,14 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             const result: AudioRecording = {
                 fileUri,
                 filename,
-                bitDepth: this.bitDepth,
+                // What the WAV holds: 16-bit samples of the first input channel, at
+                // the recorder's rate, whatever encoding and channels asked for.
+                bitDepth: 16,
                 createdAt: this.recordingStartTime,
-                channels: this.recordingConfig?.channels ?? 1,
-                sampleRate: this.recordingConfig?.sampleRate ?? 44100,
+                channels: recorder.channelCount,
+                sampleRate: recorder.exportSampleRate,
                 durationMs: this.currentDurationMs,
-                size: primaryEnabled ? this.currentSize : 0,
+                size: primaryEnabled ? (uncompressedBlob?.size ?? 0) : 0,
                 mimeType,
                 compression,
             }
@@ -692,12 +731,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             this.audioChunks = []
             this.resetMaxDurationState(true)
 
-            if (compressedIncomplete && compressedEnabled) {
-                const message =
-                    'The compressed recording could not be finalized: MediaRecorder did not stop'
-                // The error event reaches callers that do not await this stop, such as
-                // an auto-stop on max duration. A listener that throws must not cost
-                // the caller the WAV or the original error.
+            // The error event reaches callers that do not await this stop, such as
+            // an auto-stop on max duration. A listener that throws must not cost
+            // the caller the WAV or the original error.
+            const reportError = (message: string) => {
                 try {
                     this.emitModuleEvent('error', { message })
                 } catch (listenerError) {
@@ -706,6 +743,22 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                         listenerError
                     )
                 }
+            }
+            // The WAV is still returned, but without the audio the worklet held.
+            if (this.takePcmIncomplete && primaryEnabled) {
+                reportError(
+                    'The recording may be missing audio at a device switch: the previous audio worklet did not hand over its last samples'
+                )
+            }
+            if (pcmIncomplete && primaryEnabled) {
+                reportError(
+                    'The recording may be missing its last interval: the audio worklet did not respond to the stop'
+                )
+            }
+            if (compressedIncomplete && compressedEnabled) {
+                const message =
+                    'The compressed recording could not be finalized: MediaRecorder did not stop'
+                reportError(message)
                 // With no WAV either, there is no file to return. State is already reset
                 // for the next recording.
                 if (!primaryEnabled) throw new Error(message)
@@ -837,39 +890,83 @@ export class AudioStudioWeb extends LegacyEventEmitter {
     /**
      * Handles device fallback when the current device is disconnected
      */
-    private async handleDeviceFallback(): Promise<boolean> {
+    private handleDeviceFallback(): Promise<boolean> {
+        // One switch per take at a time: the disconnection handler and a resume can
+        // both ask. A stopped take's switch, still pending, is not this take's.
+        const take = this.recordingId
+        const inFlight = this.fallbackInFlight
+        if (inFlight && inFlight.take === take) return inFlight.promise
+        const entry = {
+            take,
+            promise: this.switchToFallbackDevice().finally(() => {
+                if (this.fallbackInFlight === entry) {
+                    this.fallbackInFlight = null
+                }
+            }),
+        }
+        this.fallbackInFlight = entry
+        return entry.promise
+    }
+
+    private async switchToFallbackDevice(): Promise<boolean> {
         this.logger?.debug('Starting device fallback procedure')
 
-        if (!this.isRecording) {
+        // The take this switch belongs to. A stop, or a stop and a new start, while the
+        // flush, the device or the new worklet is pending leaves the switch stale.
+        const take = this.recordingId
+        const ownsTake = () =>
+            this.isRecording && !this.stopInFlight && this.recordingId === take
+        // Not during a stop either: the stop flushes and releases the recorder itself.
+        if (!ownsTake()) {
             return false
         }
+        const oldRecorder = this.customRecorder
+        const lookupStreams: MediaStream[] = []
+        const releaseLookupStreams = () =>
+            lookupStreams
+                .splice(0)
+                .forEach((s) => s.getTracks().forEach((t) => t.stop()))
+        this.releaseFallbackLookup = releaseLookupStreams
 
         try {
+            // The old worklet still holds up to one interval it has not sent.
+            const flushed = oldRecorder ? await oldRecorder.flush() : true
+            if (!ownsTake()) return false
+            if (!flushed) {
+                // Its unsent samples are lost: the stop reports the WAV incomplete.
+                this.takePcmIncomplete = true
+            }
+
             // Save important state before switching
             const currentPosition = this.latestPosition
             const existingAudioChunks = [...this.audioChunks]
 
             // Save compressed chunks if available
             let compressedChunks: Blob[] = []
-            if (this.customRecorder) {
+            // And the PCM so far: without it the WAV held only the audio after the switch.
+            const pcmChunks = oldRecorder?.getPcmChunks() ?? []
+            // One rate for the whole take: the new device's AudioContext can run at
+            // another rate, and the WAV header has only one.
+            const sampleRate =
+                oldRecorder?.exportSampleRate ??
+                this.recordingConfig?.sampleRate
+            if (oldRecorder) {
                 try {
-                    compressedChunks = this.customRecorder.getCompressedChunks()
+                    compressedChunks = oldRecorder.getCompressedChunks()
                 } catch (err) {
                     this.logger?.warn('Failed to get compressed chunks:', err)
                 }
             }
 
             // Save the current counter value for continuity
-            let currentDataPointCounter = 0
-            if (this.customRecorder) {
-                currentDataPointCounter =
-                    this.customRecorder.getDataPointCounter()
-            }
+            const currentDataPointCounter =
+                oldRecorder?.getDataPointCounter() ?? 0
 
-            // Clean up existing recorder
-            if (this.customRecorder) {
+            // Clean up the old recorder. It stays this.customRecorder until the new one
+            // runs, so a stop before then still returns the audio recorded so far.
+            if (oldRecorder) {
                 try {
-                    this.customRecorder.cleanup()
+                    oldRecorder.cleanup()
                 } catch (cleanupError) {
                     this.logger?.warn('Error during cleanup:', cleanupError)
                 }
@@ -885,7 +982,9 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             const previousCompressedSize = this.totalCompressedSize
 
             // Try to get a fallback device
-            const fallbackDeviceInfo = await this.getFallbackDevice()
+            const fallbackDeviceInfo =
+                await this.getFallbackDevice(lookupStreams)
+            if (!ownsTake()) return false
             if (!fallbackDeviceInfo) {
                 this.emitModuleEvent('onRecordingInterrupted', {
                     reason: 'deviceSwitchFailed',
@@ -898,11 +997,20 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             }
 
             // Start recording with the new device
+            let stream: MediaStream | undefined
+            let audioContext: AudioContext | undefined
+            let candidate: WebRecorder | undefined
             try {
-                const stream = await this.requestPermissionsAndGetUserMedia(
+                stream = await this.requestPermissionsAndGetUserMedia(
                     fallbackDeviceInfo.deviceId
                 )
-                const audioContext = new (window.AudioContext ||
+                releaseLookupStreams()
+                if (!ownsTake()) {
+                    // Stopped while the device was pending.
+                    stream.getTracks().forEach((track) => track.stop())
+                    return false
+                }
+                audioContext = new (window.AudioContext ||
                     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
                     // @ts-ignore - Allow webkitAudioContext for Safari
                     window.webkitAudioContext)()
@@ -910,32 +1018,40 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 const source = audioContext.createMediaStreamSource(stream)
 
                 // Create a new recorder with the fallback device
-                this.customRecorder = new WebRecorder({
+                candidate = new WebRecorder({
                     logger: this.logger,
                     audioContext,
                     source,
-                    recordingConfig: this.recordingConfig || {},
+                    recordingConfig: { ...this.recordingConfig, sampleRate },
                     emitAudioEventCallback:
                         this.customRecorderEventCallback.bind(this),
                     emitAudioAnalysisCallback:
                         this.customRecorderAnalysisCallback.bind(this),
                     onInterruption: this.handleRecordingInterruption.bind(this),
                 })
+                this.fallbackCandidate = candidate
 
-                await this.customRecorder.init()
-
-                // Set the initial position to continue from the previous device
-                this.customRecorder.setPosition(currentPosition)
-
-                // Reset the data point counter to continue from where the previous device left off
-                if (currentDataPointCounter > 0) {
-                    this.customRecorder.resetDataPointCounter(
-                        currentDataPointCounter
+                await candidate.init()
+                if (!ownsTake()) {
+                    // Stopped while the worklet was loading. The stop released it
+                    // already; this second cleanup does nothing more.
+                    candidate.cleanup()
+                    return false
+                }
+                if (candidate.isDeviceDisconnected) {
+                    // Its device went away while the worklet was loading.
+                    throw new Error(
+                        'The fallback device disconnected while it was starting'
                     )
                 }
 
-                // Prepare the recorder to handle the device switch properly
-                this.customRecorder.prepareForDeviceSwitch()
+                // Set the initial position to continue from the previous device
+                candidate.setPosition(currentPosition)
+
+                // Reset the data point counter to continue from where the previous device left off
+                if (currentDataPointCounter > 0) {
+                    candidate.resetDataPointCounter(currentDataPointCounter)
+                }
 
                 // Restore the existing audio chunks
                 if (existingAudioChunks.length > 0) {
@@ -944,11 +1060,13 @@ export class AudioStudioWeb extends LegacyEventEmitter {
 
                 // Restore compressed chunks if available
                 if (compressedChunks.length > 0) {
-                    this.customRecorder.setCompressedChunks(compressedChunks)
+                    candidate.setCompressedChunks(compressedChunks)
                 }
+                candidate.setPcmChunks(pcmChunks)
 
                 // Start the new recorder while preserving counters
-                this.customRecorder.start(true)
+                this.customRecorder = candidate
+                candidate.start(true)
 
                 // Update recording state
                 this.isPaused = false
@@ -970,6 +1088,17 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 }
                 return true
             } catch (error) {
+                // Release the new microphone. The old recorder keeps the take's audio.
+                if (candidate) {
+                    candidate.cleanup()
+                } else {
+                    stream?.getTracks().forEach((track) => track.stop())
+                    audioContext?.close().catch(() => undefined)
+                }
+                if (this.customRecorder === candidate) {
+                    this.customRecorder = oldRecorder
+                }
+                if (!ownsTake()) return false
                 this.logger?.error(
                     'Failed to start recording with fallback device',
                     error
@@ -983,6 +1112,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                         'Failed to switch to fallback device. Recording paused.',
                 })
                 return false
+            } finally {
+                if (this.fallbackCandidate === candidate) {
+                    this.fallbackCandidate = null
+                }
             }
         } catch (error) {
             this.logger?.error('Failed to use fallback device', error)
@@ -995,13 +1128,24 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                     'Failed to switch to fallback device. Recording paused.',
             })
             return false
+        } finally {
+            // Every path that did not reach the new device's stream.
+            releaseLookupStreams()
+            if (this.releaseFallbackLookup === releaseLookupStreams) {
+                this.releaseFallbackLookup = null
+            }
         }
     }
 
     /**
      * Attempts to get a fallback audio device
+     * @param lookupStreams receives the stream opened to read the current device's
+     * label. The caller stops it once it holds the new device's stream: while one is
+     * open, the browser reuses the device instead of opening it again.
      */
-    private async getFallbackDevice(): Promise<MediaDeviceInfo | null> {
+    private async getFallbackDevice(
+        lookupStreams: MediaStream[]
+    ): Promise<MediaDeviceInfo | null> {
         try {
             // Get list of available audio input devices
             const devices = await navigator.mediaDevices.enumerateDevices()
@@ -1021,6 +1165,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                         .getUserMedia({ audio: true })
                         .then((stream) => {
                             const track = stream.getAudioTracks()[0]
+                            lookupStreams.push(stream)
                             return track ? track.label : ''
                         })
                         .catch(() => '')

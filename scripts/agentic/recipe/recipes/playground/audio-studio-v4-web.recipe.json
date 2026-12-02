@@ -9,7 +9,7 @@
     },
     {
       "id": "deadline",
-      "claim": "When MediaRecorder never stops, an auto-stop raises exactly one recording error event. With WAV output the returned WAV decodes as mono 16-bit PCM at 44,100 Hz with at least the 2 s recorded and nonzero samples, and no compressed file is returned; with compressed output only, no recording is returned."
+      "claim": "When MediaRecorder never stops, an auto-stop raises exactly one recording error event. With WAV output the returned WAV decodes as mono 16-bit PCM at 44,100 Hz holding 1.5 to 2.1 s of the 2 s take (the browser's microphone start latency, and nothing recorded after the stop), and nonzero samples, and no compressed file is returned; with compressed output only, no recording is returned."
     },
     {
       "id": "ranges",
@@ -375,7 +375,12 @@
             {
               "path": "$.result.wav.samples",
               "operator": "gte",
-              "value": 88200
+              "value": 66150
+            },
+            {
+              "path": "$.result.wav.samples",
+              "operator": "lte",
+              "value": 92610
             },
             {
               "path": "$.result.wav.nonzeroSamples",

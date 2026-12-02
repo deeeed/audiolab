@@ -62,6 +62,8 @@ public class AudioStudioModule: Module, AudioStreamManagerDelegate, AudioDeviceM
         OnCreate {
             Logger.debug("AudioStudioModule", "Module created, setting delegate and starting device monitoring.")
             streamManager.delegate = self
+            // Max-duration auto-stop then runs in order with the module's start and stop.
+            streamManager.lifecycleQueue = audioLifecycleQueue
             // Set up device manager delegate to emit device change events
             deviceManager.delegate = self
             

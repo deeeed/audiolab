@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `AudioVisualizer` no longer rebuilds every candle on every render: the merged candle colours were a new object each time, which defeated the candle memo. The debug `console.log` calls in `CanvasContainer` are removed.
+
 ## [1.1.2] - 2026-11-02
 
 Validated through playground 2.4.0 on Android Pixel 6a and iOS simulator, and shipped to Play production.
