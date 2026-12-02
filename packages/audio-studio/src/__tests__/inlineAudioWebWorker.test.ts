@@ -71,6 +71,34 @@ describe('inline audio worklet', () => {
         expect((posted[1]?.recordedData as Float32Array).length).toBe(128)
     })
 
+    // 640 samples of steady signal through a device switch's rate change, both ways.
+    function resampled(recordSampleRate: number, exportSampleRate: number) {
+        const { processor, posted, send } = loadProcessor()
+        send({
+            command: 'init',
+            recordSampleRate,
+            exportSampleRate,
+            interval: 1000,
+        })
+        for (let i = 0; i < 5; i++)
+            processor.process([[new Float32Array(128).fill(0.5)]])
+        send({ command: 'stop' })
+        return posted[0]?.recordedData as Float32Array
+    }
+
+    it('upsamples 44.1 to 48 kHz without zeroed samples', () => {
+        const samples = resampled(44100, 48000)
+        expect(samples).toHaveLength(697)
+        // Averaging left 57 of them at zero, heard as a buzz.
+        expect(Array.from(samples).filter((v) => v !== 0.5)).toEqual([])
+    })
+
+    it('downsamples 48 to 44.1 kHz', () => {
+        const samples = resampled(48000, 44100)
+        expect(samples).toHaveLength(588)
+        expect(Array.from(samples).filter((v) => v !== 0.5)).toEqual([])
+    })
+
     it('acknowledges a stop with nothing held', () => {
         const { posted, send } = loadProcessor()
         send({ command: 'init', recordSampleRate: 48000, interval: 1000 })

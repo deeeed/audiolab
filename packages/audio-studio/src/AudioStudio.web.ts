@@ -63,6 +63,12 @@ export class AudioStudioWeb extends LegacyEventEmitter {
     // The stop in progress. Auto-stop on max duration fires from this module and from
     // the hook, so a second caller must share the first stop, not tear down under it.
     private stopInFlight: Promise<AudioRecording> | null = null
+    // The device switch in progress, shared by everything that asks for one, and the
+    // recorder it is starting, which a stop releases at once.
+    private fallbackInFlight: Promise<boolean> | null = null
+    private fallbackCandidate: WebRecorder | null = null
+    // A device switch whose old worklet did not hand over its last samples.
+    private takePcmIncomplete = false
     audioChunks: Float32Array[]
     isRecording: boolean
     isPaused: boolean
@@ -409,6 +415,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             throw error
         }
         this.recordingId = Symbol()
+        this.takePcmIncomplete = false
 
         this.isRecording = true
         this.recordingStartTime = Date.now()
@@ -620,6 +627,9 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         }
 
         this.logger?.debug('Starting stop process')
+        // A device switch still starting its recorder: release its microphone now.
+        this.fallbackCandidate?.cleanup()
+        this.fallbackCandidate = null
 
         try {
             this.pauseMaxDurationTimer()
@@ -728,7 +738,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                     )
                 }
             }
-            if (pcmIncomplete && primaryEnabled) {
+            if ((pcmIncomplete || this.takePcmIncomplete) && primaryEnabled) {
                 // The WAV is still returned, but without the audio the worklet held.
                 reportError(
                     'The recording may be missing its last interval: the audio worklet did not respond to the stop'
@@ -869,7 +879,19 @@ export class AudioStudioWeb extends LegacyEventEmitter {
     /**
      * Handles device fallback when the current device is disconnected
      */
-    private async handleDeviceFallback(): Promise<boolean> {
+    private handleDeviceFallback(): Promise<boolean> {
+        // One switch at a time: the disconnection handler and a resume can both ask.
+        if (!this.fallbackInFlight) {
+            this.fallbackInFlight = this.switchToFallbackDevice().finally(
+                () => {
+                    this.fallbackInFlight = null
+                }
+            )
+        }
+        return this.fallbackInFlight
+    }
+
+    private async switchToFallbackDevice(): Promise<boolean> {
         this.logger?.debug('Starting device fallback procedure')
 
         if (!this.isRecording) {
@@ -885,7 +907,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
 
         try {
             // The old worklet still holds up to one interval it has not sent.
-            if (oldRecorder) await oldRecorder.flush()
+            if (oldRecorder && !(await oldRecorder.flush())) {
+                // Its unsent samples are lost: the stop reports the WAV incomplete.
+                this.takePcmIncomplete = true
+            }
             if (!ownsTake()) return false
 
             // Save important state before switching
@@ -954,6 +979,11 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 stream = await this.requestPermissionsAndGetUserMedia(
                     fallbackDeviceInfo.deviceId
                 )
+                if (!ownsTake()) {
+                    // Stopped while the device was pending.
+                    stream.getTracks().forEach((track) => track.stop())
+                    return false
+                }
                 audioContext = new (window.AudioContext ||
                     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
                     // @ts-ignore - Allow webkitAudioContext for Safari
@@ -973,10 +1003,12 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                         this.customRecorderAnalysisCallback.bind(this),
                     onInterruption: this.handleRecordingInterruption.bind(this),
                 })
+                this.fallbackCandidate = candidate
 
                 await candidate.init()
                 if (!ownsTake()) {
-                    // Stopped while the device or the worklet was pending.
+                    // Stopped while the worklet was loading. The stop released it
+                    // already; a new take started meanwhile did not.
                     candidate.cleanup()
                     return false
                 }
@@ -1048,6 +1080,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                         'Failed to switch to fallback device. Recording paused.',
                 })
                 return false
+            } finally {
+                if (this.fallbackCandidate === candidate) {
+                    this.fallbackCandidate = null
+                }
             }
         } catch (error) {
             this.logger?.error('Failed to use fallback device', error)

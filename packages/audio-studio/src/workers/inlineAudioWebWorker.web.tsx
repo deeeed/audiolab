@@ -103,6 +103,19 @@ class RecorderProcessor extends AudioWorkletProcessor {
             )
         )
         const ratio = this.recordSampleRate / targetSampleRate
+        if (ratio < 1) {
+            // Upsampling: interpolate between neighbouring input samples. Averaging
+            // left the output samples that no input sample fell in at zero.
+            const last = samples.length - 1
+            for (let i = 0; i < resampledBuffer.length; i++) {
+                const position = i * ratio
+                const j = Math.floor(position)
+                const next = samples[Math.min(j + 1, last)]
+                resampledBuffer[i] =
+                    samples[j] + (next - samples[j]) * (position - j)
+            }
+            return resampledBuffer
+        }
         let offset = 0
         for (let i = 0; i < resampledBuffer.length; i++) {
             const nextOffset = Math.floor((i + 1) * ratio)

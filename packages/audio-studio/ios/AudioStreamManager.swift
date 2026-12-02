@@ -53,7 +53,8 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
     /// The queue the module runs prepare, start and stop on. The max-duration timer fires
     /// here so an auto-stop cannot interleave with them.
     var lifecycleQueue: DispatchQueue = .main
-    /// The stopped take's teardown, until it runs. Read and written on `lifecycleQueue`.
+    /// The stopped take's teardown, until it runs. Read and written on `lifecycleQueue`,
+    /// except by the module's `OnDestroy` stop, after which no prepare runs.
     private var pendingTeardown: (() -> Void)?
     private var maxDurationTargetMs: Int64 = 0
     private var maxDurationAccumulatedActiveMs: Double = 0

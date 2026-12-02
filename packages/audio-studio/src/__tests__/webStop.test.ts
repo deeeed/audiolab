@@ -67,7 +67,40 @@ class FakeAudioContext {
     createMediaStreamSource() {
         return {}
     }
+    async close() {}
 }
+
+function deferred<T = void>() {
+    let resolve: (value: T) => void = () => {}
+    const promise = new Promise<T>((r) => (resolve = r))
+    return { promise, resolve }
+}
+
+// A microphone stream whose track says when it is stopped.
+class FakeStream {
+    readonly stopped = deferred()
+    readonly track = {
+        label: 'mic',
+        getSettings: () => ({}),
+        stop: () => this.stopped.resolve(),
+    }
+    getTracks() {
+        return [this.track]
+    }
+    getAudioTracks() {
+        return [this.track]
+    }
+}
+type Constraints = { audio?: boolean | { deviceId?: unknown } }
+const fakeMediaDevices = {
+    getUserMedia: async (_constraints: Constraints) => new FakeStream(),
+    enumerateDevices: async () => [
+        { kind: 'audioinput', deviceId: 'usb', label: 'USB' },
+    ],
+}
+// The device switch asks for the new device by id; the start does not.
+const asksForDevice = ({ audio }: Constraints) =>
+    typeof audio === 'object' && audio.deviceId !== undefined
 beforeAll(() => {
     Object.defineProperty(globalThis, 'window', {
         value: globalThis,
@@ -78,14 +111,7 @@ beforeAll(() => {
         configurable: true,
     })
     Object.defineProperty(globalThis, 'navigator', {
-        value: {
-            mediaDevices: {
-                getUserMedia: async () => ({
-                    getTracks: () => [],
-                    getAudioTracks: () => [],
-                }),
-            },
-        },
+        value: { mediaDevices: fakeMediaDevices },
         configurable: true,
     })
 })
@@ -121,6 +147,10 @@ async function recording(
     return module
 }
 
+const pcmIncompleteError = {
+    message:
+        'The recording may be missing its last interval: the audio worklet did not respond to the stop',
+}
 const finalizationError = {
     message:
         'The compressed recording could not be finalized: MediaRecorder did not stop',
@@ -234,6 +264,19 @@ describe('AudioStudioWeb.stopRecording', () => {
         expect(cleanup).toHaveBeenCalledTimes(1)
     })
 
+    it('returns the WAV and reports it through the error event when the worklet did not hand over its last samples', async () => {
+        stopMock.mockResolvedValue({
+            uncompressedBlob: wav,
+            pcmIncomplete: true,
+        })
+        const module = await recording({ primary: true, compressed: false })
+
+        const result = await module.stopRecording()
+
+        expect(result.mimeType).toBe('audio/wav')
+        expect(errorEvents()).toEqual([pcmIncompleteError])
+    })
+
     it('sends no error event when the compressed file is complete', async () => {
         stopMock.mockResolvedValue({ compressedBlob: webm })
         const module = await recording({ primary: false, compressed: true })
@@ -284,91 +327,168 @@ describe('AudioStudioWeb audio events', () => {
 })
 
 describe('AudioStudioWeb device fallback', () => {
-    const settle = async () => {
-        for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0))
-    }
     const recorders = () => jest.mocked(WebRecorder).mock.instances
-    let releaseFallbackStream: () => void = () => {}
-    let fallbackStreamPending = false
+    const { getUserMedia } = fakeMediaDevices
 
     beforeEach(() => {
         stopMock.mockReset()
         stopMock.mockResolvedValue({ uncompressedBlob: wav })
         emitEvent.mockReset()
         jest.mocked(WebRecorder).mockClear()
-        jest.mocked(WebRecorder.prototype.cleanup).mockClear()
-        jest.mocked(WebRecorder.prototype.start).mockClear()
+        for (const method of [
+            'cleanup',
+            'start',
+            'flush',
+            'getPcmChunks',
+            'init',
+        ] as const) {
+            jest.mocked(WebRecorder.prototype[method]).mockReset()
+        }
+        jest.mocked(WebRecorder.prototype.flush).mockResolvedValue(true)
         jest.mocked(WebRecorder.prototype.getCompressedChunks).mockReturnValue(
             []
         )
-        const stream = { getTracks: () => [], getAudioTracks: () => [] }
-        const mediaDevices = navigator.mediaDevices as unknown as Record<
-            string,
-            unknown
-        >
-        mediaDevices.enumerateDevices = async () => [
-            { kind: 'audioinput', deviceId: 'usb', label: 'USB' },
-        ]
-        mediaDevices.getUserMedia = (constraints: { audio: unknown }) =>
-            typeof constraints.audio === 'object' && fallbackStreamPending
-                ? new Promise((resolve) => {
-                      releaseFallbackStream = () => resolve(stream)
-                  })
-                : Promise.resolve(stream)
-    })
-    afterEach(() => {
-        fallbackStreamPending = false
+        fakeMediaDevices.getUserMedia = getUserMedia
     })
 
-    // Records with fallback on, then unplugs the device. `holdFallbackStream` makes
-    // the fallback's request for the new device wait for releaseFallbackStream.
-    async function unplugged(holdFallbackStream = false) {
+    async function recordingWithFallback() {
         const module = new AudioStudioWeb({
             audioWorkletUrl: '',
             featuresExtratorUrl: '',
             emitEvent,
         })
         await module.startRecording({ deviceDisconnectionBehavior: 'fallback' })
-        fallbackStreamPending = holdFallbackStream
+        return module
+    }
+    function unplug() {
         const [{ onInterruption }] = jest.mocked(WebRecorder).mock.calls[0]
         onInterruption?.({
             reason: 'deviceDisconnected',
             isPaused: true,
             timestamp: Date.now(),
         })
-        return module
+    }
+    // Resolves once the switch has started a recorder.
+    function started() {
+        const signal = deferred()
+        jest.mocked(WebRecorder.prototype.start).mockImplementation(() =>
+            signal.resolve()
+        )
+        return signal.promise
     }
 
-    it('drops a fallback device that arrives after the stop', async () => {
-        const module = await unplugged(true)
-        await settle()
+    it('releases a device that arrives after the stop, without loading its worklet', async () => {
+        const requested = deferred()
+        const late = new FakeStream()
+        const acquired = deferred<FakeStream>()
+        fakeMediaDevices.getUserMedia = async (constraints) => {
+            if (!asksForDevice(constraints)) return new FakeStream()
+            requested.resolve()
+            return acquired.promise
+        }
+        const module = await recordingWithFallback()
+        unplug()
+        await requested.promise
 
         await module.stopRecording()
-        releaseFallbackStream()
-        await settle()
+        acquired.resolve(late)
+        await late.stopped.promise
 
-        const fallback = recorders()[1]
-        expect(fallback).toBeDefined()
-        expect(fallback?.start).not.toHaveBeenCalled()
-        expect(fallback?.cleanup).toHaveBeenCalled()
+        expect(recorders()).toHaveLength(1)
         expect(module.isRecording).toBe(false)
     })
 
+    it('releases a recorder whose worklet is still loading when the take stops', async () => {
+        const loading = deferred()
+        const loaded = deferred()
+        const module = await recordingWithFallback()
+        jest.mocked(WebRecorder.prototype.init).mockImplementationOnce(() => {
+            loading.resolve()
+            return loaded.promise
+        })
+        unplug()
+        await loading.promise
+        const fallback = recorders()[1]
+
+        await module.stopRecording()
+        // Released at the stop, not when its worklet finishes loading.
+        expect(fallback?.cleanup).toHaveBeenCalledTimes(1)
+
+        const releasedAgain = deferred()
+        jest.mocked(WebRecorder.prototype.cleanup).mockImplementation(() =>
+            releasedAgain.resolve()
+        )
+        loaded.resolve()
+        await releasedAgain.promise
+        expect(fallback?.start).not.toHaveBeenCalled()
+    })
+
     it('keeps the take on its old recorder when the fallback worklet fails', async () => {
-        const module = await unplugged()
+        const failed = deferred()
+        emitEvent.mockImplementation((name, event) => {
+            if (
+                name === 'onRecordingInterrupted' &&
+                (event as { reason?: string }).reason === 'deviceSwitchFailed'
+            )
+                failed.resolve()
+        })
+        const module = await recordingWithFallback()
         jest.mocked(WebRecorder.prototype.init).mockRejectedValueOnce(
             new Error('addModule failed')
         )
-        await settle()
+        unplug()
+        await failed.promise
 
         const [old, fallback] = recorders()
         expect(fallback?.cleanup).toHaveBeenCalled()
-        expect(emitEvent).toHaveBeenCalledWith(
-            'onRecordingInterrupted',
-            expect.objectContaining({ reason: 'deviceSwitchFailed' })
-        )
         // The stop still returns the audio recorded before the unplug.
         await module.stopRecording()
         expect(stopMock.mock.instances).toEqual([old])
+    })
+
+    it('runs one switch when it is asked for twice', async () => {
+        const module = await recordingWithFallback()
+        const running = started()
+        unplug()
+        unplug()
+        await running
+
+        expect(WebRecorder.prototype.flush).toHaveBeenCalledTimes(1)
+        expect(recorders()).toHaveLength(2)
+        await module.stopRecording()
+    })
+
+    it("flushes the old worklet before taking its audio, and keeps the take's rate", async () => {
+        // The automock leaves out getters: the old recorder's rate.
+        Object.defineProperty(WebRecorder.prototype, 'exportSampleRate', {
+            get: () => 48000,
+            configurable: true,
+        })
+        const module = await recordingWithFallback()
+        const running = started()
+        unplug()
+        await running
+
+        const flush = jest.mocked(WebRecorder.prototype.flush)
+        const getPcm = jest.mocked(WebRecorder.prototype.getPcmChunks)
+        expect(flush.mock.invocationCallOrder[0]).toBeLessThan(
+            getPcm.mock.invocationCallOrder[0] ?? 0
+        )
+        const [, [{ recordingConfig }]] = jest.mocked(WebRecorder).mock.calls
+        expect(recordingConfig.sampleRate).toBe(48000)
+        await module.stopRecording()
+        Reflect.deleteProperty(WebRecorder.prototype, 'exportSampleRate')
+    })
+
+    it('reports the WAV incomplete when the old worklet did not hand over its samples', async () => {
+        jest.mocked(WebRecorder.prototype.flush).mockResolvedValueOnce(false)
+        const module = await recordingWithFallback()
+        const running = started()
+        unplug()
+        await running
+
+        const result = await module.stopRecording()
+        expect(result.mimeType).toBe('audio/wav')
+        expect(errorEvents()).toEqual([pcmIncompleteError])
     })
 })
