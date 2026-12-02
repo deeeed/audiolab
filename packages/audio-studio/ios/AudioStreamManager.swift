@@ -50,6 +50,9 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
     private var totalPausedDuration: TimeInterval = 0  // Track total paused time
     private var currentPauseStart: Date?              // Track current pause start
     private var maxDurationTimer: DispatchSourceTimer?
+    /// The queue the module runs prepare, start and stop on. The max-duration timer fires
+    /// here so an auto-stop cannot interleave with them.
+    var lifecycleQueue: DispatchQueue = .main
     private var maxDurationTargetMs: Int64 = 0
     private var maxDurationAccumulatedActiveMs: Double = 0
     private var maxDurationSegmentStart: CFTimeInterval?
@@ -792,7 +795,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
 
         maxDurationTimer?.cancel()
         let remainingMs = max(0, Double(maxDurationTargetMs) - maxDurationActiveMs())
-        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.main)
+        let timer = DispatchSource.makeTimerSource(queue: lifecycleQueue)
         timer.schedule(deadline: .now() + .milliseconds(Int(remainingMs.rounded(.up))))
         timer.setEventHandler { [weak self] in
             self?.maxDurationTimer = nil
@@ -838,7 +841,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             "durationMs": durationMs,
             "maxDurationMs": maxDurationTargetMs,
             "overrunMs": max(Int64(0), durationMs - maxDurationTargetMs),
-            "streamUuid": recordingUUID ?? "",
+            "streamUuid": recordingUUID?.uuidString ?? "",
             "autoStopped": shouldAutoStop
         ])
         if shouldAutoStop {
@@ -1026,15 +1029,10 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             throw StartRecordingError.phoneCallActive
         }
 
-        // Deactivate the session for a clean slate before reconfiguring.
-        // configureAudioSession() below will activate it once — no need for
-        // the previous deactivate→sleep→activate→reconfigure→activate cycle.
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setActive(false, options: .notifyOthersOnDeactivation)
-        } catch {
-            Logger.debug("AudioStreamManager", "Failed to deactivate audio session (non-fatal): \(error)")
-        }
+        // No deactivation here: configureAudioSession() below sets the category on the
+        // session as it is. Deactivating it just before activating it again made the input
+        // start about 650 ms after the engine on every take but the first, so the start of
+        // each recording was lost. The stop deactivates the session when a take ends.
 
         // Update auto-resume preference from settings
         autoResumeAfterInterruption = settings.autoResumeAfterInterruption
@@ -1934,13 +1932,19 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             }
         }
 
-        // 2. Convert format if the (potentially resampled) buffer's format doesn't match the target
-        if bufferToProcess.format.commonFormat != targetFormat {
+        // 2. Convert to the target sample format, channel count and an interleaved layout.
+        // The WAV and the stream are interleaved, and only the first AudioBuffer is read
+        // below: a non-interleaved stereo buffer holds its second channel in another one,
+        // which was dropped while the header still said two channels.
+        let targetChannels = AVAudioChannelCount(settings.numberOfChannels)
+        if bufferToProcess.format.commonFormat != targetFormat
+            || bufferToProcess.format.channelCount != targetChannels
+            || (targetChannels > 1 && !bufferToProcess.format.isInterleaved) {
             guard let targetAVFormat = AVAudioFormat(
                 commonFormat: targetFormat,
                 sampleRate: targetSampleRate, // Use target rate for final format
-                channels: AVAudioChannelCount(settings.numberOfChannels),
-                interleaved: bufferToProcess.format.isInterleaved // Match interleaving of current buffer
+                channels: targetChannels,
+                interleaved: true
             ) else {
                 Logger.debug("processAudioBuffer: Failed to create target AVAudioFormat for conversion.")
                 return
@@ -2196,6 +2200,27 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
     /// Stops the current audio recording.
     /// - Returns: A RecordingResult object if the recording stopped successfully, or nil otherwise.
     /// - Throws: An error if recording stops with a problem.
+    /// Clears one take's state at the end of its stop, on every stop path.
+    private func resetTakeState() {
+        recordingSettings = nil
+        startTime = nil
+        totalPausedDuration = 0
+        currentPauseStart = nil
+        lastEmissionTime = nil
+        lastEmissionTimeAnalysis = nil
+        lastEmittedSize = 0
+        lastEmittedSizeAnalysis = 0
+        lastEmittedCompressedSize = 0
+        resetAccumulated()
+        recordingUUID = nil
+        totalDataSize = 0
+        cachedWavFileSize = 0
+        cachedCompressedFileSize = 0
+        recordingFileURL = nil
+        compressedFileURL = nil
+        fileHandle = nil
+    }
+
     func stopRecording() -> RecordingResult? {
         guard isRecording || isPrepared else { return nil }
         
@@ -2285,44 +2310,40 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         let capturedCompressedFileSize = cachedCompressedFileSize
         let capturedCompressedURL = compressedFileURL
         
-        // PERFORMANCE OPTIMIZATION: Move all slow operations to background
-        let capturedShowNotification = recordingSettings?.showNotification == true
-        
-        // Queue notification and audio session cleanup for background
-        DispatchQueue.global(qos: .utility).async { [weak self] in
+        // Tear down the notification, the session and the engine after the stop returns,
+        // on the lifecycle queue: any later prepare or start runs behind it. On another
+        // queue this could land after the next take had started, deactivating its session
+        // or clearing its notification; inline it added about 170 ms to every stop.
+        let tearDownNotification = recordingSettings?.showNotification == true
+        lifecycleQueue.async { [weak self] in
             guard let self = self else { return }
-            
-            if capturedShowNotification {
-                // Clean up notifications on main queue but don't wait
-                DispatchQueue.main.async {
+            if tearDownNotification {
+                // Same main hop as prepareRecording's setup: nothing on main blocks on the
+                // lifecycle queue.
+                let tearDown = {
                     self.mediaInfoUpdateTimer?.invalidate()
                     self.mediaInfoUpdateTimer = nil
-                    
-                    // Clean up notification manager
                     self.notificationManager?.stopUpdates()
                     self.notificationManager = nil
-                    
-                    // Clean up media controls
                     UIApplication.shared.endReceivingRemoteControlEvents()
                     self.remoteCommandCenter?.pauseCommand.isEnabled = false
                     self.remoteCommandCenter?.playCommand.isEnabled = false
                     self.notificationView?.nowPlayingInfo = nil
                 }
+                if Thread.isMainThread {
+                    tearDown()
+                } else {
+                    DispatchQueue.main.sync(execute: tearDown)
+                }
             }
-            
-            // Reset audio session in background
             do {
                 try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             } catch {
-                Logger.debug("Background: Error deactivating audio session: \(error)")
+                Logger.debug("Error deactivating audio session: \(error)")
             }
-            
-            // Reset audio engine in background
-            DispatchQueue.main.async {
-                self.audioEngine.reset()
-            }
+            self.audioEngine.reset()
         }
-        
+
         guard let settings = recordingSettings else {
             Logger.debug("Recording settings is nil.")
             stopping = false // Reset stopping flag before returning nil
@@ -2366,20 +2387,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
                 compression: compression
             )
             
-            // Cleanup
-            recordingSettings = nil
-            startTime = nil
-            totalPausedDuration = 0
-            currentPauseStart = nil
-            lastEmissionTime = nil
-            lastEmissionTimeAnalysis = nil
-            lastEmittedSize = 0
-            lastEmittedSizeAnalysis = 0
-            lastEmittedCompressedSize = 0
-            resetAccumulated()
-            recordingUUID = nil
-            totalDataSize = 0
-            
+            resetTakeState()
             stopping = false
             return result
         }
@@ -2535,26 +2543,9 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             compression: compression
         )
 
-        // Reset this take's state before the stop returns. Done later on another queue,
-        // it could run after the next take's prepare and wipe that take's settings, id,
-        // buffers and file handle.
-        recordingSettings = nil
-        startTime = nil
-        totalPausedDuration = 0
-        currentPauseStart = nil
-        lastEmissionTime = nil
-        lastEmissionTimeAnalysis = nil
-        lastEmittedSize = 0
-        lastEmittedSizeAnalysis = 0
-        lastEmittedCompressedSize = 0
-        resetAccumulated()
-        recordingUUID = nil
-        totalDataSize = 0
-        cachedWavFileSize = 0
-        cachedCompressedFileSize = 0
-        recordingFileURL = nil
-        compressedFileURL = nil
-        fileHandle = nil
+        // Reset before returning: done later on another queue, it could run after the
+        // next take's prepare and wipe that take's settings, id, buffers and file handle.
+        resetTakeState()
 
         stopping = false
 

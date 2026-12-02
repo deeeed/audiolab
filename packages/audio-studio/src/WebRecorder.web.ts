@@ -5,7 +5,7 @@ import {
     initMelStreamingWasm,
     computeMelFrameWasm,
 } from './AudioAnalysis/melSpectrogramWasm'
-import { ConsoleLike, RecordingConfig } from './AudioStudio.types'
+import { ConsoleLike, RecordingConfig, SampleRate } from './AudioStudio.types'
 import {
     EmitAudioAnalysisFunction,
     EmitAudioEventFunction,
@@ -41,6 +41,8 @@ const DEFAULT_WEB_INTERVAL = 500
 const DEFAULT_WEB_NUMBER_OF_CHANNELS = 1
 // MediaRecorder fires its final dataavailable, then 'stop'. Past this, stop gives up on it.
 const COMPRESSED_STOP_TIMEOUT_MS = 2000
+// The worklet answers a flush within one port round trip; this only bounds a dead one.
+const WORKLET_FLUSH_TIMEOUT_MS = 500
 
 const TAG = 'WebRecorder'
 
@@ -72,7 +74,10 @@ export class WebRecorder {
         timestamp: number
     }) => void
     private _isDeviceDisconnected: boolean = false
-    private pcmData: Float32Array | null = null // Store original PCM data
+    // The recording's PCM, one chunk per event, joined only when the WAV is written:
+    // growing a single buffer copied the whole recording on every event.
+    private pcmChunks: Float32Array[] = []
+    private pcmLength = 0
     private totalSampleCount: number = 0
     private melWasmReady: boolean = false
     private melWasmInitPromise: Promise<void> | null = null
@@ -83,7 +88,6 @@ export class WebRecorder {
      * Flag to indicate whether this is the first audio chunk after a device switch
      * Used to maintain proper duration counting
      */
-    public isFirstChunkAfterSwitch: boolean = false
 
     /**
      * Gets whether the recording device has been disconnected
@@ -158,7 +162,7 @@ export class WebRecorder {
             samples: 0,
             bitDepth: this.bitDepth,
             numberOfChannels: this.numberOfChannels,
-            sampleRate: this.config.sampleRate || this.audioContext.sampleRate,
+            sampleRate: this.exportSampleRate,
             segmentDurationMs:
                 this.config.segmentDurationMs ?? DEFAULT_SEGMENT_DURATION_MS, // Default to 100ms segments
             extractionTimeMs: 0,
@@ -167,8 +171,7 @@ export class WebRecorder {
         if (recordingConfig.enableProcessing) {
             this.initFeatureExtractorWorker()
             if (recordingConfig.features?.melSpectrogram) {
-                const sr =
-                    this.config.sampleRate || this.audioContext.sampleRate
+                const sr = this.exportSampleRate
                 const segMs =
                     this.config.segmentDurationMs ?? DEFAULT_SEGMENT_DURATION_MS
                 const windowSamples = Math.floor((sr * segMs) / 1000)
@@ -222,7 +225,12 @@ export class WebRecorder {
                 type: 'application/javascript',
             })
             const url = URL.createObjectURL(blob)
-            await this.audioContext.audioWorklet.addModule(url)
+            try {
+                await this.audioContext.audioWorklet.addModule(url)
+            } finally {
+                // addModule has read the script; one blob URL per recording leaked otherwise.
+                URL.revokeObjectURL(url)
+            }
 
             this.audioWorkletNode = new AudioWorkletNode(
                 this.audioContext,
@@ -330,8 +338,7 @@ export class WebRecorder {
 
             // Ensure we use all relevant settings from config
             const recordSampleRate = this.audioContext.sampleRate
-            const exportSampleRate =
-                this.config.sampleRate ?? this.audioContext.sampleRate
+            const exportSampleRate = this.exportSampleRate
             const channels = this.config.channels ?? this.numberOfChannels
             const interval = this.config.interval ?? DEFAULT_WEB_INTERVAL
 
@@ -364,14 +371,27 @@ export class WebRecorder {
                 interval,
                 position: this.position, // Pass the current position to the processor
                 enableLogging: true,
-                streamFormat: this.config.streamFormat,
             })
 
             // Connect the source to the AudioWorkletNode and start recording
             this.source.connect(this.audioWorkletNode)
             this.audioWorkletNode.connect(this.audioContext.destination)
+
+            // Chrome swaps an output that has been silent for 30 s for a timer-driven
+            // fake one, and the context then ran at a third of real time: two thirds of
+            // the audio after 30 s was never captured. A -120 dBFS constant, inaudible
+            // and not part of the recording, keeps the output from being silent.
+            const keepAlive = this.audioContext.createConstantSource()
+            keepAlive.offset.value = 1e-6
+            keepAlive.connect(this.audioContext.destination)
+            keepAlive.start()
         } catch (error) {
-            console.error(`[${TAG}] Failed to initialize WebRecorder`, error)
+            // Rethrown: start() needs the worklet, and the caller releases the microphone.
+            this.logger?.error(
+                `[${TAG}] Failed to initialize WebRecorder`,
+                error
+            )
+            throw error
         }
     }
 
@@ -380,28 +400,9 @@ export class WebRecorder {
      * @param newData New Float32Array data to append
      */
     private appendPcmData(newData: Float32Array): void {
-        // Clone the incoming data to ensure it's not modified
-        const dataToAdd = new Float32Array(newData)
-
-        if (!this.pcmData) {
-            // First chunk - create a copy to avoid references to original data
-            this.pcmData = new Float32Array(dataToAdd)
-            return
-        }
-
-        // Create a new buffer with increased size
-        const newBuffer = new Float32Array(
-            this.pcmData.length + dataToAdd.length
-        )
-
-        // Copy existing data
-        newBuffer.set(this.pcmData)
-
-        // Append new data
-        newBuffer.set(dataToAdd, this.pcmData.length)
-
-        // Replace existing buffer
-        this.pcmData = newBuffer
+        // Copied, so the caller's array can be reused or transferred.
+        this.pcmChunks.push(new Float32Array(newData))
+        this.pcmLength += newData.length
     }
 
     /**
@@ -641,17 +642,6 @@ export class WebRecorder {
     }
 
     /**
-     * Prepares the recorder for continuity after device switch
-     * Sets up all necessary state to maintain proper recording continuity
-     */
-    prepareForDeviceSwitch(): void {
-        this.isFirstChunkAfterSwitch = true
-        this.logger?.debug(
-            `Prepared for device switch at position ${this.position}s`
-        )
-    }
-
-    /**
      * Starts the audio recording process
      * Connects the audio nodes and begins capturing audio data
      * @param preserveCounters If true, do not reset the counter (used for device switching)
@@ -666,10 +656,10 @@ export class WebRecorder {
                 'Starting fresh recording, resetting counter to 0'
             )
             this.resetDataPointCounter(0) // Explicitly reset to 0 for new recordings
-            this.isFirstChunkAfterSwitch = false
 
             // Clear PCM data for new recording
-            this.pcmData = null
+            this.pcmChunks = []
+            this.pcmLength = 0
             this.totalSampleCount = 0
         } else {
             this.logger?.debug(
@@ -688,26 +678,28 @@ export class WebRecorder {
     private createWavFromPcmData(): Blob | null {
         try {
             // Check if we have PCM data
-            if (!this.pcmData || this.pcmData.length === 0) {
+            if (this.pcmLength === 0) {
                 this.logger?.warn('No PCM data available to create WAV file')
                 return null
             }
 
-            const sampleRate =
-                this.config.sampleRate ?? this.audioContext.sampleRate
-            const channels = this.numberOfChannels || 1
+            const sampleRate = this.exportSampleRate
+            const channels = this.channelCount
 
             // Convert float32 PCM data to 16-bit PCM for WAV
             const bytesPerSample = 2 // 16-bit = 2 bytes
-            const dataLength = this.pcmData.length * bytesPerSample
+            const dataLength = this.pcmLength * bytesPerSample
             const buffer = new ArrayBuffer(dataLength)
             const view = new DataView(buffer)
 
             // Convert Float32Array (-1 to 1) to Int16Array (-32768 to 32767)
-            for (let i = 0; i < this.pcmData.length; i++) {
-                const sample = Math.max(-1, Math.min(1, this.pcmData[i]))
-                const int16Value = Math.round(sample * 32767)
-                view.setInt16(i * 2, int16Value, true)
+            let offset = 0
+            for (const chunk of this.pcmChunks) {
+                for (let i = 0; i < chunk.length; i++) {
+                    const sample = Math.max(-1, Math.min(1, chunk[i]))
+                    view.setInt16(offset, Math.round(sample * 32767), true)
+                    offset += 2
+                }
             }
 
             // Use the existing writeWavHeader utility to add a WAV header
@@ -753,6 +745,9 @@ export class WebRecorder {
         compressedIncomplete?: boolean
     }> {
         try {
+            // The worklet holds up to one interval of samples it has not sent yet.
+            await this.flushWorklet()
+
             // Wait for the compressed recorder's final chunk. A fixed delay could end early.
             const compressedComplete = await waitForMediaRecorderStop(
                 this.compressedMediaRecorder,
@@ -783,7 +778,7 @@ export class WebRecorder {
             let uncompressedBlob: Blob | undefined
 
             // Only create WAV if we have PCM data
-            if (this.pcmData && this.pcmData.length > 0) {
+            if (this.pcmLength > 0) {
                 uncompressedBlob = this.createWavFromPcmData() || undefined
             }
 
@@ -799,10 +794,35 @@ export class WebRecorder {
             this.cleanup()
             // Reset the chunks array
             this.compressedChunks.clear()
-            this.pcmData = null
+            this.pcmChunks = []
+            this.pcmLength = 0
             this.totalSampleCount = 0
             this.dataPointIdCounter = 0 // Reset counter
         }
+    }
+
+    /**
+     * Has the worklet send the samples it holds and resolves once their newData has
+     * been handled: the worklet posts 'stopped' after it, and port messages arrive in
+     * order. Without this the end of every recording, up to one interval, was lost.
+     */
+    private flushWorklet(): Promise<void> {
+        const node = this.audioWorkletNode
+        if (!node || this.audioContext.state === 'closed')
+            return Promise.resolve()
+        return new Promise((resolve) => {
+            const onMessage = (event: MessageEvent) => {
+                if (event.data?.command === 'stopped') done()
+            }
+            const timer = setTimeout(done, WORKLET_FLUSH_TIMEOUT_MS)
+            function done() {
+                clearTimeout(timer)
+                node.port.removeEventListener('message', onMessage)
+                resolve()
+            }
+            node.port.addEventListener('message', onMessage)
+            node.port.postMessage({ command: 'stop' })
+        })
     }
 
     /**
@@ -1099,6 +1119,38 @@ export class WebRecorder {
      */
     getCompressedChunks(): Blob[] {
         return this.compressedChunks.list()
+    }
+
+    /** The rate the WAV and the stream are written at. */
+    get exportSampleRate(): SampleRate {
+        if (this.config.sampleRate) return this.config.sampleRate
+        // The AudioContext's own rate when it is one a recording can report; other
+        // rates (96000, say) are resampled to 44100.
+        const contextRate = this.audioContext.sampleRate
+        return contextRate === 16000 ||
+            contextRate === 44100 ||
+            contextRate === 48000
+            ? contextRate
+            : 44100
+    }
+
+    /** Channels in the WAV: the worklet records the first input channel. */
+    get channelCount(): number {
+        return this.numberOfChannels || 1
+    }
+
+    /** The PCM recorded so far, to carry over to the next recorder after a device switch. */
+    getPcmChunks(): Float32Array[] {
+        return [...this.pcmChunks]
+    }
+
+    /** Puts a previous recorder's PCM ahead of this one's, after a device switch. */
+    setPcmChunks(chunks: Float32Array[]): void {
+        this.pcmChunks = [...chunks, ...this.pcmChunks]
+        this.pcmLength = this.pcmChunks.reduce(
+            (n, chunk) => n + chunk.length,
+            0
+        )
     }
 
     /**

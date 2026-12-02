@@ -251,6 +251,28 @@ describe('useAudioRecorder native audio events', () => {
         })
     })
 
+    it("keeps a stopped take's late-chunk route through a second stop", async () => {
+        nextStartStreamUuid('take-1')
+        const onAudioStream = await startWithStream()
+        await stop()
+        // Native rejects a stop with nothing recording.
+        const module = jest.requireMock<{
+            default: { stopRecording: jest.Mock }
+        }>('../AudioStudioModule').default
+        module.stopRecording.mockRejectedValueOnce(new Error('NOT_RECORDING'))
+        await act(async () => {
+            await expect(mountedRecorder!.stopRecording()).rejects.toThrow(
+                'NOT_RECORDING'
+            )
+        })
+
+        await emit(
+            audioEvent({ encoded: 'AAAA', deltaSize: 3, streamUuid: 'take-1' })
+        )
+
+        expect(onAudioStream).toHaveBeenCalledTimes(1)
+    })
+
     it("sends an old take's late chunk to that take, not to the next one", async () => {
         nextStartStreamUuid('take-1')
         const first = await startWithStream()

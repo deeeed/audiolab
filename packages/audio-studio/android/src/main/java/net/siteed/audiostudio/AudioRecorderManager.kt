@@ -2333,17 +2333,8 @@ class AudioRecorderManager(
                 // Buffer to accumulate data
                 accumulatedAudioData = ByteArrayOutputStream()
                 val accumulatedAnalysisData = ByteArrayOutputStream()  // Separate buffer for analysis
-                audioFileHandler.writeWavHeader(
-                    accumulatedAudioData!!,
-                    recordingConfig.sampleRate,
-                    recordingConfig.channels,
-                    when (recordingConfig.encoding) {
-                        "pcm_8bit" -> 8
-                        "pcm_16bit" -> 16
-                        "pcm_32bit" -> 32
-                        else -> 16 // Default to 16 if the encoding is not recognized
-                    }
-                )
+                // No WAV header here: onAudioStream carries raw PCM on every platform. One
+                // used to open the first chunk, 44 bytes of "RIFF..." read as samples.
                 
                 // Initialize timing variables
                 var lastEmitTime = System.currentTimeMillis()

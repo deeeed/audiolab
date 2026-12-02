@@ -31,8 +31,13 @@ class FakeMediaRecorder extends EventTarget {
 class FakeAudioContext {
     readonly sampleRate = 48000
     readonly state = 'running'
+    readonly destination = {}
+    audioWorklet = { addModule: async (_url: string) => {} }
+    createConstantSource() {
+        return { offset: { value: 0 }, connect() {}, start() {} }
+    }
     createMediaStreamSource(mediaStream: unknown) {
-        return { mediaStream, disconnect() {} }
+        return { mediaStream, connect() {}, disconnect() {} }
     }
     createBuffer(channels: number, length: number, sampleRate: number) {
         const data = new Float32Array(length)
@@ -43,6 +48,34 @@ class FakeAudioContext {
         }
     }
     async close() {}
+}
+// The worklet's side of the port: on 'stop' it sends the samples it still holds, then
+// 'stopped', as inlineAudioWebWorker does. `held` is what it sends.
+class FakeWorkletPort extends EventTarget {
+    static held = new Float32Array(0)
+    onmessage: ((event: MessageEvent) => void) | null = null
+    postMessage(message: { command: string }) {
+        if (message.command !== 'stop') return
+        setTimeout(() => {
+            this.deliver({
+                command: 'newData',
+                recordedData: FakeWorkletPort.held,
+                sampleRate: 48000,
+                position: 0,
+            })
+            this.deliver({ command: 'stopped' })
+        }, 10)
+    }
+    private deliver(data: object) {
+        const event = new MessageEvent('message', { data })
+        this.onmessage?.(event)
+        this.dispatchEvent(event)
+    }
+}
+class FakeAudioWorkletNode {
+    port = new FakeWorkletPort()
+    connect() {}
+    disconnect() {}
 }
 class FakeMediaStream extends EventTarget {
     getTracks() {
@@ -60,6 +93,10 @@ beforeAll(() => {
     })
     Object.defineProperty(globalThis, 'AudioContext', {
         value: FakeAudioContext,
+        configurable: true,
+    })
+    Object.defineProperty(globalThis, 'AudioWorkletNode', {
+        value: FakeAudioWorkletNode,
         configurable: true,
     })
     Object.defineProperty(globalThis, 'navigator', {
@@ -121,5 +158,45 @@ describe('WebRecorder.stop', () => {
         expect(result.compressedIncomplete).toBe(true)
         expect(result.compressedBlob).toBeUndefined()
         expect(emitted).toEqual([])
+    })
+})
+
+async function pcmRecorder() {
+    const audioContext = new AudioContext()
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    const recorder = new WebRecorder({
+        audioContext,
+        source: audioContext.createMediaStreamSource(stream),
+        recordingConfig: { interval: 1000 },
+        emitAudioEventCallback: () => {},
+        emitAudioAnalysisCallback: () => {},
+    })
+    return { recorder, audioContext }
+}
+
+describe('WebRecorder PCM output', () => {
+    it('writes the samples the worklet still held at stop into the WAV', async () => {
+        // 100 ms the worklet had not sent yet, at half scale.
+        FakeWorkletPort.held = new Float32Array(4800).fill(0.5)
+        const { recorder } = await pcmRecorder()
+        await recorder.init()
+
+        const { uncompressedBlob } = await recorder.stop()
+        if (!uncompressedBlob) throw new Error('stop returned no WAV')
+
+        const view = new DataView(await uncompressedBlob.arrayBuffer())
+        expect(view.getUint32(24, true)).toBe(48000)
+        expect(view.getUint16(34, true)).toBe(16)
+        expect(view.getUint32(40, true)).toBe(4800 * 2)
+        // Read as floats and scaled, not clipped to full scale.
+        expect(view.getInt16(44, true)).toBe(16384)
+    })
+
+    it('rejects init when the worklet cannot load', async () => {
+        const { recorder, audioContext } = await pcmRecorder()
+        jest.spyOn(audioContext.audioWorklet, 'addModule').mockRejectedValue(
+            new Error('addModule failed')
+        )
+        await expect(recorder.init()).rejects.toThrow('addModule failed')
     })
 })

@@ -210,6 +210,30 @@ describe('AudioStudioWeb.stopRecording', () => {
         expect(module.isRecording).toBe(false)
     })
 
+    it('rejects a stop after the recording has stopped, as native does', async () => {
+        stopMock.mockResolvedValue({ uncompressedBlob: wav })
+        const module = await recording({ primary: true, compressed: false })
+        await module.stopRecording()
+
+        await expect(module.stopRecording()).rejects.toThrow(
+            'Recording is not active'
+        )
+        expect(stopMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('releases the recorder and rejects the start when init fails', async () => {
+        jest.mocked(WebRecorder.prototype.init).mockRejectedValueOnce(
+            new Error('addModule failed')
+        )
+        const cleanup = jest.mocked(WebRecorder.prototype.cleanup)
+        cleanup.mockClear()
+
+        await expect(
+            recording({ primary: true, compressed: false })
+        ).rejects.toThrow('addModule failed')
+        expect(cleanup).toHaveBeenCalledTimes(1)
+    })
+
     it('sends no error event when the compressed file is complete', async () => {
         stopMock.mockResolvedValue({ compressedBlob: webm })
         const module = await recording({ primary: false, compressed: true })

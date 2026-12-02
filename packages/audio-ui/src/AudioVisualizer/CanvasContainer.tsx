@@ -80,10 +80,12 @@ const CanvasContainer: React.FC<CanvasContainerProps> = ({
     currentAmplitude,
     testID,
 }) => {
-    const candleColors = {
-        ...defaultCandleColors,
-        ...theme.candle,
-    }
+    // Memoized: a new object on every render made memoizedCandles, which depends on
+    // it, rebuild every candle on every render.
+    const candleColors = useMemo(
+        () => ({ ...defaultCandleColors, ...theme.candle }),
+        [theme.candle]
+    )
 
     const groupTransform = useDerivedValue(() => {
         'worklet'
@@ -118,15 +120,6 @@ const CanvasContainer: React.FC<CanvasContainerProps> = ({
             canvasHeight / (humanVoiceMax - humanVoiceMin)
     }, [maxAmplitude, canvasHeight])
 
-    // Add debug logging for amplitude ranges
-    useEffect(() => {
-        console.log('Audio Data Range:', {
-            minAmplitude,
-            maxAmplitude,
-            samplePoint: activePoints[0]?.amplitude,
-        })
-    }, [minAmplitude, maxAmplitude])
-
     const memoizedCandles = useMemo(() => {
         return activePoints.map(({ id, amplitude, visible, silent }, index) => {
             if (id === -1) return null
@@ -136,37 +129,12 @@ const CanvasContainer: React.FC<CanvasContainerProps> = ({
             let scaledAmplitude: number
             switch (amplitudeScaling) {
                 case 'raw': {
-                    // Add debug logging for raw values
-                    if (index === 0) {
-                        console.log('Raw Amplitude Debug:', {
-                            originalAmplitude: amplitude,
-                            minAmplitude,
-                            maxAmplitude,
-                            samplePoint: activePoints[0]?.amplitude,
-                        })
-                    }
-
                     // Scale relative to absolute maximum (1.0) instead of current maxAmplitude
                     const normalizedAmplitude = amplitude // already between 0 and 1
 
                     // Apply non-linear scaling for better visualization
                     scaledAmplitude =
                         Math.pow(normalizedAmplitude, 0.5) * canvasHeight
-                    const clampedAmplitude = Math.max(
-                        0,
-                        Math.min(scaledAmplitude, canvasHeight)
-                    )
-
-                    // Add more detailed logging
-                    if (index < 5) {
-                        console.log(`Candle ${index} scaling:`, {
-                            amplitude,
-                            normalizedAmplitude,
-                            scaledAmplitude,
-                            clampedAmplitude,
-                            y: centerY - scaledAmplitude / 2,
-                        })
-                    }
                     break
                 }
 

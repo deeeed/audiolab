@@ -396,8 +396,15 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 this.customRecorderAnalysisCallback.bind(this),
             onInterruption: this.handleRecordingInterruption.bind(this),
         })
-        await this.customRecorder.init()
-        this.customRecorder.start()
+        try {
+            await this.customRecorder.init()
+            this.customRecorder.start()
+        } catch (error) {
+            // Without this the microphone stayed open after a failed start.
+            this.customRecorder.cleanup()
+            this.customRecorder = null
+            throw error
+        }
         this.recordingId = Symbol()
 
         this.isRecording = true
@@ -552,18 +559,17 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         this.latestPosition = position
 
         // Calculate duration of this chunk in ms
-        const sampleRate = this.recordingConfig?.sampleRate || 44100
+        // The recorder's rate: without a configured sampleRate it records at the
+        // AudioContext's, often 48000, not 44100.
+        const sampleRate =
+            this.customRecorder?.exportSampleRate ??
+            this.recordingConfig?.sampleRate ??
+            44100
         const chunkDurationMs = (data.length / sampleRate) * 1000
 
-        // Handle duration calculation
-        if (this.customRecorder?.isFirstChunkAfterSwitch) {
-            this.logger?.debug(
-                `Processing first chunk after device switch, duration preserved at ${this.currentDurationMs}ms`
-            )
-            this.customRecorder.isFirstChunkAfterSwitch = false
-        } else {
-            this.currentDurationMs += chunkDurationMs
-        }
+        // Every chunk is new audio, the first after a device switch included: the new
+        // recorder starts empty. Skipping that one left durationMs an interval short.
+        this.currentDurationMs += chunkDurationMs
         this.flushExpiredMaxDuration()
 
         const audioEventPayload: AudioEventPayload = {
@@ -602,13 +608,19 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         if (!this.customRecorder) {
             throw new Error('Recorder is not initialized')
         }
+        // As on iOS and Android. The finished recorder used to stop again and return a
+        // made-up recording (null.wav, 0 ms), which fired onRecordingStopped a second time.
+        if (!this.isRecording) {
+            throw new Error('Recording is not active')
+        }
 
         this.logger?.debug('Starting stop process')
 
         try {
             this.pauseMaxDurationTimer()
+            const recorder = this.customRecorder
             const { compressedBlob, uncompressedBlob, compressedIncomplete } =
-                await this.customRecorder.stop()
+                await recorder.stop()
 
             this.isRecording = false
             this.isPaused = false
@@ -670,12 +682,14 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             const result: AudioRecording = {
                 fileUri,
                 filename,
-                bitDepth: this.bitDepth,
+                // What the WAV holds: 16-bit samples of the first input channel, at
+                // the recorder's rate, whatever encoding and channels asked for.
+                bitDepth: 16,
                 createdAt: this.recordingStartTime,
-                channels: this.recordingConfig?.channels ?? 1,
-                sampleRate: this.recordingConfig?.sampleRate ?? 44100,
+                channels: recorder.channelCount,
+                sampleRate: recorder.exportSampleRate,
                 durationMs: this.currentDurationMs,
-                size: primaryEnabled ? this.currentSize : 0,
+                size: primaryEnabled ? (uncompressedBlob?.size ?? 0) : 0,
                 mimeType,
                 compression,
             }
@@ -851,6 +865,8 @@ export class AudioStudioWeb extends LegacyEventEmitter {
 
             // Save compressed chunks if available
             let compressedChunks: Blob[] = []
+            // And the PCM so far: without it the WAV held only the audio after the switch.
+            const pcmChunks = this.customRecorder?.getPcmChunks() ?? []
             if (this.customRecorder) {
                 try {
                     compressedChunks = this.customRecorder.getCompressedChunks()
@@ -934,9 +950,6 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                     )
                 }
 
-                // Prepare the recorder to handle the device switch properly
-                this.customRecorder.prepareForDeviceSwitch()
-
                 // Restore the existing audio chunks
                 if (existingAudioChunks.length > 0) {
                     this.audioChunks = existingAudioChunks
@@ -946,6 +959,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 if (compressedChunks.length > 0) {
                     this.customRecorder.setCompressedChunks(compressedChunks)
                 }
+                this.customRecorder.setPcmChunks(pcmChunks)
 
                 // Start the new recorder while preserving counters
                 this.customRecorder.start(true)

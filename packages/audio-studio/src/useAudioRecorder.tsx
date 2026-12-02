@@ -556,16 +556,19 @@ export function useAudioRecorder({
                     analysisListenerRef.current.remove()
                     analysisListenerRef.current = null
                 }
-                stoppedStreamRef.current =
+                // Only a stop that ends a stream records it: a second stop has none, and
+                // must not drop the route the first one left for a late chunk.
+                if (
                     Platform.OS !== 'web' &&
                     onAudioStreamRef.current &&
                     currentStreamUuidRef.current
-                        ? {
-                              uuid: currentStreamUuidRef.current,
-                              onAudioStream: onAudioStreamRef.current,
-                              compression: startResultRef.current?.compression,
-                          }
-                        : null
+                ) {
+                    stoppedStreamRef.current = {
+                        uuid: currentStreamUuidRef.current,
+                        onAudioStream: onAudioStreamRef.current,
+                        compression: startResultRef.current?.compression,
+                    }
+                }
                 currentStreamUuidRef.current = null
                 onAudioStreamRef.current = null
                 stateRef.current.isRecording = false
