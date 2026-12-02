@@ -65,7 +65,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
     private stopInFlight: Promise<AudioRecording> | null = null
     // The device switch in progress, shared by everything that asks for one, and the
     // recorder it is starting, which a stop releases at once.
-    private fallbackInFlight: Promise<boolean> | null = null
+    private fallbackInFlight: {
+        take: symbol | undefined
+        promise: Promise<boolean>
+    } | null = null
     private fallbackCandidate: WebRecorder | null = null
     // A device switch whose old worklet did not hand over its last samples.
     private takePcmIncomplete = false
@@ -738,8 +741,13 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                     )
                 }
             }
-            if ((pcmIncomplete || this.takePcmIncomplete) && primaryEnabled) {
-                // The WAV is still returned, but without the audio the worklet held.
+            // The WAV is still returned, but without the audio the worklet held.
+            if (this.takePcmIncomplete && primaryEnabled) {
+                reportError(
+                    'The recording may be missing audio at a device switch: the previous audio worklet did not hand over its last samples'
+                )
+            }
+            if (pcmIncomplete && primaryEnabled) {
                 reportError(
                     'The recording may be missing its last interval: the audio worklet did not respond to the stop'
                 )
@@ -880,38 +888,50 @@ export class AudioStudioWeb extends LegacyEventEmitter {
      * Handles device fallback when the current device is disconnected
      */
     private handleDeviceFallback(): Promise<boolean> {
-        // One switch at a time: the disconnection handler and a resume can both ask.
-        if (!this.fallbackInFlight) {
-            this.fallbackInFlight = this.switchToFallbackDevice().finally(
-                () => {
+        // One switch per take at a time: the disconnection handler and a resume can
+        // both ask. A stopped take's switch, still pending, is not this take's.
+        const take = this.recordingId
+        const inFlight = this.fallbackInFlight
+        if (inFlight && inFlight.take === take) return inFlight.promise
+        const entry = {
+            take,
+            promise: this.switchToFallbackDevice().finally(() => {
+                if (this.fallbackInFlight === entry) {
                     this.fallbackInFlight = null
                 }
-            )
+            }),
         }
-        return this.fallbackInFlight
+        this.fallbackInFlight = entry
+        return entry.promise
     }
 
     private async switchToFallbackDevice(): Promise<boolean> {
         this.logger?.debug('Starting device fallback procedure')
-
-        if (!this.isRecording) {
-            return false
-        }
 
         // The take this switch belongs to. A stop, or a stop and a new start, while the
         // flush, the device or the new worklet is pending leaves the switch stale.
         const take = this.recordingId
         const ownsTake = () =>
             this.isRecording && !this.stopInFlight && this.recordingId === take
+        // Not during a stop either: the stop flushes and releases the recorder itself.
+        if (!ownsTake()) {
+            return false
+        }
         const oldRecorder = this.customRecorder
+        const lookupStreams: MediaStream[] = []
+        const releaseLookupStreams = () =>
+            lookupStreams
+                .splice(0)
+                .forEach((s) => s.getTracks().forEach((t) => t.stop()))
 
         try {
             // The old worklet still holds up to one interval it has not sent.
-            if (oldRecorder && !(await oldRecorder.flush())) {
+            const flushed = oldRecorder ? await oldRecorder.flush() : true
+            if (!ownsTake()) return false
+            if (!flushed) {
                 // Its unsent samples are lost: the stop reports the WAV incomplete.
                 this.takePcmIncomplete = true
             }
-            if (!ownsTake()) return false
 
             // Save important state before switching
             const currentPosition = this.latestPosition
@@ -958,7 +978,8 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             const previousCompressedSize = this.totalCompressedSize
 
             // Try to get a fallback device
-            const fallbackDeviceInfo = await this.getFallbackDevice()
+            const fallbackDeviceInfo =
+                await this.getFallbackDevice(lookupStreams)
             if (!ownsTake()) return false
             if (!fallbackDeviceInfo) {
                 this.emitModuleEvent('onRecordingInterrupted', {
@@ -979,6 +1000,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 stream = await this.requestPermissionsAndGetUserMedia(
                     fallbackDeviceInfo.deviceId
                 )
+                releaseLookupStreams()
                 if (!ownsTake()) {
                     // Stopped while the device was pending.
                     stream.getTracks().forEach((track) => track.stop())
@@ -1008,9 +1030,15 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                 await candidate.init()
                 if (!ownsTake()) {
                     // Stopped while the worklet was loading. The stop released it
-                    // already; a new take started meanwhile did not.
+                    // already; this second cleanup does nothing more.
                     candidate.cleanup()
                     return false
+                }
+                if (candidate.isDeviceDisconnected) {
+                    // Its device went away while the worklet was loading.
+                    throw new Error(
+                        'The fallback device disconnected while it was starting'
+                    )
                 }
 
                 // Set the initial position to continue from the previous device
@@ -1096,13 +1124,21 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                     'Failed to switch to fallback device. Recording paused.',
             })
             return false
+        } finally {
+            // Every path that did not reach the new device's stream.
+            releaseLookupStreams()
         }
     }
 
     /**
      * Attempts to get a fallback audio device
+     * @param lookupStreams receives the stream opened to read the current device's
+     * label. The caller stops it once it holds the new device's stream: while one is
+     * open, the browser reuses the device instead of opening it again.
      */
-    private async getFallbackDevice(): Promise<MediaDeviceInfo | null> {
+    private async getFallbackDevice(
+        lookupStreams: MediaStream[]
+    ): Promise<MediaDeviceInfo | null> {
         try {
             // Get list of available audio input devices
             const devices = await navigator.mediaDevices.enumerateDevices()
@@ -1122,8 +1158,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
                         .getUserMedia({ audio: true })
                         .then((stream) => {
                             const track = stream.getAudioTracks()[0]
-                            // Only the label is needed: release the microphone.
-                            stream.getTracks().forEach((t) => t.stop())
+                            lookupStreams.push(stream)
                             return track ? track.label : ''
                         })
                         .catch(() => '')
