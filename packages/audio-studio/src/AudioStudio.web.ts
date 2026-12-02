@@ -70,6 +70,8 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         promise: Promise<boolean>
     } | null = null
     private fallbackCandidate: WebRecorder | null = null
+    // Releases the microphone the switch opened to look up the current device.
+    private releaseFallbackLookup: (() => void) | null = null
     // A device switch whose old worklet did not hand over its last samples.
     private takePcmIncomplete = false
     audioChunks: Float32Array[]
@@ -630,9 +632,10 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         }
 
         this.logger?.debug('Starting stop process')
-        // A device switch still starting its recorder: release its microphone now.
+        // A device switch still in progress: release its microphones now.
         this.fallbackCandidate?.cleanup()
         this.fallbackCandidate = null
+        this.releaseFallbackLookup?.()
 
         try {
             this.pauseMaxDurationTimer()
@@ -923,6 +926,7 @@ export class AudioStudioWeb extends LegacyEventEmitter {
             lookupStreams
                 .splice(0)
                 .forEach((s) => s.getTracks().forEach((t) => t.stop()))
+        this.releaseFallbackLookup = releaseLookupStreams
 
         try {
             // The old worklet still holds up to one interval it has not sent.
@@ -1127,6 +1131,9 @@ export class AudioStudioWeb extends LegacyEventEmitter {
         } finally {
             // Every path that did not reach the new device's stream.
             releaseLookupStreams()
+            if (this.releaseFallbackLookup === releaseLookupStreams) {
+                this.releaseFallbackLookup = null
+            }
         }
     }
 

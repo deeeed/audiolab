@@ -428,7 +428,9 @@ describe('AudioStudioWeb device fallback', () => {
         expect(fallback?.start).not.toHaveBeenCalled()
     })
 
-    it('keeps the device lookup microphone open until the new one is acquired, then releases it', async () => {
+    // getUserMedia whose lookup streams (asked for after the take started) are kept,
+    // and whose request for the new device waits for `acquired`.
+    function holdDeviceRequest() {
         const lookups: FakeStream[] = []
         const requested = deferred()
         const acquired = deferred<FakeStream>()
@@ -442,23 +444,54 @@ describe('AudioStudioWeb device fallback', () => {
             if (recording) lookups.push(stream)
             return stream
         }
+        return {
+            lookups,
+            requested: requested.promise,
+            acquire: acquired.resolve,
+            recordingStarted: () => (recording = true),
+        }
+    }
+
+    it('keeps the device lookup microphone open until the new one is acquired, and releases it before the worklet loads', async () => {
+        const device = holdDeviceRequest()
+        const loaded = deferred()
         const module = await recordingWithFallback()
-        recording = true
+        device.recordingStarted()
+        jest.mocked(WebRecorder.prototype.init).mockReturnValueOnce(
+            loaded.promise
+        )
         const running = started()
         unplug()
-        await requested.promise
+        await device.requested
 
         // Open while the new device is requested: the browser reuses the device.
         const released = jest.fn()
-        lookups[0]?.stopped.promise.then(released)
+        device.lookups[0]?.stopped.promise.then(released)
         await Promise.resolve()
-        expect(lookups).toHaveLength(1)
+        expect(device.lookups).toHaveLength(1)
         expect(released).not.toHaveBeenCalled()
 
-        acquired.resolve(new FakeStream())
-        await lookups[0]?.stopped.promise
+        device.acquire(new FakeStream())
+        await device.lookups[0]?.stopped.promise
+        loaded.resolve()
         await running
         await module.stopRecording()
+    })
+
+    it('releases the device lookup microphone at the stop while the new device is pending', async () => {
+        const device = holdDeviceRequest()
+        const module = await recordingWithFallback()
+        device.recordingStarted()
+        unplug()
+        await device.requested
+
+        await module.stopRecording()
+        await device.lookups[0]?.stopped.promise
+
+        const late = new FakeStream()
+        device.acquire(late)
+        await late.stopped.promise
+        expect(recorders()).toHaveLength(1)
     })
 
     it('keeps the take on its old recorder when the fallback worklet fails', async () => {
@@ -599,6 +632,23 @@ describe('AudioStudioWeb device fallback', () => {
         expect(module.isPaused).toBe(true)
         await module.stopRecording()
         expect(stopMock.mock.instances).toEqual([old])
+    })
+
+    it("does not mark the next take incomplete when a stopped take's flush times out", async () => {
+        const flushed = deferred<boolean>()
+        jest.mocked(WebRecorder.prototype.flush).mockReturnValueOnce(
+            flushed.promise
+        )
+        const module = await recordingWithFallback()
+        unplug()
+        await module.stopRecording()
+        await module.startRecording({})
+
+        flushed.resolve(false)
+        await flushed.promise
+        await Promise.resolve()
+        await module.stopRecording()
+        expect(errorEvents()).toEqual([])
     })
 
     it('leaves an unplug during the stop to the stop, and the next take clean', async () => {
