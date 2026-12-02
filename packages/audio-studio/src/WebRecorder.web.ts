@@ -85,11 +85,6 @@ export class WebRecorder {
     private pendingMelFrames: (number[] | null)[] = [] // Queued mel frames to attach to datapoints
 
     /**
-     * Flag to indicate whether this is the first audio chunk after a device switch
-     * Used to maintain proper duration counting
-     */
-
-    /**
      * Gets whether the recording device has been disconnected
      */
     get isDeviceDisconnected(): boolean {
@@ -743,16 +738,23 @@ export class WebRecorder {
         compressedBlob?: Blob
         uncompressedBlob?: Blob
         compressedIncomplete?: boolean
+        pcmIncomplete?: boolean
     }> {
         try {
-            // The worklet holds up to one interval of samples it has not sent yet.
-            await this.flushWorklet()
-
-            // Wait for the compressed recorder's final chunk. A fixed delay could end early.
-            const compressedComplete = await waitForMediaRecorderStop(
-                this.compressedMediaRecorder,
-                COMPRESSED_STOP_TIMEOUT_MS
-            )
+            // Both outputs stop at the same moment. The worklet holds up to one interval
+            // of samples it has not sent yet; MediaRecorder sends its final chunk.
+            const [pcmComplete, compressedComplete] = await Promise.all([
+                this.flush(),
+                waitForMediaRecorderStop(
+                    this.compressedMediaRecorder,
+                    COMPRESSED_STOP_TIMEOUT_MS
+                ),
+            ])
+            if (!pcmComplete) {
+                this.logger?.error(
+                    `The audio worklet did not acknowledge the stop within ${WORKLET_FLUSH_TIMEOUT_MS} ms; the WAV may miss its last interval`
+                )
+            }
             if (!compressedComplete) {
                 // Without the final chunk the file is truncated: neither the file nor
                 // the unsent chunks go out. The PCM output is unaffected.
@@ -789,6 +791,7 @@ export class WebRecorder {
                     : undefined,
                 uncompressedBlob,
                 compressedIncomplete: !compressedComplete,
+                pcmIncomplete: !pcmComplete,
             }
         } finally {
             this.cleanup()
@@ -805,20 +808,24 @@ export class WebRecorder {
      * Has the worklet send the samples it holds and resolves once their newData has
      * been handled: the worklet posts 'stopped' after it, and port messages arrive in
      * order. Without this the end of every recording, up to one interval, was lost.
+     * Resolves false if the worklet did not acknowledge in time: samples may be missing.
      */
-    private flushWorklet(): Promise<void> {
+    flush(): Promise<boolean> {
         const node = this.audioWorkletNode
         if (!node || this.audioContext.state === 'closed')
-            return Promise.resolve()
+            return Promise.resolve(true)
         return new Promise((resolve) => {
             const onMessage = (event: MessageEvent) => {
-                if (event.data?.command === 'stopped') done()
+                if (event.data?.command === 'stopped') done(true)
             }
-            const timer = setTimeout(done, WORKLET_FLUSH_TIMEOUT_MS)
-            function done() {
+            const timer = setTimeout(
+                () => done(false),
+                WORKLET_FLUSH_TIMEOUT_MS
+            )
+            function done(acknowledged: boolean) {
                 clearTimeout(timer)
                 node.port.removeEventListener('message', onMessage)
-                resolve()
+                resolve(acknowledged)
             }
             node.port.addEventListener('message', onMessage)
             node.port.postMessage({ command: 'stop' })

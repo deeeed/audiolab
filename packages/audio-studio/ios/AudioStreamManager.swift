@@ -53,6 +53,8 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
     /// The queue the module runs prepare, start and stop on. The max-duration timer fires
     /// here so an auto-stop cannot interleave with them.
     var lifecycleQueue: DispatchQueue = .main
+    /// The stopped take's teardown, until it runs. Read and written on `lifecycleQueue`.
+    private var pendingTeardown: (() -> Void)?
     private var maxDurationTargetMs: Int64 = 0
     private var maxDurationAccumulatedActiveMs: Double = 0
     private var maxDurationSegmentStart: CFTimeInterval?
@@ -1005,6 +1007,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
     /// path that was easy to miss, and one was missed (#419). Throwing makes the compiler
     /// require a reason on every failure.
     func prepareRecording(settings: RecordingSettings) throws {
+        runPendingTeardown()
 
         // Skip if already prepared or recording
         // Already prepared is success, not failure — there is nothing left to do. Recording
@@ -2197,9 +2200,6 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         performDeviceSwitch(port: portToSet)
     }
 
-    /// Stops the current audio recording.
-    /// - Returns: A RecordingResult object if the recording stopped successfully, or nil otherwise.
-    /// - Throws: An error if recording stops with a problem.
     /// Clears one take's state at the end of its stop, on every stop path.
     private func resetTakeState() {
         recordingSettings = nil
@@ -2221,6 +2221,17 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         fileHandle = nil
     }
 
+    /// Runs the previous take's teardown if it has not run yet. Called on the lifecycle
+    /// queue by the queued teardown and by prepare, so a start that was already queued
+    /// behind the stop tears the old take down before setting up its own.
+    private func runPendingTeardown() {
+        guard let tearDown = pendingTeardown else { return }
+        pendingTeardown = nil
+        tearDown()
+    }
+
+    /// Stops the current audio recording.
+    /// - Returns: A RecordingResult object if the recording stopped successfully, or nil otherwise.
     func stopRecording() -> RecordingResult? {
         guard isRecording || isPrepared else { return nil }
         
@@ -2311,11 +2322,12 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
         let capturedCompressedURL = compressedFileURL
         
         // Tear down the notification, the session and the engine after the stop returns,
-        // on the lifecycle queue: any later prepare or start runs behind it. On another
-        // queue this could land after the next take had started, deactivating its session
-        // or clearing its notification; inline it added about 170 ms to every stop.
+        // on the lifecycle queue. Inline it added about 170 ms to every stop. A prepare or
+        // start already queued behind this stop runs before the queued block, so prepare
+        // runs the pending teardown first; otherwise it would deactivate the new take's
+        // session, clear its notification and reset its engine.
         let tearDownNotification = recordingSettings?.showNotification == true
-        lifecycleQueue.async { [weak self] in
+        pendingTeardown = { [weak self] in
             guard let self = self else { return }
             if tearDownNotification {
                 // Same main hop as prepareRecording's setup: nothing on main blocks on the
@@ -2343,6 +2355,7 @@ class AudioStreamManager: NSObject, AudioDeviceManagerDelegate {
             }
             self.audioEngine.reset()
         }
+        lifecycleQueue.async { [weak self] in self?.runPendingTeardown() }
 
         guard let settings = recordingSettings else {
             Logger.debug("Recording settings is nil.")

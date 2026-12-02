@@ -50,9 +50,11 @@ class FakeAudioContext {
     async close() {}
 }
 // The worklet's side of the port: on 'stop' it sends the samples it still holds, then
-// 'stopped', as inlineAudioWebWorker does. `held` is what it sends.
+// 'stopped', as inlineAudioWebWorker does. `held` is what it sends. With
+// `neverAcknowledges` set it sends the samples but not 'stopped'.
 class FakeWorkletPort extends EventTarget {
     static held = new Float32Array(0)
+    static neverAcknowledges = false
     onmessage: ((event: MessageEvent) => void) | null = null
     postMessage(message: { command: string }) {
         if (message.command !== 'stop') return
@@ -63,7 +65,8 @@ class FakeWorkletPort extends EventTarget {
                 sampleRate: 48000,
                 position: 0,
             })
-            this.deliver({ command: 'stopped' })
+            if (!FakeWorkletPort.neverAcknowledges)
+                this.deliver({ command: 'stopped' })
         }, 10)
     }
     private deliver(data: object) {
@@ -161,13 +164,16 @@ describe('WebRecorder.stop', () => {
     })
 })
 
-async function pcmRecorder() {
+async function pcmRecorder(compressed = false) {
     const audioContext = new AudioContext()
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     const recorder = new WebRecorder({
         audioContext,
         source: audioContext.createMediaStreamSource(stream),
-        recordingConfig: { interval: 1000 },
+        recordingConfig: {
+            interval: 1000,
+            output: { compressed: { enabled: compressed } },
+        },
         emitAudioEventCallback: () => {},
         emitAudioAnalysisCallback: () => {},
     })
@@ -175,6 +181,11 @@ async function pcmRecorder() {
 }
 
 describe('WebRecorder PCM output', () => {
+    afterEach(() => {
+        jest.useRealTimers()
+        FakeWorkletPort.neverAcknowledges = false
+    })
+
     it('writes the samples the worklet still held at stop into the WAV', async () => {
         // 100 ms the worklet had not sent yet, at half scale.
         FakeWorkletPort.held = new Float32Array(4800).fill(0.5)
@@ -188,8 +199,43 @@ describe('WebRecorder PCM output', () => {
         expect(view.getUint32(24, true)).toBe(48000)
         expect(view.getUint16(34, true)).toBe(16)
         expect(view.getUint32(40, true)).toBe(4800 * 2)
-        // Read as floats and scaled, not clipped to full scale.
+        // The WAV writer scales the floats to 16-bit. That the worklet sends floats
+        // for pcm_16bit is inlineAudioWebWorker.test.ts's.
         expect(view.getInt16(44, true)).toBe(16384)
+    })
+
+    it('stops MediaRecorder with the worklet, and reports a WAV the worklet never acknowledged', async () => {
+        jest.useFakeTimers()
+        FakeWorkletPort.neverAcknowledges = true
+        FakeWorkletPort.held = new Float32Array(4800).fill(0.5)
+        const { recorder } = await pcmRecorder(true)
+        await recorder.init()
+
+        const stopping = recorder.stop()
+        // Both stops go out at once: MediaRecorder does not wait for the worklet.
+        expect(FakeMediaRecorder.latest?.state).toBe('inactive')
+        await jest.advanceTimersByTimeAsync(499)
+        const settled = jest.fn()
+        stopping.then(settled, settled)
+        await Promise.resolve()
+        expect(settled).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        const result = await stopping
+
+        expect(result.pcmIncomplete).toBe(true)
+        expect(result.compressedIncomplete).toBe(false)
+        // The samples it did send are kept.
+        const view = new DataView(
+            await (result.uncompressedBlob as Blob).arrayBuffer()
+        )
+        expect(view.getUint32(40, true)).toBe(4800 * 2)
+    })
+
+    it('reports a complete WAV when the worklet acknowledges the stop', async () => {
+        FakeWorkletPort.held = new Float32Array(480).fill(0.5)
+        const { recorder } = await pcmRecorder()
+        await recorder.init()
+        expect((await recorder.stop()).pcmIncomplete).toBe(false)
     })
 
     it('rejects init when the worklet cannot load', async () => {
