@@ -42,6 +42,7 @@ When running inside a Farmslot task (`audiolab-farm`, pack in `farmslot/projects
 
 - **Task Contract:** Active task instructions, checklist, and required outputs live under `.task/<flow>/<id>/` (`TASK.md`, `CHECKLIST.md`, `inputs/worker-terminal-contract.json`).
 - **Progress & Signaling:** Track steps and emit terminal state exclusively through `<task-dir>/mark` (`farmslot-agent`) — e.g. `mark start`, `mark N`, `mark complete --mark-last`, or `mark blocked --reason "..."`. Never hand-edit `SIGNAL.json` or acceptance ledger rows. Before `mark complete`, verify required artifacts with `farmslot-agent artifact-check "$TASK_DIR" --contract "$TASK_DIR/inputs/worker-terminal-contract.json" --terminal complete`.
+- **Agent Skills:** `.agents/skills/` holds copies of the worker skills from `@farmslot/skills` 0.16.0: `task-resume` (recover after a restart or compaction), `recipe-doctor`, `recipe-harness`, `recipe-quality`, `farmslot-drop` and `farmslot-session`. Refresh with `npx --package=@farmslot/skills@0.16.0 farmslot-skills install --mode copy --force --target . --layout agents --include task-resume,recipe-doctor,recipe-harness,recipe-quality,farmslot-drop,farmslot-session`, then verify with `npx --package=@farmslot/skills@0.16.0 farmslot-skills check --target . --layout agents`.
 - **Executable Recipes:** Shared Recipe Protocol v1 graphs live under `scripts/agentic/recipe/`. Discover, validate, and run them from the repo root (or with the `yarn recipe:*` aliases inside `apps/playground` and `apps/sherpa-voice`):
   ```bash
   yarn recipe list --json
