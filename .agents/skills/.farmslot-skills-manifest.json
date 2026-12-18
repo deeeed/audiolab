@@ -3,18 +3,20 @@
   "package": "@farmslot/skills",
   "mode": "copy",
   "layout": "agents",
-  "include": "all",
-  "skills": [
-    "farmslot-drop",
-    "farmslot-session",
-    "packet",
-    "project-adopt",
-    "recipe-cook",
+  "include": [
+    "task-resume",
     "recipe-doctor",
     "recipe-harness",
     "recipe-quality",
-    "retro-bulk",
+    "farmslot-drop",
+    "farmslot-session"
+  ],
+  "skills": [
     "task-resume",
-    "worker-template-quality"
+    "recipe-doctor",
+    "recipe-harness",
+    "recipe-quality",
+    "farmslot-drop",
+    "farmslot-session"
   ]
 }
