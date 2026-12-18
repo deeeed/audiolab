@@ -269,7 +269,11 @@
     "browser_pid_file": ".agent/browser.pid",
     "recipe_runner_resolve_cmd": "command -v node",
     "ios_device_udid": "",
-    "ios_inspector_id": ""
+    "ios_inspector_id": "",
+    "knowledge_destination": {
+      "repo": "https://github.com/deeeed/audiolab.git",
+      "path": "farmslot/projects/audiolab-farm/learnings/LEARNINGS.md"
+    }
   },
   "prepare": {
     "core": {
@@ -620,5 +624,24 @@
   "artifacts_repo": "deeeed/farmslot-artifacts",
   "timeouts": {
     "prepare_preflight_s": 1800
+  },
+  "worker_terminal": {
+    "requireSignal": true,
+    "flows": {
+      "dev": {
+        "acceptance": {
+          "require": true
+        }
+      },
+      "fix-bug": {
+        "acceptance": {
+          "require": true
+        }
+      }
+    }
+  },
+  "debrief": {
+    "prompt_file": "templates/debrief.md",
+    "ask_on_clean": true
   }
 }

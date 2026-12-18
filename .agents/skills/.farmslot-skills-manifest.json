@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "package": "@farmslot/skills",
+  "mode": "copy",
+  "layout": "agents",
+  "include": "all",
+  "skills": [
+    "farmslot-drop",
+    "farmslot-session",
+    "packet",
+    "project-adopt",
+    "recipe-cook",
+    "recipe-doctor",
+    "recipe-harness",
+    "recipe-quality",
+    "retro-bulk",
+    "task-resume",
+    "worker-template-quality"
+  ]
+}
