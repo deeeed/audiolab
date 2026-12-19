@@ -18,6 +18,7 @@ import { AudioFilesProvider } from '../context/AudioFilesProvider'
 import { MoonshinePreloadProvider } from '../context/MoonshinePreloadProvider'
 import { TranscriptionProvider } from '../context/TranscriptionProvider'
 import { WebAppBanner } from '../components/WebAppBanner'
+import { WebBuildFooter } from '../components/WebBuildFooter'
 import { AgentStepHud } from '../components/AgentStepHud'
 import { AgenticBridgeSync } from '../components/AgenticBridgeSync'
 import { RecipeBridgeProvider } from '../farmslot'
@@ -128,6 +129,7 @@ export default function RootLayout() {
                                             />
                                             {/* <Stack.Screen name="playbug" /> */}
                                         </Stack>
+                                        <WebBuildFooter />
                                     </ThemeProvider>
                                 </MoonshinePreloadProvider>
                             </AudioFilesProvider>

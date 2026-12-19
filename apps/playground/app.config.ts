@@ -4,10 +4,12 @@ import 'ts-node/register'
 // Deps
 import { ConfigContext, ExpoConfig } from '@expo/config'
 import { config as dotenvConfig } from 'dotenv-flow'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { validatePlaygroundEnvironment } from './config/validate-env'
 import { version as packageVersion } from './package.json'
+import { version as audioStudioVersion } from '../../packages/audio-studio/package.json'
 
 dotenvConfig({
     silent: true,
@@ -30,6 +32,19 @@ try {
     console.error('Error reading package.json for version injection:', readError)
     validatedEnv.ORT_VERSION = undefined
     validatedEnv.CANVASKIT_VERSION = undefined
+}
+
+// Commit of the checkout being built, so a stale web deploy is visible in the footer.
+function readBuildCommit(): string | undefined {
+    try {
+        return execFileSync('git', ['rev-parse', 'HEAD'], {
+            cwd: __dirname,
+            encoding: 'utf-8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim()
+    } catch {
+        return undefined
+    }
 }
 
 // Add a helper function for logging
@@ -253,6 +268,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             APP_VARIANT: validatedEnv.APP_VARIANT,
             ORT_VERSION: validatedEnv.ORT_VERSION,
             CANVASKIT_VERSION: validatedEnv.CANVASKIT_VERSION,
+            AUDIO_STUDIO_VERSION: audioStudioVersion,
+            BUILD_COMMIT: readBuildCommit(),
         },
     }
 }
