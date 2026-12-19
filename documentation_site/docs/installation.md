@@ -16,6 +16,15 @@ sidebar_label: Installation
 > While the expo plugin configures permissions and native modules, the actual functionality
 > requires direct access to native code that is only available in the bare workflow.
 
+## Requirements
+
+`@siteed/audio-studio` 4.x requires:
+
+- **Expo SDK 58**
+- **React Native 0.88**
+
+On an older SDK, stay on 3.x: `yarn add @siteed/audio-studio@^3`. When you upgrade, read the [3.x to 4.0 migration guide](https://github.com/deeeed/audiolab/blob/main/MIGRATION.md) first.
+
 ## Installing the library
 
 To install `@siteed/audio-studio`, add it to your project:

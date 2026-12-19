@@ -19,6 +19,11 @@ function getAbsolutePath(value: string) {
     return dirname(require.resolve(join(value, 'package.json')))
 }
 
+// The CanvasKit binary must match the version Skia depends on, not the one hoisted to this package
+const canvasKitVersion: string = createRequire(
+    require.resolve('@shopify/react-native-skia/package.json')
+)('canvaskit-wasm/package.json').version
+
 /** @type { import('@storybook/react-webpack5').StorybookConfig } */
 const config: StorybookConfig = {
     stories: ['../src/**/*.mdx', '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
@@ -54,6 +59,7 @@ const config: StorybookConfig = {
                 ...config.resolve?.fallback,
                 fs: false,
                 path: false,
+                async_hooks: false,
             },
             alias: {
                 ...config.resolve?.alias,
@@ -62,14 +68,25 @@ const config: StorybookConfig = {
                 'react-dom': path.resolve(__dirname, '../node_modules/react-dom'),
                 // Add react-native-web alias
                 'react-native$': 'react-native-web',
+                // React Native 0.87 removed this file, which Skia's web build still imports
+                'react-native/Libraries/Image/AssetRegistry': 'react-native-web/dist/modules/AssetRegistry',
             },
         };
         
         // Add DefinePlugin to define Expo environment variables
         config.plugins = config.plugins || [];
         config.plugins.push(
+            // expo-font imports node:async_hooks for its server-only context, and webpack rejects node: URIs
+            new webpack.NormalModuleReplacementPlugin(/^node:async_hooks$/, (resource) => {
+                resource.request = 'async_hooks';
+            }),
+            new webpack.NormalModuleReplacementPlugin(
+                /react-native-skia\/lib\/module\/skia\/Skia\.web\.js$/,
+                path.resolve(__dirname, 'skia.web.js')
+            ),
             new webpack.DefinePlugin({
                 'process.env.EXPO_OS': JSON.stringify('web'),
+                'process.env.CANVASKIT_VERSION': JSON.stringify(canvasKitVersion),
                 '__DEV__': JSON.stringify(!production),
             })
         );

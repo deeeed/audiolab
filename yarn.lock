@@ -8700,6 +8700,7 @@ __metadata:
     "@babel/preset-env": "npm:^7.24.8"
     "@babel/preset-react": "npm:^7.24.7"
     "@expo/vector-icons": "npm:^15.1.1"
+    "@react-native/babel-preset": "npm:0.88.1"
     "@rollup/plugin-babel": "npm:^6.0.4"
     "@rollup/plugin-commonjs": "npm:^26.0.1"
     "@rollup/plugin-node-resolve": "npm:^15.2.3"

@@ -6,8 +6,10 @@ import { ConfigContext, ExpoConfig } from '@expo/config'
 import { config as dotenvConfig } from 'dotenv-flow'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readBuildCommit } from './config/build-commit'
 import { validatePlaygroundEnvironment } from './config/validate-env'
 import { version as packageVersion } from './package.json'
+import { version as audioStudioVersion } from '../../packages/audio-studio/package.json'
 
 dotenvConfig({
     silent: true,
@@ -253,6 +255,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             APP_VARIANT: validatedEnv.APP_VARIANT,
             ORT_VERSION: validatedEnv.ORT_VERSION,
             CANVASKIT_VERSION: validatedEnv.CANVASKIT_VERSION,
+            AUDIO_STUDIO_VERSION: audioStudioVersion,
+            // Commit of the checkout being built, so a stale web deploy is visible in the footer.
+            BUILD_COMMIT: readBuildCommit(join(__dirname, '../..')),
         },
     }
 }
