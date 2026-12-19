@@ -19,6 +19,7 @@
         "benchmark:diarization:ios-simulator": "node scripts/diarization-benchmark/run-fluid-ios-simulator.mjs",
         "benchmark:diarization:macos": "node scripts/diarization-benchmark/run-fluid-macos.mjs",
         "benchmark:diarization:sherpa-python": "node scripts/diarization-benchmark/run-sherpa-python.mjs",
+        "docs:diarization-benchmark": "node scripts/diarization-benchmark/docs-page.mjs",
         "verify:diarization-benchmark": "node scripts/diarization-benchmark/verify-contract.mjs",
         "doctor:diarization-benchmark": "node scripts/diarization-benchmark/doctor.mjs",
         "check": "bash scripts/check.sh",

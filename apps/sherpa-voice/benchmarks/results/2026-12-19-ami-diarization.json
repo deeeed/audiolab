@@ -1,0 +1,197 @@
+{
+    "schemaVersion": 2,
+    "benchmarkId": "ami-test-diarization-2026-12-19",
+    "benchmarkVersion": "2026-12-19.1",
+    "createdAt": "2026-12-19T05:24:43.933Z",
+    "reference": {
+        "setup": "BUTSpeechFIT/AMI-diarization-setup only_words",
+        "commit": "2509d8933721023fab4def2618aabd5c28eb82e9",
+        "meetingId": "ES2004a",
+        "durationSeconds": 1049.354688,
+        "audioSha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+        "speakerCount": 4
+    },
+    "scoring": {
+        "implementation": "pyannote.metrics 4.0.0",
+        "standard": {
+            "collarSeconds": 0.25,
+            "skipOverlap": true,
+            "uem": "full"
+        },
+        "strict": {
+            "collarSeconds": 0,
+            "skipOverlap": false,
+            "uem": "full"
+        }
+    },
+    "carriedOver": {
+        "file": "apps/sherpa-voice/benchmarks/results/2026-08-25-ami-diarization.json",
+        "sha256": "9b7897ca46dbc87fbea526146f2d3c08702f86e2187f4a6baf1df4d2751b8026",
+        "createdAt": "2026-08-25T05:12:28.901Z",
+        "sherpaOnnxVersion": "1.13.0",
+        "fields": [
+            "fluidAudioFullAmiTest"
+        ]
+    },
+    "sherpaOnnx": {
+        "runtime": "sherpa-onnx Python on macOS",
+        "runtimeVersion": "2.0.2",
+        "gitCommit": "13a568c0bb9ee2761206b3af0ea0f02a7ff261a3",
+        "platform": "macos-python",
+        "hostHardware": "Apple M5 Max",
+        "hostLoadNote": "Other work was running on the host, with a load average of about 20 to 30. Do not compare these timings with other runs.",
+        "modelHashes": {
+            "segmentation": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+            "embeddings": {
+                "speaker-id-nemo-titanet-small": "ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e",
+                "speaker-id-3dspeaker-eres2net-en": "c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee"
+            }
+        },
+        "summarySha256": "bbfa5da2054e0c2d0e3a5de2d36baae129ee900768353fee4800258181f8f62a",
+        "rawReportSha256": "3be662a5394a1101f8e15608227bad8043c719b2d68ac0876aa2160c45edd1cd",
+        "cases": [
+            {
+                "embeddingId": "speaker-id-nemo-titanet-small",
+                "embeddingLabel": "TitaNet small",
+                "speakerCountMode": "supplied",
+                "requestedSpeakerCount": 4,
+                "referenceSpeakerCount": 4,
+                "detectedSpeakerCount": 4,
+                "standardDerPercent": 9.37956208278774,
+                "standardJerPercent": 12.23356743865608,
+                "strictDerPercent": 19.992558139213482,
+                "strictJerPercent": 25.12799906683312,
+                "processSeconds": 87.74711208301596,
+                "rtfx": 11.95885155749883
+            },
+            {
+                "embeddingId": "speaker-id-3dspeaker-eres2net-en",
+                "embeddingLabel": "ERes2Net English",
+                "speakerCountMode": "automatic",
+                "threshold": 0.5,
+                "referenceSpeakerCount": 4,
+                "detectedSpeakerCount": 68,
+                "standardDerPercent": 67.88930641189003,
+                "standardJerPercent": 60.650223169190696,
+                "strictDerPercent": 75.71288880157282,
+                "strictJerPercent": 69.80533883382449,
+                "processSeconds": 264.22446562501136,
+                "rtfx": 3.9714516425184074
+            },
+            {
+                "embeddingId": "speaker-id-3dspeaker-eres2net-en",
+                "embeddingLabel": "ERes2Net English",
+                "speakerCountMode": "automatic",
+                "threshold": 0.8,
+                "referenceSpeakerCount": 4,
+                "detectedSpeakerCount": 37,
+                "standardDerPercent": 42.91621914219548,
+                "standardJerPercent": 39.07981060468323,
+                "strictDerPercent": 50.07511869402268,
+                "strictJerPercent": 49.283593435132865,
+                "processSeconds": 271.1241058750311,
+                "rtfx": 3.870385057106201
+            }
+        ]
+    },
+    "fluidAudioFullAmiTest": {
+        "version": "0.15.6",
+        "hostHardware": "Apple M5 Max",
+        "meetingCount": 16,
+        "speakerCountExactMeetings": 13,
+        "standardDerPercent": 9.009765751674303,
+        "standardJerPercent": 14.155345945826413,
+        "strictDerPercent": 23.349358046567048,
+        "strictJerPercent": 29.70112760786549,
+        "reportSha256": "9499a14cb620ad1943c687f6663ddab52c81d255c6acf12c4a562f190e03f804",
+        "meetings": [
+            {
+                "id": "EN2002a",
+                "speakers": "4/4",
+                "derPercent": 9.951300766919463
+            },
+            {
+                "id": "EN2002b",
+                "speakers": "5/4",
+                "derPercent": 9.391445763653785
+            },
+            {
+                "id": "EN2002c",
+                "speakers": "3/3",
+                "derPercent": 7.976698824386388
+            },
+            {
+                "id": "EN2002d",
+                "speakers": "4/4",
+                "derPercent": 9.623154306042817
+            },
+            {
+                "id": "ES2004a",
+                "speakers": "4/4",
+                "derPercent": 8.973082287537704
+            },
+            {
+                "id": "ES2004b",
+                "speakers": "4/4",
+                "derPercent": 5.495077722630621
+            },
+            {
+                "id": "ES2004c",
+                "speakers": "4/4",
+                "derPercent": 5.818727503078538
+            },
+            {
+                "id": "ES2004d",
+                "speakers": "5/4",
+                "derPercent": 10.424667112319671
+            },
+            {
+                "id": "IS1009a",
+                "speakers": "4/4",
+                "derPercent": 10.149104710733543
+            },
+            {
+                "id": "IS1009b",
+                "speakers": "4/4",
+                "derPercent": 5.184286552328692
+            },
+            {
+                "id": "IS1009c",
+                "speakers": "4/4",
+                "derPercent": 4.905747312025286
+            },
+            {
+                "id": "IS1009d",
+                "speakers": "4/4",
+                "derPercent": 8.191526791574208
+            },
+            {
+                "id": "TS3003a",
+                "speakers": "2/4",
+                "derPercent": 16.08354749895714
+            },
+            {
+                "id": "TS3003b",
+                "speakers": "4/4",
+                "derPercent": 7.485089811004385
+            },
+            {
+                "id": "TS3003c",
+                "speakers": "4/4",
+                "derPercent": 9.203402214544763
+            },
+            {
+                "id": "TS3003d",
+                "speakers": "4/4",
+                "derPercent": 15.299392849051852
+            }
+        ]
+    },
+    "fluidAudioPublished": {
+        "source": "https://github.com/FluidInference/FluidAudio/blob/v0.15.6/Documentation/Benchmarks.md#speaker-diarization",
+        "meetingCount": 16,
+        "speakerCountExactMeetings": 12,
+        "standardDerPercent": 10.62,
+        "standardJerPercent": 17.4
+    }
+}

@@ -1,6 +1,9 @@
 # On-device diarization benchmark
 
-Last updated: 2026-08-25.
+Last updated: 2026-08-25, with Sherpa ONNX 1.13.0. The Sherpa cases were rerun on
+2.0.2 on 2026-12-19; see the
+[docs page](../../../documentation_site/docs/performance/speaker-diarization.md).
+The scores below are the August ones.
 
 ## Recommendation
 
@@ -37,7 +40,8 @@ When a runtime or model changes:
 4. Freeze the settings, then run the untouched 16-meeting AMI test split.
 5. Run original-runtime parity on macOS or Python and the iOS simulator lane.
 6. Run WER and cpWER with the same timestamped ASR hypothesis.
-7. Add a dated result JSON and run `yarn verify:diarization-benchmark`.
+7. Add a dated result JSON, set `resultFile` to it, then run
+   `yarn docs:diarization-benchmark` and `yarn verify:diarization-benchmark`.
 
 Do not replace an old result when upgrading a model. Add a new result so
 quality regressions remain visible.
@@ -206,7 +210,7 @@ yarn benchmark:diarization:macos
 ```
 
 Run upstream Sherpa Python after creating a Python 3.10 or 3.11 environment
-with `sherpa-onnx==1.13.0`:
+with the `sherpa-onnx` version pinned in the manifest:
 
 ```bash
 AMI_AUDIO_ROOT=/path/to/amicorpus \
@@ -291,8 +295,8 @@ word timestamps, and speaker spans as JSON:
 yarn benchmark:moonshine:native small /path/to/audio.wav > moonshine.json
 ```
 
-Run upstream `sherpa-onnx==1.13.0` Python directly with the same ONNX files used
-by the app:
+Run the pinned upstream `sherpa-onnx` Python version directly with the same ONNX
+files used by the app:
 
 ```bash
 python apps/sherpa-voice/scripts/diarization-sherpa-python.py \
