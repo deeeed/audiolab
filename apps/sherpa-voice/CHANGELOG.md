@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- English voices downloaded with 1.1.4 or earlier lack the lexicon that 1.2.0 needs, so speech generation failed after the update. These voices now show as not downloaded and can be downloaded again.
+- Speaker diarization: the speaker count, thread count and threshold fields can be cleared and retyped. Before, they jumped back to the old value.
 - Web: the ASR, speaker ID and audio tagging sample cards show the file size and duration instead of `0 Bytes` and `0:00`. `getInfoAsync` has no web implementation, so web now fetches the file to measure it.
 
 ## [1.2.0] - 2026-11-02
