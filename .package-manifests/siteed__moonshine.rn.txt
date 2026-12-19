@@ -133,7 +133,6 @@ lib/typescript/module/web/ort-types.d.ts.map
 lib/typescript/module/web/wordAlignment.d.ts
 lib/typescript/module/web/wordAlignment.d.ts.map
 package.json
-patches/LongStreamingMemory.patch
 patches/OrtAndroidOverrides.patch
 patches/README
 prebuilt/android/build-metadata.json
