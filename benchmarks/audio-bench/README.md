@@ -41,7 +41,7 @@ Everything is CC BY 4.0. A slice that isn't ready can't be scored.
 
 A run is two files.
 
-`run.json` holds the `audio-bench-v1` fields: `host`, `model`, `dataset` (with the manifest's SHA-256), `training_overlap`, `cold_start_ms`, `metrics.memory`, `metrics.power` and `artifacts.per_clip_jsonl`. Set `model.asr_id`, `model.diar_id` or both, depending on what ran.
+`run.json` holds the `audio-bench-v1` fields: `host`, `model`, `dataset` (with the manifest's SHA-256), `training_overlap`, `cold_start_ms`, `metrics.memory`, `metrics.power` and `artifacts.per_clip_jsonl`. The per-clip file sits next to it or in a subfolder. Set `model.asr_id`, `model.diar_id` or both, depending on what ran.
 
 The per-clip file has one JSON line per clip:
 
@@ -54,7 +54,7 @@ The per-clip file has one JSON line per clip:
 | `words`: `word`, `start`, `end`, `speaker` | cpWER, which counts words given to the wrong speaker |
 
 ```bash
-.venv/bin/python score_audio_bench.py --run run.json --dataset-root ~/audio-bench-data --out scored.json
+.venv/bin/python score_audio_bench.py --run run.json --dataset-root ~/audio-bench-data > scored.json
 ```
 
 Add `--allow-partial` for a short trial. The result then says `"complete": false`.

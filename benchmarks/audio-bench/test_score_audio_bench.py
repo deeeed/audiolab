@@ -76,8 +76,9 @@ class ContractTest(unittest.TestCase):
     def test_training_overlap_cannot_be_left_out_or_denied(self):
         bench.check_run(self.run_file(), self.manifest)
         for overlap in ({}, {"diarization": {"status": "none", "evidence": "trust me"}}):
+            run = self.run_file(training_overlap=overlap)
             with self.assertRaises(bench.RunError):
-                bench.check_run(self.run_file(training_overlap=overlap), self.manifest)
+                bench.check_run(run, self.manifest)
 
     def test_phones_cannot_report_energy(self):
         run = self.run_file(host={"device_class": "android-phone"}, metrics={"power": {"joules_per_audio_min": 3}})

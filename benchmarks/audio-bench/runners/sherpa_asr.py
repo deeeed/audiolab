@@ -46,8 +46,8 @@ def main() -> None:
     clips = data["clips"][: args.limit]
     if not clips:
         raise SystemExit(f"{args.slice} has no clips")
-    (encoder,) = [p for p in args.model_dir.glob("*-encoder.onnx")]
-    (decoder,) = [p for p in args.model_dir.glob("*-decoder.onnx")]
+    (encoder,) = args.model_dir.glob("*-encoder.onnx")
+    (decoder,) = args.model_dir.glob("*-decoder.onnx")
     (tokens,) = args.model_dir.glob("*-tokens.txt")
 
     started_at = now()

@@ -5,7 +5,7 @@ Every device writes raw output only: one run file and one line per clip. This
 script computes every accuracy and speed number, so phones, Macs and servers
 are scored the same way.
 
-    score_audio_bench.py --run run.json --dataset-root DIR --out scored.json
+    score_audio_bench.py --run run.json --dataset-root DIR > scored.json
     score_audio_bench.py --gate --dataset-root DIR
 
 See README.md for the file formats.
@@ -328,7 +328,10 @@ def score_run(run_path: Path, root: Path, allow_partial: bool) -> dict[str, Any]
     run = json.loads(run_path.read_text())
     data = check_run(run, manifest)
     clips = {clip["id"]: clip for clip in data["clips"]}
-    rows = read_clip_rows(run_path.parent / run["artifacts"]["per_clip_jsonl"], clips, allow_partial)
+    folder = run_path.resolve().parent
+    per_clip_path = (folder / run["artifacts"]["per_clip_jsonl"]).resolve()
+    require(per_clip_path.is_relative_to(folder), "per_clip_jsonl must stay in the run's folder")
+    rows = read_clip_rows(per_clip_path, clips, allow_partial)
 
     diarization, asr, per_clip = [], [], []
     for row in rows:
@@ -399,7 +402,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run", type=Path, help="audio-bench-v1 run file")
     parser.add_argument("--dataset-root", type=Path, required=True)
-    parser.add_argument("--out", type=Path)
     parser.add_argument("--allow-partial", action="store_true", help="Score a trial with missing clips")
     parser.add_argument("--gate", action="store_true", help="Check the scorer against published numbers")
     args = parser.parse_args()
@@ -409,11 +411,7 @@ def main() -> int:
         return 0 if run_gate(args.dataset_root) else 1
     if not args.run:
         parser.error("--run or --gate is required")
-    rendered = json.dumps(score_run(args.run, args.dataset_root, args.allow_partial), indent=2) + "\n"
-    if args.out:
-        args.out.write_text(rendered)
-    else:
-        sys.stdout.write(rendered)
+    print(json.dumps(score_run(args.run, args.dataset_root, args.allow_partial), indent=2))
     return 0
 
 
