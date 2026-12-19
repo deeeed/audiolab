@@ -118,7 +118,7 @@ fi
 
 # Create necessary directories
 mkdir -p prebuilt/web
-mkdir -p ../apps/sherpa-voice/public/wasm
+mkdir -p ../../apps/sherpa-voice/public/wasm
 
 # Function to check if prerequisites are met for a module
 check_prerequisites() {
@@ -319,7 +319,7 @@ if [ "$BUILD_TYPE" = "combined" ]; then
     SUCCESSFUL_MODULES+=("combined")
     # Copy combined WASM files to demo app public/wasm/ root (not a subdir)
     SHERPA_COMBINED_DIR="$SCRIPT_DIR/third_party/sherpa-onnx/build-wasm-simd-combined/install/bin/wasm/combined"
-    DEMO_WASM_DIR="$SCRIPT_DIR/../apps/sherpa-voice/public/wasm"
+    DEMO_WASM_DIR="$SCRIPT_DIR/../../apps/sherpa-voice/public/wasm"
     if [ -d "$SHERPA_COMBINED_DIR" ] && [ -d "$DEMO_WASM_DIR" ]; then
       echo -e "${BLUE}Copying combined WASM to demo app root wasm directory...${NC}"
       cp "$SHERPA_COMBINED_DIR/sherpa-onnx-wasm-combined.js" "$DEMO_WASM_DIR/"
@@ -421,7 +421,7 @@ for module in "${SUCCESSFUL_MODULES[@]}"; do
     echo -e "${YELLOW}   const SherpaOnnxEnhancement = await import('/wasm/speech-enhancement/sherpa-onnx-speech-enhancement.js');${NC}"
     echo -e "${YELLOW}3. Initialize with: const enhancer = await SherpaOnnxEnhancement.default.create(config);${NC}"
   else
-    echo -e "${YELLOW}   const SherpaOnnx${module^} = await import('/wasm/${module}/sherpa-onnx-${module}.js');${NC}"
+    echo -e "${YELLOW}   const SherpaOnnx = await import('/wasm/${module}/sherpa-onnx-${module}.js');${NC}"
     echo -e "${YELLOW}3. Initialize with appropriate configuration for this module${NC}"
   fi
 done

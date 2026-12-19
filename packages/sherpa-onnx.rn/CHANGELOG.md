@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Update vendored sherpa-onnx to v2.0.4 (ONNX Runtime stays 1.28.2). Speaker diarization now clusters only embeddings with enough clean speech and skips a speaker with too few samples instead of exiting, so results can differ from 2.0.2. The Kotlin, Swift and web configs carry the new w2v-BERT CTC and Vosk (`kaldi`) model fields that the v2.0.4 native code reads. iOS links one new static library, `libsherpa-onnx-fstngram.a`.
+### Fixed
+
+- `build-sherpa-wasm.sh` copies the web build into the demo app again and no longer fails on the stock macOS bash after a good build.
+- Web: creating an offline or online recognizer with a config that Sherpa rejects now throws an error instead of returning a recognizer without a handle.
+
 ## [2.0.2] - 2026-11-27
 
 ### Changed

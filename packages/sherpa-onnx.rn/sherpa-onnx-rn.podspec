@@ -45,6 +45,7 @@ Pod::Spec.new do |s|
     "libkaldi-native-io-core.a",
     "libsherpa-onnx-fst.a",
     "libsherpa-onnx-fstfar.a",
+    "libsherpa-onnx-fstngram.a",
     "libsherpa-onnx-kaldifst-core.a",
     "libsherpa-onnx-core.a",
     "libsherpa-onnx-c-api.a",

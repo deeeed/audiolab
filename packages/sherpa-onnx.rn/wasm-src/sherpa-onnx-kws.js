@@ -487,10 +487,11 @@ function initModelConfig(config, Module) {
   const ctc_len = 1 * 4;
 
   // C struct SherpaOnnxOnlineModelConfig: transducer(12) + paraformer(8) + ctc(4) +
-  // 9 scalar/ptr fields(36) + nemo_ctc(4) + t_one_ctc(4) = 68 bytes
+  // 9 scalar/ptr fields(36) + nemo_ctc(4) + t_one_ctc(4) + kaldi(4) = 72 bytes
   const nemoCtcLen = 1 * 4;
   const toneCtcLen = 1 * 4;
-  const len = transducer.len + paraformer_len + ctc_len + 9 * 4 + nemoCtcLen + toneCtcLen;
+  const kaldiLen = 1 * 4;
+  const len = transducer.len + paraformer_len + ctc_len + 9 * 4 + nemoCtcLen + toneCtcLen + kaldiLen;
   const ptr = Module._malloc(len);
   Module.HEAPU8.fill(0, ptr, ptr + len);
 
