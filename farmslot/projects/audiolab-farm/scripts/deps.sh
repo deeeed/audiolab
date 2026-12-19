@@ -5,9 +5,7 @@ source "$SCRIPT_DIR/env.sh"
 cd "${1:?repo path required}"
 export YARN_CACHE_FOLDER="$PWD/.agent/cache/yarn"
 mkdir -p "$YARN_CACHE_FOLDER"
-COREPACK_ENABLE_DOWNLOAD_PROMPT=0 yarn install --immutable # NOSONAR: locked bootstrap requires workspace prepare, native prebuilts and patch-package lifecycle hooks.
-(cd apps/playground && yarn build:deps)
-bash "$SCRIPT_DIR/prepare-web.sh" "$PWD"
+node "$SCRIPT_DIR/prepare-deps.mjs" "$PWD"
 
 if [[ "${IOS_DEVICE_UDID:-}" =~ ^[A-Fa-f0-9-]{16,36}$ ]]; then
   if [[ ! -x "$PWD/.agent/tools/ios/bin/python" ]]; then

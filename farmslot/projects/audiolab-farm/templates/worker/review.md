@@ -2,6 +2,8 @@
 
 Review the diff, source, recorded evidence, existing CI results and deterministic receipts only. Tests and code validation belong to CI. Do not run tests, builds, recipes, installs, probes or validation scripts. Missing evidence is a finding or marked unverified.
 
+## Checklist
+
 - [ ] Read the task, worker report and `{{RUNTIME_DIR}}/review-quality.md`. Inspect the full contribution diff and relevant callers.
 - [ ] Review audio lifecycle, native/JS boundaries, resource cleanup and public package compatibility. Check correctness, regression-test quality, scope and the repository rules.
 - [ ] Read recorded CI results and `artifacts/deterministic-checks/` receipts/logs. Check their source identity and evidence limits; do not mark worker CI steps.

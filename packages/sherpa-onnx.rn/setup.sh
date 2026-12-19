@@ -31,7 +31,8 @@ mkdir -p prebuilt
 SHERPA_VERSION="v2.0.2"
 
 # Clone sherpa-onnx repository if not already present
-if [ ! -d "third_party/sherpa-onnx" ]; then
+# The submodule leaves an empty directory, where git would act on this repository instead.
+if [ ! -e "third_party/sherpa-onnx/.git" ]; then
   echo -e "${BLUE}Cloning sherpa-onnx repository (${SHERPA_VERSION})...${NC}"
   git clone --branch "${SHERPA_VERSION}" --depth 1 https://github.com/k2-fsa/sherpa-onnx third_party/sherpa-onnx
   cd "$SCRIPT_DIR"

@@ -1,6 +1,6 @@
 # audiolab-farm post-run debrief
 
-You finished an `audiolab-farm` task. This debrief feeds the recursive self-improvement loop: the curator turns your answers into checklist, template, and harness changes. Answer from the receipts, not from memory of what you meant to do.
+You finished a `audiolab-farm` task. This debrief feeds the recursive self-improvement loop: the curator turns your answers into checklist, template, and harness changes. Answer from the receipts, not from memory of what you meant to do.
 
 ## 1. Explain each observation
 
