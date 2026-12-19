@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On web, `extractAudioAnalysis` returns `melSpectrogram` frames when `features.melSpectrogram` is set. The option was ignored there, while iOS and Android honoured it.
+- On web, live mel frames are right at sample rates above 20.48 kHz with the default 100 ms segment. The window was longer than the 2048-point FFT, so samples were written past its input buffer and the frame was cut off mid-window. It is now capped at the FFT length, as on iOS.
+
 ## [4.0.0] - 2026-12-01
 
 Stable release of the 4.0.0 betas, with the 3.2.2 fixes merged back. The beta sections below list everything else that changed since 3.2.1. To upgrade from 3.x, see [MIGRATION.md](../../MIGRATION.md).

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `useLiveMelSpectrogram` starts over when it is given another analysis that ends on the same point id. It kept the result of the first one, so a file analysed twice could show no mel spectrogram.
 - `AudioVisualizer` no longer rebuilds every candle on every render: the merged candle colours were a new object each time, which defeated the candle memo. The debug `console.log` calls in `CanvasContainer` are removed.
 
 ## [1.1.2] - 2026-11-02
