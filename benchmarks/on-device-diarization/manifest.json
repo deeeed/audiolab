@@ -152,9 +152,9 @@
         "moonshine": {
             "repository": "moonshine-ai/moonshine",
             "version": "0.1.5",
-            "androidVersion": "0.1.5",
-            "iosVersion": "v0.0.59",
-            "commit": "520ba083085a14efcb77d701b35544f81d7b1acf",
+            "androidVersion": "0.1.6",
+            "iosVersion": "v0.1.6",
+            "commit": "d8d8fa29d05ca67441a7719e70099f9f48917a93",
             "swiftPackage": "moonshine-ai/moonshine-swift@0.1.5",
             "models": ["small-streaming-en", "medium-streaming-en"],
             "options": {

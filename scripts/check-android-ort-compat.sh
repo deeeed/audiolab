@@ -21,7 +21,7 @@ MOONSHINE_USE_SOURCE_OVERRIDE="${SITEED_MOONSHINE_ANDROID_USE_SOURCE:-${SITEED_M
 MOONSHINE_SOURCE_AAR="${SITEED_MOONSHINE_ANDROID_SOURCE_AAR:-$ROOT_DIR/packages/moonshine.rn/prebuilt/android/moonshine-voice-source-release.aar}"
 MOONSHINE_ISOLATED_AAR="$ROOT_DIR/packages/moonshine.rn/prebuilt/android/moonshine-voice-isolated.aar"
 MOONSHINE_ENSURE_SCRIPT="$ROOT_DIR/packages/moonshine.rn/scripts/ensure-android-artifacts.sh"
-MOONSHINE_COORD="${SITEED_MOONSHINE_ANDROID_MAVEN_COORD:-ai.moonshine:moonshine-voice:0.1.5}"
+MOONSHINE_COORD="${SITEED_MOONSHINE_ANDROID_MAVEN_COORD:-ai.moonshine:moonshine-voice:0.1.6}"
 MOONSHINE_REPO="${SITEED_MOONSHINE_ANDROID_MAVEN_REPO:-}"
 MOONSHINE_AAR="${SITEED_MOONSHINE_ANDROID_AAR:-}"
 

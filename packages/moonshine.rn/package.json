@@ -113,16 +113,16 @@
     "react-native": "*"
   },
   "packageManager": "yarn@4.2.2",
-  "moonshineVersion": "v0.0.59",
-  "moonshineAndroidVersion": "0.1.5",
-  "_moonshineCommit": "The exact upstream commit the submodule gitlink pins. The tag's tree is NOT the same: core/speaker-embedding-model-data.cpp, which core/CMakeLists.txt lists unconditionally, is absent at v0.0.59 (#442). moonshineVersion is for display only.",
-  "moonshineCommit": "520ba083085a14efcb77d701b35544f81d7b1acf",
+  "moonshineVersion": "v0.1.6",
+  "moonshineAndroidVersion": "0.1.6",
+  "_moonshineCommit": "The upstream commit the submodule gitlink pins. It is the v0.1.6 tag.",
+  "moonshineCommit": "d8d8fa29d05ca67441a7719e70099f9f48917a93",
   "moonshineArtifacts": {
     "android": {
-      "isolatedAarSha256": "c83f8bc94cccc42e7d89fce0d3b74df83c50d789641281ddd430bdb51f36b5dc"
+      "isolatedAarSha256": "111d4934aa256c5d3fcdfa814e15b29b2c9bba0459c6ff6b553b7d8be3b2b779"
     },
     "ios": {
-      "xcframeworkSha256": "57e0386252aca361f64094bb567f14ce16080bb6aed2fc674dceaac5d3ffcc93"
+      "xcframeworkSha256": "9e591c697d6da5b19bacc72c5fc87043fe297585dccf5ccb718b4bb2772f973c"
     }
   },
   "eslintConfig": {

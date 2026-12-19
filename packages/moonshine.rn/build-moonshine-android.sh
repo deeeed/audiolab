@@ -17,8 +17,11 @@ ABI="${SITEED_MOONSHINE_ANDROID_ABI:-arm64-v8a}"
 ABI_LIST="${SITEED_MOONSHINE_ANDROID_ABIS:-$ABI}"
 ORT_VERSION="${SITEED_MOONSHINE_ORT_VERSION:-upstream-bundled}"
 MOONSHINE_VERSION="$(node -p "require('$SCRIPT_DIR/package.json').moonshineVersion")"
-LFS_INCLUDE_PATHS="core/third-party/onnxruntime/lib/android/**,core/speaker-embedding-model-data.cpp"
-SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE="${SITEED_MOONSHINE_SPEAKER_EMBEDDING_DATA_CPP:-}"
+LFS_SOURCE_PATHS=(
+  core/cpp-annote/src/community1_cpp_annote_embedded.cpp
+  core/moonshine-tts/src/zipvoice-voices-data.cpp
+)
+LFS_INCLUDE_PATHS="core/third-party/onnxruntime/lib/android/**,$(IFS=,; echo "${LFS_SOURCE_PATHS[*]}")"
 
 sanitize_metadata_path() {
   local raw_path="$1"
@@ -202,23 +205,14 @@ if [ -n "$ORT_INCLUDE_DIR" ]; then
   export SITEED_MOONSHINE_ORT_INCLUDE_DIR="$ORT_INCLUDE_DIR"
 fi
 
-speaker_embedding_data_path="$UPSTREAM_DIR/core/speaker-embedding-model-data.cpp"
 vendored_ort_path="$UPSTREAM_DIR/core/third-party/onnxruntime/lib/android/$(resolve_abi_dir "$ABI")/libonnxruntime.so"
 needs_lfs_pull=0
 
-if is_lfs_pointer_file "$speaker_embedding_data_path"; then
-  if [ -n "$SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE" ]; then
-    if [ ! -f "$SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE" ]; then
-      echo -e "${RED}Error: SITEED_MOONSHINE_SPEAKER_EMBEDDING_DATA_CPP points to a missing file: $SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE${NC}" >&2
-      exit 1
-    fi
-    cp "$SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE" "$speaker_embedding_data_path"
+for lfs_source in "${LFS_SOURCE_PATHS[@]}"; do
+  if is_lfs_pointer_file "$UPSTREAM_DIR/$lfs_source"; then
+    needs_lfs_pull=1
   fi
-fi
-
-if is_lfs_pointer_file "$speaker_embedding_data_path"; then
-  needs_lfs_pull=1
-fi
+done
 
 if [ -z "$ORT_LIB_PATH" ] && is_lfs_pointer_file "$vendored_ort_path"; then
   needs_lfs_pull=1
@@ -235,21 +229,19 @@ if [ "$needs_lfs_pull" = "1" ]; then
   git lfs pull --include="$LFS_INCLUDE_PATHS"
 fi
 
-# core/CMakeLists.txt lists speaker-embedding-model-data.cpp unconditionally. It is
-# an LFS file at the pinned commit, so the pull above normally materializes it, but
-# it does not exist at every upstream tag — a checkout moved off the pinned commit
-# resolves to a tree without it. Without this check gradle fails ~80s later with an
-# opaque CMake "Cannot find source file". Fail now, naming the override instead.
-if is_lfs_pointer_file "$speaker_embedding_data_path"; then
-  echo -e "${RED}Error: $speaker_embedding_data_path is missing or is an unmaterialized LFS pointer.${NC}" >&2
-  echo -e "${RED}Confirm third_party/moonshine is on the pinned commit and git-lfs fetched it,${NC}" >&2
-  echo -e "${RED}or point SITEED_MOONSHINE_SPEAKER_EMBEDDING_DATA_CPP at a copy of the file.${NC}" >&2
-  exit 1
-fi
+# Fail here rather than ~80s later in CMake if the sources are still LFS pointers.
+for lfs_source in "${LFS_SOURCE_PATHS[@]}"; do
+  if is_lfs_pointer_file "$UPSTREAM_DIR/$lfs_source"; then
+    echo -e "${RED}Error: $lfs_source is missing or is an unmaterialized LFS pointer.${NC}" >&2
+    echo -e "${RED}Confirm third_party/moonshine is on the pinned commit and git-lfs fetched it.${NC}" >&2
+    exit 1
+  fi
+done
 
+cd "$UPSTREAM_DIR/language-bindings/android"
 ./gradlew clean assembleRelease -Pandroid.useAndroidX=true
 
-AAR_SOURCE="$(find "$UPSTREAM_DIR/build/outputs/aar" -maxdepth 1 -name '*release.aar' | head -n1)"
+AAR_SOURCE="$(find "$UPSTREAM_DIR/language-bindings/android/build/outputs/aar" -maxdepth 1 -name '*release.aar' | head -n1)"
 if [ -z "$AAR_SOURCE" ] || [ ! -f "$AAR_SOURCE" ]; then
   echo -e "${RED}Error: failed to locate built Moonshine release AAR.${NC}" >&2
   exit 1

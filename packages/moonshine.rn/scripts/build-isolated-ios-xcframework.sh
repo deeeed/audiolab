@@ -9,9 +9,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-SOURCE_VERSION="${SITEED_MOONSHINE_IOS_SOURCE_VERSION:-0.4.1}"
-SOURCE_SHA256="${SITEED_MOONSHINE_IOS_SOURCE_SHA256:-06a7cd98e6a479f3ed919d16d54675a86d3f86bc7ab4bb5e32dc9ba58cdd24fe}"
-SOURCE_URL="${SITEED_MOONSHINE_IOS_SOURCE_URL:-https://github.com/deeeed/audiolab/releases/download/%40siteed%2Fmoonshine.rn%40${SOURCE_VERSION}/Moonshine.xcframework.zip}"
+SOURCE_VERSION="${SITEED_MOONSHINE_IOS_SOURCE_VERSION:-0.1.6}"
+SOURCE_SHA256="${SITEED_MOONSHINE_IOS_SOURCE_SHA256:-ab5adaf75d328eb87db72bc87efb8cf84c7d5220f1c8ed8819a9a85edf3efc33}"
+SOURCE_URL="${SITEED_MOONSHINE_IOS_SOURCE_URL:-https://github.com/moonshine-ai/moonshine-swift/releases/download/v${SOURCE_VERSION}/Moonshine.xcframework.zip}"
 OUTPUT_ZIP="${SITEED_MOONSHINE_IOS_ISOLATED_OUTPUT:-$PACKAGE_DIR/prebuilt/ios/Moonshine.xcframework.zip}"
 INSTALL_XCFRAMEWORK="$PACKAGE_DIR/prebuilt/ios/Moonshine.xcframework"
 EXPORTED_PREFIX="_moonshine_"
@@ -49,6 +49,18 @@ mkdir -p "$STAGE_DIR"
 cp -R "$TMP_DIR/unzipped/Moonshine.xcframework" "$STAGE_DIR/"
 XCFRAMEWORK="$STAGE_DIR/Moonshine.xcframework"
 echo "${EXPORTED_PREFIX}*" > "$TMP_DIR/exported-symbols.txt"
+
+# Upstream also ships a macOS slice. This package only targets iOS, so leave it out.
+INFO_PLIST="$XCFRAMEWORK/Info.plist"
+LIBRARY_INDEX="$(($(plutil -extract AvailableLibraries raw "$INFO_PLIST") - 1))"
+while [[ "$LIBRARY_INDEX" -ge 0 ]]; do
+  if [[ "$(plutil -extract "AvailableLibraries.$LIBRARY_INDEX.SupportedPlatform" raw "$INFO_PLIST")" == "macos" ]]; then
+    SLICE="$(plutil -extract "AvailableLibraries.$LIBRARY_INDEX.LibraryIdentifier" raw "$INFO_PLIST")"
+    plutil -remove "AvailableLibraries.$LIBRARY_INDEX" "$INFO_PLIST"
+    rm -rf "${XCFRAMEWORK:?}/${SLICE:?}"
+  fi
+  LIBRARY_INDEX=$((LIBRARY_INDEX - 1))
+done
 
 ISOLATED_SLICES=0
 for LIB in "$XCFRAMEWORK"/*/libmoonshine.a; do

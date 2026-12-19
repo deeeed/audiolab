@@ -1,9 +1,9 @@
-# Moonshine Patch Inventory for v0.0.59
+# Moonshine Patch Inventory for v0.1.6
 
 These patches track our modifications to upstream `moonshine-ai/moonshine`
 sources so the Android source build is reproducible from a clean checkout.
 
-Pinned version: `v0.0.59`
+Pinned version: `v0.1.6`
 
 ## Files patched
 
@@ -14,17 +14,10 @@ Pinned version: `v0.0.59`
   `SITEED_MOONSHINE_ANDROID_ABIS`
   `SITEED_MOONSHINE_ORT_LIB_PATH`
   `SITEED_MOONSHINE_ORT_INCLUDE_DIR`
-- adds a public `close()` method to upstream `Transcriber` so wrappers do not
-  need to reflectively call `finalize()`
 - applied automatically by `./setup.sh` and `./build-moonshine-android.sh`
 
-### LongStreamingMemory.patch
-
-- avoids copying historical VAD segment PCM on every streaming transcription
-  update and clears completed VAD segment samples after transcription when
-  `return_audio_data=false`, so long Moonshine streams keep bounded native
-  audio retention while callers that explicitly request audio data retain the
-  upstream debugging/analysis behavior.
+`LongStreamingMemory.patch` and the `Transcriber.close()` change were dropped in
+v0.1.6 because upstream now includes both.
 
 ## How to apply on version upgrade
 

@@ -13,10 +13,11 @@ Moonshine's iOS release asset now keeps its runtime private:
 | Engine | Runtime | Global symbols |
 | --- | --- | --- |
 | Sherpa | `libonnxruntime.a` (1.28.2) | the ONNX Runtime C API and internals |
-| Moonshine | embedded in `libmoonshine.a` (1.23) | `_moonshine_*` only |
+| Moonshine | embedded in `libmoonshine.a` (1.23.2) | `_moonshine_*` only |
 
 `packages/moonshine.rn/scripts/build-isolated-ios-xcframework.sh` takes the
-checksum-pinned 0.4.1 `Moonshine.xcframework.zip`. For each slice and
+checksum-pinned `Moonshine.xcframework.zip` from upstream's
+`moonshine-ai/moonshine-swift` 0.1.6 release and drops its macOS slice. For each slice and
 architecture it runs `ld -r` with an exported-symbols list of `_moonshine_*`,
 which turns every other global into a local symbol, and repacks the archive.
 The script verifies that every slice exports only `_moonshine_*`, writes a

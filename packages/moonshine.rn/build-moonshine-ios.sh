@@ -14,8 +14,11 @@ PREBUILT_DIR="$SCRIPT_DIR/prebuilt/ios"
 OUTPUT_XCFRAMEWORK="$PREBUILT_DIR/Moonshine.xcframework"
 METADATA_PATH="$PREBUILT_DIR/build-metadata.json"
 MOONSHINE_VERSION="$(node -p "require('$SCRIPT_DIR/package.json').moonshineVersion")"
-SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE="${SITEED_MOONSHINE_SPEAKER_EMBEDDING_DATA_CPP:-}"
-LFS_INCLUDE_PATHS="core/third-party/onnxruntime/lib/ios/**,core/third-party/onnxruntime/include/**,core/speaker-embedding-model-data.cpp"
+LFS_SOURCE_PATHS=(
+  core/cpp-annote/src/community1_cpp_annote_embedded.cpp
+  core/moonshine-tts/src/zipvoice-voices-data.cpp
+)
+LFS_INCLUDE_PATHS="core/third-party/onnxruntime/lib/ios/**,core/third-party/onnxruntime/include/**,$(IFS=,; echo "${LFS_SOURCE_PATHS[*]}")"
 
 is_lfs_pointer_file() {
   local file_path="$1"
@@ -36,26 +39,6 @@ is_lfs_pointer_file() {
   return 1
 }
 
-sanitize_metadata_path() {
-  local raw_path="$1"
-  if [ -z "$raw_path" ]; then
-    echo ""
-    return
-  fi
-
-  if [[ "$raw_path" == "$SCRIPT_DIR/"* ]]; then
-    echo "${raw_path#$SCRIPT_DIR/}"
-    return
-  fi
-
-  if [[ "$raw_path" == "$UPSTREAM_DIR/"* ]]; then
-    echo "third_party/moonshine/${raw_path#$UPSTREAM_DIR/}"
-    return
-  fi
-
-  echo "[external override]"
-}
-
 if [ ! -d "$UPSTREAM_DIR/.git" ]; then
   echo -e "${RED}Error: upstream Moonshine checkout not found. Run ./setup.sh first.${NC}" >&2
   exit 1
@@ -68,24 +51,15 @@ fi
 
 mkdir -p "$PREBUILT_DIR"
 
-speaker_embedding_data_path="$UPSTREAM_DIR/core/speaker-embedding-model-data.cpp"
 ios_device_ort_path="$UPSTREAM_DIR/core/third-party/onnxruntime/lib/ios/arm64/libonnxruntime.a"
 ios_sim_ort_path="$UPSTREAM_DIR/core/third-party/onnxruntime/lib/ios/simulator/libonnxruntime.a"
 needs_lfs_pull=0
 
-if is_lfs_pointer_file "$speaker_embedding_data_path"; then
-  if [ -n "$SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE" ]; then
-    if [ ! -f "$SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE" ]; then
-      echo -e "${RED}Error: SITEED_MOONSHINE_SPEAKER_EMBEDDING_DATA_CPP points to a missing file: $SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE${NC}" >&2
-      exit 1
-    fi
-    cp "$SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE" "$speaker_embedding_data_path"
+for lfs_source in "${LFS_SOURCE_PATHS[@]}"; do
+  if is_lfs_pointer_file "$UPSTREAM_DIR/$lfs_source"; then
+    needs_lfs_pull=1
   fi
-fi
-
-if is_lfs_pointer_file "$speaker_embedding_data_path"; then
-  needs_lfs_pull=1
-fi
+done
 
 if is_lfs_pointer_file "$ios_device_ort_path" || is_lfs_pointer_file "$ios_sim_ort_path"; then
   needs_lfs_pull=1
@@ -172,8 +146,7 @@ cp -R "$TMP_XCFRAMEWORK" "$OUTPUT_XCFRAMEWORK"
 cat > "$METADATA_PATH" <<EOF
 {
   "moonshineVersion": "${MOONSHINE_VERSION}",
-  "iosFrameworkPath": "prebuilt/ios/Moonshine.xcframework",
-  "speakerEmbeddingDataOverride": "$(sanitize_metadata_path "$SPEAKER_EMBEDDING_DATA_CPP_OVERRIDE")"
+  "iosFrameworkPath": "prebuilt/ios/Moonshine.xcframework"
 }
 EOF
 

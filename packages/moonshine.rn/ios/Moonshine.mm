@@ -3,6 +3,8 @@
 #import <React/RCTLog.h>
 
 #import <deque>
+#import <limits>
+#import <memory>
 #import <string>
 #import <vector>
 
@@ -162,6 +164,20 @@ NSArray<NSDictionary *> *WordsArrayFromTranscriptLine(const transcript_line_t &l
   return result;
 }
 
+const speaker_span_t *DominantSpeakerSpan(const transcript_line_t &line) {
+  const speaker_span_t *dominant = nullptr;
+  if (line.speaker_spans == nullptr) {
+    return dominant;
+  }
+  for (uint64_t index = 0; index < line.speaker_span_count; index += 1) {
+    const speaker_span_t &span = line.speaker_spans[index];
+    if (dominant == nullptr || span.duration > dominant->duration) {
+      dominant = &span;
+    }
+  }
+  return dominant;
+}
+
 NSDictionary *LineDictionaryFromTranscriptLine(
     const transcript_line_t &line,
     BOOL includeAudioData
@@ -179,15 +195,17 @@ NSDictionary *LineDictionaryFromTranscriptLine(
   result[@"startedAtMs"] = @(startedAtMs);
   result[@"durationMs"] = @(durationMs);
   result[@"hasTextChanged"] = @(line.has_text_changed != 0);
-  result[@"hasSpeakerId"] = @(line.has_speaker_id != 0);
+  result[@"haveSpeakersChanged"] = @(line.have_speakers_changed != 0);
+  const speaker_span_t *speaker = DominantSpeakerSpan(line);
+  result[@"hasSpeakerId"] = @(speaker != nullptr);
   result[@"lastTranscriptionLatencyMs"] = @(line.last_transcription_latency_ms);
 
   if (line.is_complete != 0) {
     result[@"completedAtMs"] = @(startedAtMs + durationMs);
   }
-  if (line.has_speaker_id != 0) {
-    result[@"speakerId"] = [NSString stringWithFormat:@"%llu", line.speaker_id];
-    result[@"speakerIndex"] = @(line.speaker_index);
+  if (speaker != nullptr) {
+    result[@"speakerId"] = [NSString stringWithFormat:@"%llu", speaker->speaker_id];
+    result[@"speakerIndex"] = @(speaker->speaker_index);
   }
   if (includeAudioData && line.audio_data != nullptr && line.audio_data_count > 0) {
     result[@"audioData"] = AudioArrayFromPointer(line.audio_data, line.audio_data_count);
@@ -256,7 +274,72 @@ void ThrowIfNegativeHandle(int32_t handle, NSString *operation) {
   ThrowNSError([NSString stringWithFormat:@"Failed to %@: %@ (%d)", operation, reason, handle], handle);
 }
 
+// Embedding as packed floats, owned by the returned object.
+NSData *EmbeddingForText(int32_t modelHandle, NSString *text, NSString *operation) {
+  float *embedding = nullptr;
+  uint64_t count = 0;
+  ThrowIfMoonshineError(
+      moonshine_calculate_embedding(modelHandle, text.UTF8String, &embedding, &count, nullptr),
+      operation);
+  NSData *result = [NSData dataWithBytes:embedding
+                                  length:static_cast<NSUInteger>(count * sizeof(float))];
+  moonshine_free_embedding(embedding);
+  return result;
+}
+
+// Moonshine reads in-memory models in place, so these must outlive the transcriber.
+using ModelBuffers = std::vector<std::vector<uint8_t>>;
+
+int32_t LoadTranscriberFromMemory(
+    NSArray *modelData,
+    int32_t modelArch,
+    const std::vector<moonshine_option_t> &options,
+    ModelBuffers &buffers
+) {
+  if (![modelData isKindOfClass:NSArray.class] || modelData.count != 3) {
+    ThrowNSError(@"Moonshine modelData must contain exactly 3 binary parts");
+  }
+  const char *filenames[] = {"encoder_model.ort", "decoder_model_merged.ort", "tokenizer.bin"};
+  const uint8_t *memory[3];
+  uint64_t sizes[3];
+  buffers.reserve(3);
+  for (NSUInteger index = 0; index < 3; index += 1) {
+    buffers.push_back(ByteVectorFromArray(modelData[index]));
+    memory[index] = buffers.back().data();
+    sizes[index] = buffers.back().size();
+  }
+  return moonshine_load_transcriber_from_memory_files(
+      filenames,
+      memory,
+      sizes,
+      3,
+      static_cast<uint32_t>(modelArch),
+      options.empty() ? nullptr : options.data(),
+      static_cast<uint64_t>(options.size()),
+      MOONSHINE_HEADER_VERSION);
+}
+
 } // namespace
+
+// Moonshine 0.1 exposes sentence embeddings instead of an intent recognizer, so the
+// registered phrases and the matching live here, as in MoonshineIntentRecognizerStore.kt.
+@interface MoonshineIntentRecognizerState : NSObject
+@property(nonatomic, assign) int32_t modelHandle;
+@property(nonatomic, assign) float threshold;
+@property(nonatomic, strong) NSMutableArray<NSString *> *phrases;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, NSData *> *embeddings;
+@end
+
+@implementation MoonshineIntentRecognizerState
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _phrases = [NSMutableArray array];
+    _embeddings = [NSMutableDictionary dictionary];
+  }
+  return self;
+}
+@end
 
 @interface MoonshineStreamState : NSObject
 @property(nonatomic, strong) NSMutableArray<NSString *> *orderedLineIds;
@@ -276,7 +359,10 @@ void ThrowIfNegativeHandle(int32_t handle, NSString *operation) {
 }
 @end
 
-@interface MoonshineTranscriberState : NSObject
+@interface MoonshineTranscriberState : NSObject {
+@public
+  std::shared_ptr<ModelBuffers> _modelBuffers;
+}
 @property(nonatomic, assign) int32_t handle;
 @property(nonatomic, assign) int32_t defaultStreamHandle;
 @property(nonatomic, assign) BOOL includeAudioDataInLines;
@@ -317,8 +403,8 @@ void ThrowIfNegativeHandle(int32_t handle, NSString *operation) {
 @property(nonatomic, copy) NSString *defaultTranscriberId;
 @property(nonatomic, strong)
     NSMutableDictionary<NSString *, MoonshineTranscriberState *> *transcriberStates;
-@property(nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *intentRecognizerHandles;
-@property(nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *intentThresholds;
+@property(nonatomic, strong)
+    NSMutableDictionary<NSString *, MoonshineIntentRecognizerState *> *intentRecognizers;
 @end
 
 @implementation Moonshine
@@ -335,8 +421,7 @@ RCT_EXPORT_MODULE(Moonshine)
     _moonshineQueue = dispatch_queue_create("net.siteed.moonshine", DISPATCH_QUEUE_SERIAL);
     _transcriberCounter = 1;
     _transcriberStates = [NSMutableDictionary dictionary];
-    _intentRecognizerHandles = [NSMutableDictionary dictionary];
-    _intentThresholds = [NSMutableDictionary dictionary];
+    _intentRecognizers = [NSMutableDictionary dictionary];
   }
   return self;
 }
@@ -430,8 +515,9 @@ RCT_EXPORT_METHOD(clearIntents:(NSString *)intentRecognizerId
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
   @try {
-    int32_t handle = [self parseIntentRecognizerId:intentRecognizerId];
-    ThrowIfMoonshineError(moonshine_clear_intents(handle), @"clear intents");
+    MoonshineIntentRecognizerState *recognizer = [self intentRecognizerForId:intentRecognizerId];
+    [recognizer.phrases removeAllObjects];
+    [recognizer.embeddings removeAllObjects];
     resolve([self successMap]);
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
@@ -453,15 +539,17 @@ RCT_EXPORT_METHOD(createIntentRecognizer:(NSDictionary *)config
     NSString *modelVariant = StringFromValue(config[@"modelVariant"]);
     float threshold = NumberFromValue(config[@"threshold"]) != nil ? NumberFromValue(config[@"threshold"]).floatValue : kMoonshineDefaultIntentThreshold;
 
-    int32_t handle = moonshine_create_intent_recognizer(
+    int32_t handle = moonshine_create_embedding_model(
         modelPath.UTF8String,
         static_cast<uint32_t>(modelArch),
         modelVariant.length > 0 ? modelVariant.UTF8String : nullptr);
     ThrowIfNegativeHandle(handle, @"create intent recognizer");
 
     NSString *intentRecognizerId = [self intentRecognizerIdForHandle:handle];
-    self.intentRecognizerHandles[intentRecognizerId] = @(handle);
-    self.intentThresholds[intentRecognizerId] = @(threshold);
+    MoonshineIntentRecognizerState *recognizer = [[MoonshineIntentRecognizerState alloc] init];
+    recognizer.modelHandle = handle;
+    recognizer.threshold = threshold;
+    self.intentRecognizers[intentRecognizerId] = recognizer;
 
     NSMutableDictionary *result = [self successMap];
     result[@"intentRecognizerId"] = intentRecognizerId;
@@ -495,7 +583,7 @@ RCT_EXPORT_METHOD(createStreamForTranscriber:(NSString *)transcriberId
 RCT_EXPORT_METHOD(createTranscriberFromAssets:(NSDictionary *)config
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  [self createTranscriber:config resolver:resolve assignAsDefault:NO loader:^int32_t(std::vector<moonshine_option_t> &options) {
+  [self createTranscriber:config resolver:resolve assignAsDefault:NO loader:^int32_t(std::vector<moonshine_option_t> &options, ModelBuffers &) {
     NSString *assetPath = StringFromValue(config[@"assetPath"]);
     NSString *resolvedAssetPath = [self resolveAssetModelPath:assetPath];
     return moonshine_load_transcriber_from_files(
@@ -510,7 +598,7 @@ RCT_EXPORT_METHOD(createTranscriberFromAssets:(NSDictionary *)config
 RCT_EXPORT_METHOD(createTranscriberFromFiles:(NSDictionary *)config
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  [self createTranscriber:config resolver:resolve assignAsDefault:NO loader:^int32_t(std::vector<moonshine_option_t> &options) {
+  [self createTranscriber:config resolver:resolve assignAsDefault:NO loader:^int32_t(std::vector<moonshine_option_t> &options, ModelBuffers &) {
     NSString *modelPath = ResolvedLocalPathString(StringFromValue(config[@"modelPath"]));
     if (modelPath.length == 0) {
       ThrowNSError(@"Moonshine modelPath is required");
@@ -530,26 +618,9 @@ RCT_EXPORT_METHOD(createTranscriberFromFiles:(NSDictionary *)config
 RCT_EXPORT_METHOD(createTranscriberFromMemory:(NSDictionary *)config
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  [self createTranscriber:config resolver:resolve assignAsDefault:NO loader:^int32_t(std::vector<moonshine_option_t> &options) {
-    NSArray *modelData = config[@"modelData"];
-    if (![modelData isKindOfClass:NSArray.class] || modelData.count != 3) {
-      ThrowNSError(@"Moonshine modelData must contain exactly 3 binary parts");
-    }
-    auto encoderData = ByteVectorFromArray(modelData[0]);
-    auto decoderData = ByteVectorFromArray(modelData[1]);
-    auto tokenizerData = ByteVectorFromArray(modelData[2]);
-    int32_t modelArch = [self resolveModelArch:config];
-    return moonshine_load_transcriber_from_memory(
-        encoderData.data(),
-        encoderData.size(),
-        decoderData.data(),
-        decoderData.size(),
-        tokenizerData.data(),
-        tokenizerData.size(),
-        static_cast<uint32_t>(modelArch),
-        options.empty() ? nullptr : options.data(),
-        static_cast<uint64_t>(options.size()),
-        MOONSHINE_HEADER_VERSION);
+  [self createTranscriber:config resolver:resolve assignAsDefault:NO loader:^int32_t(std::vector<moonshine_option_t> &options, ModelBuffers &buffers) {
+    return LoadTranscriberFromMemory(
+        config[@"modelData"], [self resolveModelArch:config], options, buffers);
   }];
 }
 
@@ -563,12 +634,7 @@ RCT_EXPORT_METHOD(getIntentCount:(NSString *)intentRecognizerId
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
   @try {
-    int32_t handle = [self parseIntentRecognizerId:intentRecognizerId];
-    int32_t count = moonshine_get_intent_count(handle);
-    if (count < 0) {
-      ThrowNSError([NSString stringWithFormat:@"Failed to get Moonshine intent count: %@", StringFromCString(moonshine_error_to_string(count))], count);
-    }
-    resolve(@(count));
+    resolve(@([self intentRecognizerForId:intentRecognizerId].phrases.count));
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
   }
@@ -578,9 +644,7 @@ RCT_EXPORT_METHOD(getIntentThreshold:(NSString *)intentRecognizerId
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
   @try {
-    [self parseIntentRecognizerId:intentRecognizerId];
-    NSNumber *threshold = self.intentThresholds[intentRecognizerId] ?: @(kMoonshineDefaultIntentThreshold);
-    resolve(threshold);
+    resolve(@([self intentRecognizerForId:intentRecognizerId].threshold));
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
   }
@@ -600,7 +664,7 @@ RCT_EXPORT_METHOD(initialize:(NSDictionary *)config
 RCT_EXPORT_METHOD(loadFromAssets:(NSDictionary *)config
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  [self createTranscriber:config resolver:resolve assignAsDefault:YES loader:^int32_t(std::vector<moonshine_option_t> &options) {
+  [self createTranscriber:config resolver:resolve assignAsDefault:YES loader:^int32_t(std::vector<moonshine_option_t> &options, ModelBuffers &) {
     NSString *assetPath = StringFromValue(config[@"assetPath"]);
     NSString *resolvedAssetPath = [self resolveAssetModelPath:assetPath];
     return moonshine_load_transcriber_from_files(
@@ -615,7 +679,7 @@ RCT_EXPORT_METHOD(loadFromAssets:(NSDictionary *)config
 RCT_EXPORT_METHOD(loadFromFiles:(NSDictionary *)config
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  [self createTranscriber:config resolver:resolve assignAsDefault:YES loader:^int32_t(std::vector<moonshine_option_t> &options) {
+  [self createTranscriber:config resolver:resolve assignAsDefault:YES loader:^int32_t(std::vector<moonshine_option_t> &options, ModelBuffers &) {
     NSString *modelPath = ResolvedLocalPathString(StringFromValue(config[@"modelPath"]));
     if (modelPath.length == 0) {
       ThrowNSError(@"Moonshine modelPath is required");
@@ -635,26 +699,9 @@ RCT_EXPORT_METHOD(loadFromFiles:(NSDictionary *)config
 RCT_EXPORT_METHOD(loadFromMemory:(NSDictionary *)config
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  [self createTranscriber:config resolver:resolve assignAsDefault:YES loader:^int32_t(std::vector<moonshine_option_t> &options) {
-    NSArray *modelData = config[@"modelData"];
-    if (![modelData isKindOfClass:NSArray.class] || modelData.count != 3) {
-      ThrowNSError(@"Moonshine modelData must contain exactly 3 binary parts");
-    }
-    auto encoderData = ByteVectorFromArray(modelData[0]);
-    auto decoderData = ByteVectorFromArray(modelData[1]);
-    auto tokenizerData = ByteVectorFromArray(modelData[2]);
-    int32_t modelArch = [self resolveModelArch:config];
-    return moonshine_load_transcriber_from_memory(
-        encoderData.data(),
-        encoderData.size(),
-        decoderData.data(),
-        decoderData.size(),
-        tokenizerData.data(),
-        tokenizerData.size(),
-        static_cast<uint32_t>(modelArch),
-        options.empty() ? nullptr : options.data(),
-        static_cast<uint64_t>(options.size()),
-        MOONSHINE_HEADER_VERSION);
+  [self createTranscriber:config resolver:resolve assignAsDefault:YES loader:^int32_t(std::vector<moonshine_option_t> &options, ModelBuffers &buffers) {
+    return LoadTranscriberFromMemory(
+        config[@"modelData"], [self resolveModelArch:config], options, buffers);
   }];
 }
 
@@ -666,33 +713,40 @@ RCT_EXPORT_METHOD(processUtterance:(NSString *)intentRecognizerId
     if (utterance.length == 0) {
       ThrowNSError(@"Moonshine utterance is required");
     }
-    int32_t handle = [self parseIntentRecognizerId:intentRecognizerId];
-    NSNumber *thresholdNumber = self.intentThresholds[intentRecognizerId] ?: @(kMoonshineDefaultIntentThreshold);
-    float threshold = thresholdNumber.floatValue;
-
-    moonshine_intent_match_t *matches = nullptr;
-    uint64_t count = 0;
-    int32_t err = moonshine_get_closest_intents(
-        handle, utterance.UTF8String, threshold, &matches, &count);
-    if (err != MOONSHINE_ERROR_NONE) {
-      moonshine_free_intent_matches(matches, count);
-      ThrowNSError([NSString stringWithFormat:@"Failed to process Moonshine utterance: %@", StringFromCString(moonshine_error_to_string(err))], err);
+    MoonshineIntentRecognizerState *recognizer = [self intentRecognizerForId:intentRecognizerId];
+    NSString *bestPhrase = nil;
+    float bestSimilarity = -std::numeric_limits<float>::infinity();
+    if (recognizer.phrases.count > 0) {
+      NSData *utteranceEmbedding =
+          EmbeddingForText(recognizer.modelHandle, utterance, @"process utterance");
+      for (NSString *phrase in recognizer.phrases) {
+        NSData *phraseEmbedding = recognizer.embeddings[phrase];
+        float similarity = 0.0f;
+        ThrowIfMoonshineError(
+            moonshine_calculate_embedding_distance(
+                recognizer.modelHandle,
+                static_cast<const float *>(utteranceEmbedding.bytes),
+                static_cast<const float *>(phraseEmbedding.bytes),
+                utteranceEmbedding.length / sizeof(float),
+                &similarity),
+            @"compare utterance");
+        if (similarity > bestSimilarity) {
+          bestSimilarity = similarity;
+          bestPhrase = phrase;
+        }
+      }
     }
 
+    BOOL matched = bestPhrase != nil && bestSimilarity >= recognizer.threshold;
     NSMutableDictionary *result = [self successMap];
-    result[@"matched"] = @(count > 0);
-    if (count > 0 && matches != nullptr) {
-      // Upstream sorts the array by descending similarity (see
-      // core/moonshine-c-api.h:moonshine_get_closest_intents), so index 0 is
-      // the top match.
-      const moonshine_intent_match_t &top = matches[0];
+    result[@"matched"] = @(matched);
+    if (matched) {
       result[@"match"] = @{
-        @"triggerPhrase": StringFromCString(top.canonical_phrase),
+        @"triggerPhrase": bestPhrase,
         @"utterance": utterance,
-        @"similarity": @(top.similarity),
+        @"similarity": @(bestSimilarity),
       };
     }
-    moonshine_free_intent_matches(matches, count);
     resolve(result);
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
@@ -707,17 +761,13 @@ RCT_EXPORT_METHOD(registerIntent:(NSString *)intentRecognizerId
     if (triggerPhrase.length == 0) {
       ThrowNSError(@"Moonshine intent triggerPhrase is required");
     }
-    int32_t handle = [self parseIntentRecognizerId:intentRecognizerId];
-    // (handle, canonicalPhrase, embedding=NULL → auto-compute, embeddingSize=0,
-    // priority=0). See core/moonshine-c-api.h:moonshine_register_intent.
-    ThrowIfMoonshineError(
-        moonshine_register_intent(
-            handle,
-            triggerPhrase.UTF8String,
-            nullptr,
-            0,
-            0),
-        @"register intent");
+    MoonshineIntentRecognizerState *recognizer = [self intentRecognizerForId:intentRecognizerId];
+    NSData *embedding =
+        EmbeddingForText(recognizer.modelHandle, triggerPhrase, @"register intent");
+    if (recognizer.embeddings[triggerPhrase] == nil) {
+      [recognizer.phrases addObject:triggerPhrase];
+    }
+    recognizer.embeddings[triggerPhrase] = embedding;
     resolve([self successMap]);
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
@@ -736,10 +786,8 @@ RCT_EXPORT_METHOD(releaseIntentRecognizer:(NSString *)intentRecognizerId
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
   @try {
-    int32_t handle = [self parseIntentRecognizerId:intentRecognizerId];
-    moonshine_free_intent_recognizer(handle);
-    [self.intentRecognizerHandles removeObjectForKey:intentRecognizerId];
-    [self.intentThresholds removeObjectForKey:intentRecognizerId];
+    moonshine_free_embedding_model([self intentRecognizerForId:intentRecognizerId].modelHandle);
+    [self.intentRecognizers removeObjectForKey:intentRecognizerId];
     resolve([self successMap]);
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
@@ -792,8 +840,7 @@ RCT_EXPORT_METHOD(setIntentThreshold:(NSString *)intentRecognizerId
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
   @try {
-    [self parseIntentRecognizerId:intentRecognizerId];
-    self.intentThresholds[intentRecognizerId] = threshold;
+    [self intentRecognizerForId:intentRecognizerId].threshold = threshold.floatValue;
     resolve([self successMap]);
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
@@ -964,10 +1011,9 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
   @try {
-    int32_t handle = [self parseIntentRecognizerId:intentRecognizerId];
-    ThrowIfMoonshineError(
-        moonshine_unregister_intent(handle, triggerPhrase.UTF8String),
-        @"unregister intent");
+    MoonshineIntentRecognizerState *recognizer = [self intentRecognizerForId:intentRecognizerId];
+    [recognizer.phrases removeObject:triggerPhrase];
+    [recognizer.embeddings removeObjectForKey:triggerPhrase];
     resolve([self successMap]);
   } @catch (id exception) {
     RejectPromiseWithError(reject, MoonshineNSErrorFromException(exception));
@@ -1006,7 +1052,7 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
 - (void)createTranscriber:(NSDictionary *)config
                  resolver:(RCTPromiseResolveBlock)resolve
           assignAsDefault:(BOOL)assignAsDefault
-                   loader:(int32_t (^)(std::vector<moonshine_option_t> &options))loader {
+                   loader:(int32_t (^)(std::vector<moonshine_option_t> &options, ModelBuffers &buffers))loader {
   @try {
     if (assignAsDefault && self.defaultTranscriberId != nil) {
       [self releaseTranscriberInternal:self.defaultTranscriberId];
@@ -1014,7 +1060,8 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
 
     BOOL includeAudioData = BoolFromValue(config[@"includeAudioData"]);
     auto optionBuffer = [self buildTranscriberOptions:config];
-    int32_t handle = loader(optionBuffer.options);
+    auto modelBuffers = std::make_shared<ModelBuffers>();
+    int32_t handle = loader(optionBuffer.options, *modelBuffers);
     ThrowIfNegativeHandle(handle, @"load transcriber");
 
     int32_t defaultStreamHandle = moonshine_create_stream(handle, 0);
@@ -1023,6 +1070,7 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     NSString *transcriberId = [self nextTranscriberId];
     MoonshineTranscriberState *state = [[MoonshineTranscriberState alloc] init];
     state.handle = handle;
+    state->_modelBuffers = modelBuffers;
     state.defaultStreamHandle = defaultStreamHandle;
     state.includeAudioDataInLines = includeAudioData;
     [self registerStreamStateForTranscriberState:state streamHandle:defaultStreamHandle];
@@ -1134,6 +1182,10 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
       [streamState.orderedLineIds addObject:lineId];
     }
     streamState.linesById[lineId] = lineMap;
+    BOOL wasCompleted = [streamState.completedLineIds containsObject:lineId];
+    if (line.is_complete != 0) {
+      [streamState.completedLineIds addObject:lineId];
+    }
 
     if (line.is_new != 0) {
       [self emitEventWithType:@"lineStarted"
@@ -1143,7 +1195,9 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
                             line:lineMap
                            error:nil];
     }
-    if (line.is_updated != 0 && line.is_new == 0 && line.is_complete == 0) {
+    // Diarization can revise the speakers of a line that is already complete.
+    if (line.is_new == 0 && ((line.is_updated != 0 && line.is_complete == 0) ||
+                             (line.have_speakers_changed != 0 && wasCompleted))) {
       [self emitEventWithType:@"lineUpdated"
                  transcriberId:transcriberId
                     streamHandle:streamHandle
@@ -1159,9 +1213,7 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
                             line:lineMap
                            error:nil];
     }
-    if (line.is_complete != 0 && line.is_updated != 0 &&
-        ![streamState.completedLineIds containsObject:lineId]) {
-      [streamState.completedLineIds addObject:lineId];
+    if (line.is_complete != 0 && line.is_updated != 0 && !wasCompleted) {
       [self emitEventWithType:@"lineCompleted"
                  transcriberId:transcriberId
                     streamHandle:streamHandle
@@ -1172,12 +1224,12 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
   }
 }
 
-- (int32_t)parseIntentRecognizerId:(NSString *)intentRecognizerId {
-  NSNumber *handle = self.intentRecognizerHandles[intentRecognizerId];
-  if (handle == nil) {
+- (MoonshineIntentRecognizerState *)intentRecognizerForId:(NSString *)intentRecognizerId {
+  MoonshineIntentRecognizerState *recognizer = self.intentRecognizers[intentRecognizerId];
+  if (recognizer == nil) {
     ThrowNSError([NSString stringWithFormat:@"Moonshine intent recognizer is not active: %@", intentRecognizerId]);
   }
-  return handle.intValue;
+  return recognizer;
 }
 
 - (int32_t)parseStreamHandleForTranscriber:(NSString *)transcriberId
@@ -1282,8 +1334,9 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
   // aligned with the JS contract and default it off for long sessions.
   NSDictionary *nativeOptions = [config[@"options"] isKindOfClass:NSDictionary.class] ? config[@"options"] : nil;
   if (nativeOptions != nil) {
-    // Android 0.1.5 accepts `diarization_model_dir`. The pinned iOS v0.0.59
-    // runtime rejects unknown options, so the Android-only override is omitted.
+    if (StringFromValue(nativeOptions[@"diarizationModelDir"]).length > 0) {
+      addOption(@"diarization_model_dir", ResolvedLocalPathString(StringFromValue(nativeOptions[@"diarizationModelDir"])));
+    }
     if (nativeOptions[@"identifySpeakers"] != nil && nativeOptions[@"identifySpeakers"] != (id)kCFNull) {
       addOption(@"identify_speakers", BoolFromValue(nativeOptions[@"identifySpeakers"]) ? @"true" : @"false");
     }
@@ -1303,7 +1356,7 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
       addOption(@"save_input_wav_path", StringFromValue(nativeOptions[@"saveInputWavPath"]));
     }
     if (NumberFromValue(nativeOptions[@"speakerIdClusterThreshold"]) != nil) {
-      addOption(@"speaker_id_cluster_threshold", [NumberFromValue(nativeOptions[@"speakerIdClusterThreshold"]) stringValue]);
+      ThrowNSError(@"speakerIdClusterThreshold is not supported since Moonshine 0.1. Remove it from the transcriber options.");
     }
     if (NumberFromValue(nativeOptions[@"vadThreshold"]) != nil) {
       addOption(@"vad_threshold", [NumberFromValue(nativeOptions[@"vadThreshold"]) stringValue]);
@@ -1380,15 +1433,13 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     [self releaseTranscriberInternal:transcriberId];
   }
 
-  NSArray<NSNumber *> *intentHandles = self.intentRecognizerHandles.allValues.copy;
-  for (NSNumber *handle in intentHandles) {
+  for (MoonshineIntentRecognizerState *recognizer in self.intentRecognizers.allValues) {
     @try {
-      moonshine_free_intent_recognizer(handle.intValue);
+      moonshine_free_embedding_model(recognizer.modelHandle);
     } @catch (...) {
     }
   }
-  [self.intentRecognizerHandles removeAllObjects];
-  [self.intentThresholds removeAllObjects];
+  [self.intentRecognizers removeAllObjects];
 }
 
 - (BOOL)releaseTranscriberInternal:(NSString *)transcriberId {

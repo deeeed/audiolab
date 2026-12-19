@@ -79,7 +79,7 @@ if (moonshineAndroidUseMaven && moonshineAndroidUseSource) {
 def moonshineAndroidMavenCoord = getEnvOrProp(
   'SITEED_MOONSHINE_ANDROID_MAVEN_COORD',
   'siteedMoonshineAndroidMavenCoord',
-  'ai.moonshine:moonshine-voice:0.1.5'
+  'ai.moonshine:moonshine-voice:0.1.6'
 )
 def moonshineAndroidMavenRepo = getEnvOrProp(
   'SITEED_MOONSHINE_ANDROID_MAVEN_REPO',

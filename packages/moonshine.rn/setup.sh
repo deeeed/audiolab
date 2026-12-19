@@ -22,10 +22,7 @@ mkdir -p prebuilt/ios
 mkdir -p prebuilt/web
 
 MOONSHINE_VERSION="$(node -p "require('./package.json').moonshineVersion")"
-# Check out the commit, not the tag. They are different trees: the tag v0.0.59 is missing
-# core/speaker-embedding-model-data.cpp, which core/CMakeLists.txt lists unconditionally,
-# so a tag checkout cannot build no matter how LFS behaves (#442). moonshineVersion stays
-# for display and metadata.
+# The commit is what gets checked out; moonshineVersion is for display and metadata.
 MOONSHINE_COMMIT="$(node -p "require('./package.json').moonshineCommit")"
 MOONSHINE_JS_VERSION="$(node -p "require('./package.json').moonshineJsVersion")"
 MOONSHINE_JS_GIT_HEAD="$(node -p "require('./package.json').moonshineJsGitHead")"
@@ -40,11 +37,7 @@ if [ ! -d "$UPSTREAM_DIR/.git" ]; then
 fi
 
 cd "$UPSTREAM_DIR"
-# Fetch the pinned commit by SHA. No branch or tag upstream contains it, so whether a plain
-# clone happens to have it is not something to rely on — when it does not, `git checkout`
-# fails with "unable to read tree" and leaves HEAD on the default branch, a wrong tree that
-# then fails opaquely at compile time. Verified against the real remote, which permits
-# fetch-by-SHA.
+# Fetch the pinned commit by SHA, so this does not depend on which refs a clone has.
 if ! GIT_LFS_SKIP_SMUDGE=1 git fetch --depth 1 origin "$MOONSHINE_COMMIT"; then
   echo -e "${RED}Error: could not fetch pinned Moonshine commit $MOONSHINE_COMMIT.${NC}" >&2
   echo -e "${YELLOW}The remote may no longer serve it. Update moonshineCommit in package.json.${NC}" >&2
@@ -65,22 +58,26 @@ if [ "$ACTUAL_HEAD" != "$MOONSHINE_COMMIT" ]; then
   exit 1
 fi
 # Everything above ran with smudge disabled, so LFS-tracked sources are still pointer
-# files. core/CMakeLists.txt lists speaker-embedding-model-data.cpp unconditionally, and
-# compiling a pointer file is the opaque CMake failure this whole fix exists to prevent —
-# so that one file, and only that one, is materialized here.
-if command -v git-lfs >/dev/null 2>&1; then
-  git lfs pull --include="core/speaker-embedding-model-data.cpp"
-  if [ ! -s core/speaker-embedding-model-data.cpp ] \
-    || grep -q '^version https://git-lfs.github.com/spec/v1' core/speaker-embedding-model-data.cpp; then
-    echo -e "${RED}Error: core/speaker-embedding-model-data.cpp is still an LFS pointer.${NC}" >&2
-    echo -e "${YELLOW}git lfs pull did not materialize it; the build would fail opaquely.${NC}" >&2
-    exit 1
-  fi
-else
+# files. CMake lists these two unconditionally, and compiling a pointer file fails
+# opaquely, so they (and only they) are materialized here.
+LFS_SOURCES=(
+  core/cpp-annote/src/community1_cpp_annote_embedded.cpp
+  core/moonshine-tts/src/zipvoice-voices-data.cpp
+)
+if ! command -v git-lfs >/dev/null 2>&1; then
   echo -e "${RED}Error: git-lfs is required to materialize upstream sources.${NC}" >&2
   echo -e "${YELLOW}Install it (brew install git-lfs) and re-run.${NC}" >&2
   exit 1
 fi
+git lfs pull --include="$(IFS=,; echo "${LFS_SOURCES[*]}")"
+for lfs_source in "${LFS_SOURCES[@]}"; do
+  if [ ! -s "$lfs_source" ] \
+    || head -c 200 "$lfs_source" | grep -q '^version https://git-lfs.github.com/spec/v1'; then
+    echo -e "${RED}Error: $lfs_source is still an LFS pointer.${NC}" >&2
+    echo -e "${YELLOW}git lfs pull did not materialize it; the build would fail opaquely.${NC}" >&2
+    exit 1
+  fi
+done
 cd "$SCRIPT_DIR"
 
 ./apply-upstream-patches.sh
