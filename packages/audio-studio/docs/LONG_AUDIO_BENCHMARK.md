@@ -1,7 +1,7 @@
 # Long audio ASR benchmark
 
 Snapshot date: 2026-05-14. Default fixture:
-`.agent/fixtures/perps_controller_refactor_100m.opus`.
+`.agent/fixtures/private_meeting_100m.opus`.
 
 This benchmark proves that very long compressed-audio decode + transcription can
 reach `progress=1` without crashing. It is a runtime/memory benchmark, not a

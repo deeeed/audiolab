@@ -38,7 +38,7 @@ before(async () => {
   // App-local layout: APP_ROOT is the app itself (apps/playground), so there is
   // no `apps/` subtree -- this is the case findAppMetroHost() cannot see.
   fs.mkdirSync(path.join(tmpRoot, '.agent'), { recursive: true });
-  fs.writeFileSync(path.join(tmpRoot, '.agent', 'metro.host'), '192.168.50.199\n');
+  fs.writeFileSync(path.join(tmpRoot, '.agent', 'metro.host'), '192.168.1.50\n');
   bridge = await loadBridge(tmpRoot);
 });
 
@@ -55,7 +55,7 @@ describe('getInspectorOriginCandidates', () => {
 
     assert.equal(
       candidates[0],
-      'http://192.168.50.199:7361',
+      'http://192.168.1.50:7361',
       'recorded Metro host must be tried first -- localhost is rejected on RN 0.86'
     );
     assert.ok(
@@ -65,13 +65,13 @@ describe('getInspectorOriginCandidates', () => {
   });
 
   it('reads metro.host from the app-local .agent dir', () => {
-    assert.equal(bridge.findLocalMetroHost(), '192.168.50.199');
+    assert.equal(bridge.findLocalMetroHost(), '192.168.1.50');
   });
 
   it('lets an explicit CDP_ORIGIN win over discovery', () => {
     process.env.CDP_ORIGIN = 'http://example.test:1234';
     try {
-      bridge.setLastGoodInspectorOrigin('http://192.168.50.199:7361');
+      bridge.setLastGoodInspectorOrigin('http://192.168.1.50:7361');
       assert.deepEqual(bridge.getInspectorOriginCandidates(WS_URL), [
         'http://example.test:1234',
       ]);
@@ -100,7 +100,7 @@ describe('getInspectorOriginCandidates', () => {
   });
 
   it('never emits duplicate candidates', () => {
-    bridge.setLastGoodInspectorOrigin('http://192.168.50.199:7361');
+    bridge.setLastGoodInspectorOrigin('http://192.168.1.50:7361');
     const candidates = bridge.getInspectorOriginCandidates(WS_URL);
     assert.equal(
       new Set(candidates).size,
