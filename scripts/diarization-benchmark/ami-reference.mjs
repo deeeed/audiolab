@@ -59,6 +59,7 @@ export function parseAmiRttm(text, meetingId, startS, endS) {
 
 function decodeXmlText(value) {
     return value
+        .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
         .replaceAll('&apos;', "'")
         .replaceAll('&quot;', '"')
         .replaceAll('&amp;', '&')

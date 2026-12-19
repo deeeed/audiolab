@@ -1,0 +1,6 @@
+jiwer==4.0.0
+meeteval==0.4.3
+pyannote.metrics==4.0.0
+soundfile==0.13.1
+typing-extensions==4.16.0
+whisper-normalizer==1.0.1
