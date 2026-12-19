@@ -75,7 +75,7 @@
         "e2e:android:storybook": "EXPO_PUBLIC_STORYBOOK=true detox test -c android.att.debug -o e2e/storybook-validation.test.ts",
         "open:ios": "open -a Xcode ios/AudioDevPlayground.xcworkspace 2>/dev/null || $(dirname $(dirname $(xcode-select -p)))/Contents/MacOS/Xcode $(pwd)/ios/AudioDevPlayground.xcworkspace &",
         "open:android": "open -a \"Android Studio\" android",
-        "predeploy": "APP_VARIANT=production EXPO_WEB=true expo export -p web",
+        "predeploy": "APP_VARIANT=production EXPO_WEB=true expo export -p web --clear",
         "serve:dev": "yarn clean && NODE_ENV=development APP_VARIANT=development EXPO_WEB=true expo export -p web && yarn serve dist/",
         "prepare": "cd ../../ && husky install apps/playground/.husky",
         "benchmark:asr:direct": "node scripts/agentic/direct-asr-benchmark.mjs",
