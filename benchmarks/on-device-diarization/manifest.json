@@ -1,6 +1,7 @@
 {
     "schemaVersion": 1,
     "benchmarkVersion": "2026-12-19.1",
+    "resultFile": "apps/sherpa-voice/benchmarks/results/2026-12-19-ami-diarization.json",
     "dataset": {
         "name": "AMI Meeting Corpus",
         "annotationVersion": "1.6.2",

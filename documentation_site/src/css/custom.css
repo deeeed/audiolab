@@ -28,3 +28,20 @@
   --ifm-color-primary-lightest: #4fddbf;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
+
+/* Bars in the generated speaker diarization page. */
+.der-chart td:nth-child(2) {
+  width: 100%;
+  min-width: 6rem;
+}
+
+.der-bar {
+  display: block;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: #257de0;
+}
+
+[data-theme='dark'] .der-bar {
+  background: #338ced;
+}

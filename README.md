@@ -64,7 +64,7 @@ Full-featured demo app showcasing all packages — available on [App Store](http
 - [x] Cross-platform device detection and selection
 - [x] Zero-latency recording (`prepareRecording` API)
 - [x] Sherpa-ONNX integration into audio-studio
-- [x] Speaker diarization example (in Sherpa Voice app)
+- [x] Speaker diarization example (in Sherpa Voice app), with a [benchmark](https://deeeed.github.io/audiolab/docs/performance/speaker-diarization/)
 - [x] Custom VAD example app (integrated to audio playground)
 - [x] Cross-platform e2e validation for feature extraction
 
