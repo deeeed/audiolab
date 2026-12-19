@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { AMI_DIARIZATION_SETUP_COMMIT } from './ami-reference.mjs'
+import { DOCS_PAGE, renderPage } from './docs-page.mjs'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..', '..')
@@ -24,9 +27,7 @@ function assert(condition, message) {
 
 function main() {
     const manifest = readJson('benchmarks/on-device-diarization/manifest.json')
-    const result = readJson(
-        'apps/sherpa-voice/benchmarks/results/2026-08-25-ami-diarization.json'
-    )
+    const result = readJson(manifest.resultFile)
     const sherpaPackage = readJson('packages/sherpa-onnx.rn/package.json')
     const moonshinePackage = readJson('packages/moonshine.rn/package.json')
     const moonshineAndroid = readText(
@@ -102,9 +103,62 @@ function main() {
         fluid.speakerCountExactMeetings >= gate.minExactSpeakerCountMeetings,
         'FluidAudio exact speaker-count coverage is below the gate'
     )
+
+    const { carriedOver, sherpaOnnx } = result
+    const source = readText(carriedOver.file)
     assert(
-        result.upstreamSherpaParity.cases.every((entry) => entry.matchesPixel),
-        'Sherpa Python and Pixel parity failed'
+        crypto.createHash('sha256').update(source).digest('hex') ===
+            carriedOver.sha256,
+        `${carriedOver.file} has changed`
+    )
+    const { version, hostHardware, ...fluidScores } = fluid
+    assert(
+        isDeepStrictEqual(
+            fluidScores,
+            JSON.parse(source).fluidAudioFullAmiTest
+        ),
+        'FluidAudio scores differ from the run they were carried over from'
+    )
+    assert(
+        version === manifest.systems.fluidAudio.version,
+        'FluidAudio result and manifest versions differ'
+    )
+
+    const sherpa = manifest.systems.sherpaOnnx
+    assert(
+        sherpaOnnx.runtimeVersion === sherpa.version,
+        'Sherpa result and manifest versions differ'
+    )
+    assert(
+        sherpaOnnx.modelHashes.segmentation === sherpa.segmentation.sha256 &&
+            [sherpa.oracleEmbeddingId, sherpa.automaticEmbeddingId].every(
+                (id) =>
+                    sherpaOnnx.modelHashes.embeddings[id] ===
+                    sherpa.embeddings.find((model) => model.id === id).sha256
+            ),
+        'Sherpa result and manifest model checksums differ'
+    )
+    assert(
+        isDeepStrictEqual(
+            sherpaOnnx.cases.map((entry) => [
+                entry.embeddingId,
+                entry.speakerCountMode,
+                entry.threshold,
+            ]),
+            [
+                [sherpa.oracleEmbeddingId, 'supplied', undefined],
+                ...sherpa.automaticThresholds.map((threshold) => [
+                    sherpa.automaticEmbeddingId,
+                    'automatic',
+                    threshold,
+                ]),
+            ]
+        ),
+        'Sherpa result does not cover the manifest cases'
+    )
+    assert(
+        readText(DOCS_PAGE) === renderPage(manifest, result),
+        `${DOCS_PAGE} does not match the result. Run yarn docs:diarization-benchmark`
     )
     console.log(
         JSON.stringify(

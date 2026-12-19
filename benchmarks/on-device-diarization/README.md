@@ -2,7 +2,9 @@
 
 The benchmark contract is [`manifest.json`](./manifest.json). Change that file
 when testing a new runtime, model, threshold, or dataset revision. Increment
-`benchmarkVersion`, preserve the old result, and add a new dated result.
+`benchmarkVersion`, preserve the old result, add a new dated result, and point
+`resultFile` at it. Then run `yarn docs:diarization-benchmark` to rebuild the
+[docs page](../../documentation_site/docs/performance/speaker-diarization.md).
 
 The current recommendation, evidence tables, and metric definitions are in
 [`on-device-diarization-benchmark.md`](../../apps/sherpa-voice/docs/on-device-diarization-benchmark.md).
@@ -60,13 +62,14 @@ Run upstream Sherpa Python:
 
 ```bash
 AMI_AUDIO_ROOT=/path/to/amicorpus \
-SHERPA_PYTHON=/path/to/python-with-sherpa-onnx-1.13.0 \
+SHERPA_PYTHON=/path/to/python-with-sherpa-onnx-2.0.2 \
 PYANNOTE_PYTHON=/tmp/audiolab-pyannote/bin/python \
 yarn benchmark:diarization:sherpa-python
 ```
 
-Compare its raw segments with the Pixel report. The current known-count and
-automatic-count cases are byte-for-byte identical across Python and Android.
+Compare its raw segments with a Pixel report. On 1.13.0 the known-count and
+automatic-count cases were byte-for-byte identical across Python and Android. No
+Pixel run has been made on 2.0.2 yet.
 
 ## Full quality gate
 

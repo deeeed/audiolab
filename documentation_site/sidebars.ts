@@ -72,6 +72,7 @@ const sidebars: SidebarsConfig = {
             items: [
                 'performance/index',
                 'performance/file-sizes',
+                'performance/speaker-diarization',
             ],
         },
         {

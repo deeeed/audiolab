@@ -30,6 +30,9 @@ A comprehensive performance analysis and optimization was completed, resulting i
 ### [File Sizes Guide](./file-sizes)
 Understand how different recording configurations affect file sizes with real-world measurements.
 
+### [Speaker diarization benchmark](./speaker-diarization.md)
+Compare FluidAudio and Sherpa ONNX on recorded meetings.
+
 ### Configuration Guide
 Choose the optimal settings for your specific use case:
 
