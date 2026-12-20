@@ -132,7 +132,8 @@ rm -f "$OUTPUT_ZIP"
 
 rm -rf "$INSTALL_XCFRAMEWORK"
 cp -R "$XCFRAMEWORK" "$INSTALL_XCFRAMEWORK"
-printf '%s' "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
+MOONSHINE_VERSION="$(node -p "require('$PACKAGE_DIR/package.json').moonshineVersion")"
+printf 'local-%s-%s' "$MOONSHINE_VERSION" "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
 
 echo "Built isolated Moonshine iOS xcframework for $ISOLATED_SLICES slice(s)."
 echo "Installed: $INSTALL_XCFRAMEWORK"

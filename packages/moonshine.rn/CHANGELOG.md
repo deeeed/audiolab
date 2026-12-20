@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android and iOS now both use upstream Moonshine 0.1.6. iOS moves from a v0.0.59 source build to the xcframework upstream publishes, with its ONNX Runtime kept private as before. The iOS download drops from 86 MB to 32 MB. Web is unchanged.
 - **iOS, breaking:** intent recognition needs ORT-format models (`model_q4.ort` or `model_quantized.ort`, plus `tokenizer.bin`). The old `.onnx` and `.onnx_data` files no longer load, and the `fp32`, `fp16` and `q4f16` variants are gone. Android already worked this way.
 - **iOS, breaking:** `identifySpeakers` needs `segmentation.ort` and `embedding.ort`, passed through `diarizationModelDir`. They used to be compiled into the library. Android already worked this way.
+- iOS: `unregisterIntent` now succeeds for a phrase that isn't registered, as on Android.
 - iOS lines report `haveSpeakersChanged`, and a completed line whose speaker is revised arrives in another `lineUpdated` event, as on Android.
 
 ### Removed

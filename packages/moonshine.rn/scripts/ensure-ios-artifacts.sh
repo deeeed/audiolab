@@ -7,8 +7,8 @@ PREBUILT_IOS_DIR="$PACKAGE_DIR/prebuilt/ios"
 XCFRAMEWORK_DIR="$PREBUILT_IOS_DIR/Moonshine.xcframework"
 DEVICE_SLICE="$XCFRAMEWORK_DIR/ios-arm64"
 SIMULATOR_SLICE="$XCFRAMEWORK_DIR/ios-arm64_x86_64-simulator"
-# Names the installed archive, or "local-<moonshineVersion>" for a source build. It lives inside
-# the xcframework so that anything replacing the xcframework also drops it.
+# Names the installed archive. Source builds and custom archives start with "local-<moonshineVersion>".
+# It lives inside the xcframework so that anything replacing the xcframework also drops it.
 INSTALLED_MARKER="$XCFRAMEWORK_DIR/.installed-artifact"
 NODE_BINARY="${NODE_BINARY:-node}"
 
@@ -75,14 +75,24 @@ if [[ -n "$ARTIFACT_SHA256" ]]; then
 else
   CACHE_KEY="$PACKAGE_VERSION-$(hash_string_sha256 "$ARTIFACT_URL")"
 fi
-ARTIFACT_ID="${ARTIFACT_SHA256:-$CACHE_KEY}"
 LOCAL_ID="local-$(
   cd "$PACKAGE_DIR"
   "$NODE_BINARY" -e "process.stdout.write(require('./package.json').moonshineVersion || '')"
 )"
 INSTALLED_ID="$(cat "$INSTALLED_MARKER" 2>/dev/null || true)"
-if [[ -f "$DEVICE_SLICE/libmoonshine.a" ]] && [[ -f "$SIMULATOR_SLICE/libmoonshine.a" ]] &&
-  [[ "$INSTALLED_ID" == "$ARTIFACT_ID" || "$INSTALLED_ID" == "$LOCAL_ID" ]]; then
+KEEP_INSTALLED=0
+if [[ -n "$ARTIFACT_SHA256" ]] && [[ "$ARTIFACT_SHA256" == "$DEFAULT_ARTIFACT_SHA256" ]]; then
+  ARTIFACT_ID="$ARTIFACT_SHA256"
+  case "$INSTALLED_ID" in
+    "$ARTIFACT_ID"|"$LOCAL_ID"|"$LOCAL_ID"-*) KEEP_INSTALLED=1 ;;
+  esac
+else
+  # A custom archive counts as a local build, so a build without the override keeps it.
+  ARTIFACT_ID="$LOCAL_ID-${ARTIFACT_SHA256:-$CACHE_KEY}"
+  [[ "$INSTALLED_ID" != "$ARTIFACT_ID" ]] || KEEP_INSTALLED=1
+fi
+if [[ "$KEEP_INSTALLED" == 1 ]] &&
+  [[ -f "$DEVICE_SLICE/libmoonshine.a" ]] && [[ -f "$SIMULATOR_SLICE/libmoonshine.a" ]]; then
   exit 0
 fi
 
