@@ -21,6 +21,12 @@ if ! command -v xcrun >/dev/null 2>&1; then
   exit 1
 fi
 
+# The version labels the installed copy, so a later upgrade knows to replace it.
+if [[ -n "${SITEED_MOONSHINE_IOS_SOURCE_SHA256:-}" ]] && [[ -z "${SITEED_MOONSHINE_IOS_SOURCE_VERSION:-}" ]]; then
+  echo "Set SITEED_MOONSHINE_IOS_SOURCE_VERSION to the Moonshine version of this archive." >&2
+  exit 1
+fi
+
 hash_file() {
   shasum -a 256 "$1" | awk '{print $1}'
 }
@@ -132,8 +138,7 @@ rm -f "$OUTPUT_ZIP"
 
 rm -rf "$INSTALL_XCFRAMEWORK"
 cp -R "$XCFRAMEWORK" "$INSTALL_XCFRAMEWORK"
-MOONSHINE_VERSION="$(node -p "require('$PACKAGE_DIR/package.json').moonshineVersion")"
-printf 'local-%s-%s' "$MOONSHINE_VERSION" "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
+printf 'local-v%s-%s' "$SOURCE_VERSION" "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
 
 echo "Built isolated Moonshine iOS xcframework for $ISOLATED_SLICES slice(s)."
 echo "Installed: $INSTALL_XCFRAMEWORK"

@@ -288,6 +288,10 @@ before npm publish. To override the expected checksum, set
 package-pinned checksum and should only be used for trusted mirrors or local
 development artifacts.
 
+The iOS installer keeps a custom archive or source build until the Moonshine
+version changes. To go back to the release archive, delete
+`prebuilt/ios/Moonshine.xcframework` in this package and run `pod install`.
+
 Downloaded archives are cached outside `node_modules` so reinstalling packages
 does not force another network fetch. On macOS the default cache is
 `~/Library/Caches/@siteed/moonshine.rn/ios/<version>-<sha>/`; override it with
