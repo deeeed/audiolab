@@ -1,10 +1,22 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa Voice diarization UI validation with bundled multi-speaker turns",
-  "description": "Downloads the English speaker embedding model if needed, opens the existing Speaker Diarization page, initializes pyannote + campplus, runs the bundled alternating JFK/English sample, and asserts native diarization returns speaker segments.",
+  "description": "Downloads the segmentation and English speaker embedding models if needed, opens the existing Speaker Diarization page, initializes pyannote + campplus, sets the speaker count to 2, runs the bundled alternating JFK/English sample, and asserts native diarization returns segments from exactly 2 speakers.",
   "workflow": {
     "entry": "prepare-ready-0",
     "nodes": {
+      "ensure-segmentation-model": {
+        "action": "audiolab.query",
+        "intent": "download pyannote-segmentation-3-0 if not already present",
+        "next": "ensure-speaker-id-model",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var MODEL='pyannote-segmentation-3-0';if(!A||!A.downloadModel||!A.getState){return Promise.resolve({status:'error',error:'agentic bridge missing'});}function modelStatus(){var s=(A.getState().models||{}).statuses||{};return (s[MODEL]||{}).status||'unknown';}if(modelStatus()==='downloaded'){return Promise.resolve({status:'success',already:true});}try{A.downloadModel(MODEL);}catch(e){}return new Promise(function(resolve){var i=0;function tick(){var st=modelStatus();if(st==='downloaded'){resolve({status:'success',already:false});return;}if(st==='error'){resolve({status:'error',lastStatus:st});return;}i++;if(i>=900){resolve({status:'timeout',lastStatus:st});return;}setTimeout(tick,1000);}tick();});})()",
+        "async": true
+      },
       "ensure-speaker-id-model": {
         "action": "audiolab.query",
         "intent": "download speaker-id-en-voxceleb if not already present",
@@ -26,7 +38,7 @@
       "wait-init": {
         "action": "audiolab.query",
         "intent": "Wait init.",
-        "next": "press-init",
+        "next": "set-speaker-count",
         "timeout_ms": 30000,
         "expression": "JSON.stringify({visible: !!globalThis.__AGENTIC__?.findFiberByTestId?.(\"diar-init-btn\")})",
         "assert": {
@@ -35,6 +47,13 @@
           "value": true
         },
         "poll": true
+      },
+      "set-speaker-count": {
+        "action": "ui.set_input",
+        "intent": "Ask for two speakers.",
+        "next": "press-init",
+        "test_id": "diar-num-speakers-input",
+        "value": "2"
       },
       "press-init": {
         "action": "ui.press",
@@ -104,12 +123,12 @@
       },
       "assert-speaker-count": {
         "action": "audiolab.query",
-        "intent": "capture final diarization page state",
+        "intent": "The result has exactly the two requested speakers.",
         "next": "done",
         "assert": {
-          "operator": "gte",
+          "operator": "eq",
           "field": "numSpeakers",
-          "value": 1
+          "value": 2
         },
         "expression": "JSON.stringify(globalThis.__AGENTIC__?.getPageState?.() || {})"
       },
@@ -125,7 +144,7 @@
           "field": "pathname"
         },
         "intent": "The sherpa-voice app is running with the agentic bridge installed.",
-        "next": "ensure-speaker-id-model"
+        "next": "ensure-segmentation-model"
       }
     }
   }
