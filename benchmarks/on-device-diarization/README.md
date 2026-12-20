@@ -62,14 +62,14 @@ Run upstream Sherpa Python:
 
 ```bash
 AMI_AUDIO_ROOT=/path/to/amicorpus \
-SHERPA_PYTHON=/path/to/python-with-sherpa-onnx-2.0.2 \
+SHERPA_PYTHON=/path/to/python-with-sherpa-onnx-2.0.4 \
 PYANNOTE_PYTHON=/tmp/audiolab-pyannote/bin/python \
 yarn benchmark:diarization:sherpa-python
 ```
 
 Compare its raw segments with a Pixel report. On 1.13.0 the known-count and
 automatic-count cases were byte-for-byte identical across Python and Android. No
-Pixel run has been made on 2.0.2 yet.
+Pixel run has been made on 2.0.4 yet.
 
 ## Full quality gate
 
