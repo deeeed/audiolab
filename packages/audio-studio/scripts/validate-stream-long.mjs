@@ -14,7 +14,7 @@ const DEFAULT_FIXTURE = path.join(
     REPO_ROOT,
     '.agent',
     'fixtures',
-    'perps_controller_refactor_100m.opus'
+    'private_meeting_100m.opus'
 )
 const APP_VARIANT = process.env.APP_VARIANT || 'development'
 const PACKAGE_NAME =

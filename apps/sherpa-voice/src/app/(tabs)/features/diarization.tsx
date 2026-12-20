@@ -954,7 +954,7 @@ export default function DiarizationScreen() {
               <TextInput
                 testID="diar-custom-audio-input"
                 style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface }}
-                placeholder="file:///.../perps_controller_refactor_5m_16k_mono.wav"
+                placeholder="file:///.../private_meeting_5m_16k_mono.wav"
                 placeholderTextColor={theme.colors.onSurfaceVariant}
                 value={customAudioPath}
                 onChangeText={setCustomAudioPath}

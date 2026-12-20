@@ -12,9 +12,9 @@ The offline Python validation is now strong enough to drive the RN/native implem
 
 | Case | Recommended segmentation | Recommended embedding | Speakers | Runtime | DER | JER | Artifact |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| 5 min, 2 speakers, best quality | `pyannote-segmentation-3-0/model.onnx` | `speaker-id-nemo-titanet-large` | 2 | 59.3 s | **5.68%** | **7.85%** | `.agent/validation-logs/diarization/perps-5m-python-sherpa-model-sweep-pyannote-fp32-fixed2-pyannote-score.json` |
+| 5 min, 2 speakers, best quality | `pyannote-segmentation-3-0/model.onnx` | `speaker-id-nemo-titanet-large` | 2 | 59.3 s | **5.68%** | **7.85%** | `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-pyannote-fp32-fixed2-pyannote-score.json` |
 | 5 min, 2 speakers, mobile-sized | `pyannote-segmentation-3-0/model.onnx` | `speaker-id-3dspeaker-eres2net-en` | 2 | 66.5 s | **6.41%** | **8.86%** | same sweep artifact |
-| 60 min, 2 speakers, mobile-sized | `pyannote-segmentation-3-0/model.onnx` | `speaker-id-3dspeaker-eres2net-en` | 2 | 780.4 s | **5.29%** | **6.64%** | `.agent/validation-logs/diarization/perps-60m-python-sherpa-best-mobile-fixed2-pyannote-score.json` |
+| 60 min, 2 speakers, mobile-sized | `pyannote-segmentation-3-0/model.onnx` | `speaker-id-3dspeaker-eres2net-en` | 2 | 780.4 s | **5.29%** | **6.64%** | `.agent/validation-logs/diarization/meeting-60m-python-sherpa-best-mobile-fixed2-pyannote-score.json` |
 | 56.9 s, 4 speakers | `pyannote-segmentation-3-0/model.onnx` | `speaker-id-zh-en-advanced` | 4 | 4.9 s | **6.33%** | **5.73%** | `.agent/validation-logs/diarization/0-four-speakers-zh-python-sherpa-model-sweep-fixed4-pyannote-score.json` |
 | 60 min, 4 speakers, repeat stress | `pyannote-segmentation-3-0/model.onnx` | `speaker-id-zh-en-advanced` | 4 | 345.9 s | **7.75%** | **6.83%** | `.agent/validation-logs/diarization/0-four-speakers-zh-repeat60m-python-sherpa-best-fixed4-pyannote-score.json` |
 
@@ -37,7 +37,7 @@ Native parity is proven for the representative short fixtures after exposing `se
 
 | Case | Native combo | Runtime | Speakers | Segments | DER | JER | Artifact |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| 5 min, 2 speakers | `model.onnx` + `speaker-id-3dspeaker-eres2net-en`, fixed 2 | 108.6 s | 2 | 58 | **6.41%** | **8.86%** | `.agent/validation-logs/diarization/perps-5m-android-pixel6a-native-eres2net-fullseg*.json` |
+| 5 min, 2 speakers | `model.onnx` + `speaker-id-3dspeaker-eres2net-en`, fixed 2 | 108.6 s | 2 | 58 | **6.41%** | **8.86%** | `.agent/validation-logs/diarization/meeting-5m-android-pixel6a-native-eres2net-fullseg*.json` |
 | 56.9 s, 4 speakers | `model.onnx` + `speaker-id-zh-en-advanced`, fixed 4 | 7.3 s | 4 | 10 | **6.33%** | **5.73%** | `.agent/validation-logs/diarization/0-four-speakers-zh-android-pixel6a-native-zh-en-fullseg*.json` |
 
 ### Long-file Android status
@@ -46,12 +46,12 @@ The Pixel 6a now has fresh long-file evidence. The native window API avoids whol
 
 | Case | Mode | Runtime | Peak observed PSS | Speakers | Segments | DER | JER | Verdict | Artifact |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| 15 min, 2 speakers | 3 x 5 min windows | 145.9 s | ~836 MB | 2 | 65 | **4.60%** | **5.11%** | Good; first 15 min has long low-speech regions. | `.agent/validation-logs/diarization/perps-15m-android-pixel6a-windowed-native-eres2net-fullseg*.json` |
-| 15 min, 2 speakers | 5 min windows, 30 s overlap + label stitching | 179.7 s | ~857 MB | 2 | 65 | **4.82%** | **5.46%** | Good; progress telemetry and overlap path validated. | `.agent/validation-logs/diarization/perps-15m-android-pixel6a-windowed-overlap30s-stitched-native-eres2net-fullseg*.json` |
-| 60 min, 2 speakers | 12 x 5 min windows | 2112.1 s | ~845 MB | 2 | 416 | 26.50% | 43.42% | Memory-stable but label swaps between windows hurt quality. | `.agent/validation-logs/diarization/perps-60m-android-pixel6a-windowed-native-eres2net-fullseg*.json` |
-| 60 min, 2 speakers | 5 min windows, 30 s overlap + simple overlap stitching | 2372.5 s | ~857 MB | 2 | 420 | 34.38% | 51.91% | Memory-stable, but simple overlap stitching is not sufficient. | `.agent/validation-logs/diarization/perps-60m-android-pixel6a-windowed-overlap30s-stitched-native-eres2net-fullseg*.json` |
-| 15 min, 2 speakers | 3 x 5 min windows + global speaker re-ID | 164.6 s | ~858 MB | 2 | 65 | **6.57%** | **8.39%** | Good; quality remains near Python and labels are globally stable. | `.agent/validation-logs/diarization/perps-15m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
-| 60 min, 2 speakers | 12 x 5 min windows + global speaker re-ID | 2200.8 s | ~858 MB | 2 | 416 | **6.15%** | **7.80%** | Good; long-file label swaps fixed on physical Android. | `.agent/validation-logs/diarization/perps-60m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
+| 15 min, 2 speakers | 3 x 5 min windows | 145.9 s | ~836 MB | 2 | 65 | **4.60%** | **5.11%** | Good; first 15 min has long low-speech regions. | `.agent/validation-logs/diarization/meeting-15m-android-pixel6a-windowed-native-eres2net-fullseg*.json` |
+| 15 min, 2 speakers | 5 min windows, 30 s overlap + label stitching | 179.7 s | ~857 MB | 2 | 65 | **4.82%** | **5.46%** | Good; progress telemetry and overlap path validated. | `.agent/validation-logs/diarization/meeting-15m-android-pixel6a-windowed-overlap30s-stitched-native-eres2net-fullseg*.json` |
+| 60 min, 2 speakers | 12 x 5 min windows | 2112.1 s | ~845 MB | 2 | 416 | 26.50% | 43.42% | Memory-stable but label swaps between windows hurt quality. | `.agent/validation-logs/diarization/meeting-60m-android-pixel6a-windowed-native-eres2net-fullseg*.json` |
+| 60 min, 2 speakers | 5 min windows, 30 s overlap + simple overlap stitching | 2372.5 s | ~857 MB | 2 | 420 | 34.38% | 51.91% | Memory-stable, but simple overlap stitching is not sufficient. | `.agent/validation-logs/diarization/meeting-60m-android-pixel6a-windowed-overlap30s-stitched-native-eres2net-fullseg*.json` |
+| 15 min, 2 speakers | 3 x 5 min windows + global speaker re-ID | 164.6 s | ~858 MB | 2 | 65 | **6.57%** | **8.39%** | Good; quality remains near Python and labels are globally stable. | `.agent/validation-logs/diarization/meeting-15m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
+| 60 min, 2 speakers | 12 x 5 min windows + global speaker re-ID | 2200.8 s | ~858 MB | 2 | 416 | **6.15%** | **7.80%** | Good; long-file label swaps fixed on physical Android. | `.agent/validation-logs/diarization/meeting-60m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
 
 Important interpretation:
 
@@ -67,11 +67,11 @@ These rows are the current cross-platform evidence for the production long-file 
 
 | Platform | Fixture | Mode | Runtime | Re-ID embedding time | Speakers | Segments | DER | JER | Artifact |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Pixel 6a physical | 15 min, real 2-speaker | 5 min windows + global speaker re-ID | 164.6 s | 17.5 s | 2 | 65 | **6.57%** | **8.39%** | `.agent/validation-logs/diarization/perps-15m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
-| Pixel 6a physical | 60 min, real 2-speaker | 5 min windows + global speaker re-ID | 2200.8 s | 178.4 s | 2 | 416 | **6.15%** | **7.80%** | `.agent/validation-logs/diarization/perps-60m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
-| iOS simulator | 15 min, real 2-speaker | 5 min windows + global speaker re-ID | 75.2 s | 4.9 s | 2 | 65 | **6.58%** | **8.40%** | `.agent/validation-logs/diarization/perps-15m-ios-simulator-windowed-global-reid-native-eres2net-fullseg*.json` |
-| iOS simulator | 60 min, real 2-speaker | 5 min windows + global speaker re-ID | 637.1 s | 41.9 s | 2 | 415 | **5.89%** | **7.35%** | `.agent/validation-logs/diarization/perps-60m-ios-simulator-windowed-global-reid-native-eres2net-fullseg*.json` |
-| iPhone 12 physical | 60 min, real 2-speaker | 5 min windows + global speaker re-ID | 1871.7 s | 138.4 s | 2 | 415 | **5.89%** | **7.35%** | `.agent/validation-logs/diarization/perps-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg*.json` |
+| Pixel 6a physical | 15 min, real 2-speaker | 5 min windows + global speaker re-ID | 164.6 s | 17.5 s | 2 | 65 | **6.57%** | **8.39%** | `.agent/validation-logs/diarization/meeting-15m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
+| Pixel 6a physical | 60 min, real 2-speaker | 5 min windows + global speaker re-ID | 2200.8 s | 178.4 s | 2 | 416 | **6.15%** | **7.80%** | `.agent/validation-logs/diarization/meeting-60m-android-pixel6a-windowed-global-reid-native-eres2net-fullseg*.json` |
+| iOS simulator | 15 min, real 2-speaker | 5 min windows + global speaker re-ID | 75.2 s | 4.9 s | 2 | 65 | **6.58%** | **8.40%** | `.agent/validation-logs/diarization/meeting-15m-ios-simulator-windowed-global-reid-native-eres2net-fullseg*.json` |
+| iOS simulator | 60 min, real 2-speaker | 5 min windows + global speaker re-ID | 637.1 s | 41.9 s | 2 | 415 | **5.89%** | **7.35%** | `.agent/validation-logs/diarization/meeting-60m-ios-simulator-windowed-global-reid-native-eres2net-fullseg*.json` |
+| iPhone 12 physical | 60 min, real 2-speaker | 5 min windows + global speaker re-ID | 1871.7 s | 138.4 s | 2 | 415 | **5.89%** | **7.35%** | `.agent/validation-logs/diarization/meeting-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg*.json` |
 
 Machine-readable summary: `.agent/validation-logs/diarization/native-long-window-validation-summary.json`.
 
@@ -87,12 +87,12 @@ The physical iOS runner serves the 60-minute WAV fixture to the device, download
 
 | Item | Value |
 | --- | --- |
-| Source | `.agent/fixtures/perps_controller_refactor_100m.opus` |
+| Source | `.agent/fixtures/private_meeting_100m.opus` |
 | Source SHA-256 | `a33debcd0ae5422553cad03f456e946e435f6d240a2ddf5bce3fa4f1b583260b` |
-| Validation clip | `.agent/fixtures/diarization/perps_controller_refactor_5m_16k_mono.wav` |
+| Validation clip | `.agent/fixtures/diarization/private_meeting_5m_16k_mono.wav` |
 | Clip SHA-256 | `ac80f6a3d3075644cbdd05cb148456cce953decfe6f01e463fc811a81bd062ce` |
 | Clip format | WAV, PCM s16le, mono, 16 kHz, 300.000 s |
-| Device path | `file:///data/user/0/net.siteed.sherpavoice.development/files/validation/perps_controller_refactor_5m_16k_mono.wav` |
+| Device path | `file:///data/user/0/net.siteed.sherpavoice.development/files/validation/private_meeting_5m_16k_mono.wav` |
 
 ## How to reproduce
 
@@ -131,7 +131,7 @@ Native sweep helper from CDP:
 
 ```js
 globalThis.__AGENTIC__.benchmarkNativeDiarizationSweep(
-  'file:///data/user/0/net.siteed.sherpavoice.development/files/validation/perps_controller_refactor_5m_16k_mono.wav'
+  'file:///data/user/0/net.siteed.sherpavoice.development/files/validation/private_meeting_5m_16k_mono.wav'
 )
 ```
 
@@ -139,7 +139,7 @@ Long-file windowed helper with progress:
 
 ```js
 globalThis.__AGENTIC__.benchmarkNativeDiarizationWindowedFile(
-  'file:///data/user/0/net.siteed.sherpavoice.development/files/validation/perps_controller_refactor_60m_16k_mono.wav',
+  'file:///data/user/0/net.siteed.sherpavoice.development/files/validation/private_meeting_60m_16k_mono.wav',
   {
     label: 'android-pixel6a-60m-windowed-global-reid-eres2net-fullseg',
     segmentationModelFile: 'model.onnx',
@@ -167,29 +167,29 @@ Score a Sherpa result against the EchoBridge reference:
 ```bash
 # Quick dev scorer, no external Python dependency.
 node apps/sherpa-voice/scripts/diarization-score.mjs \
-  --reference .agent/validation-logs/diarization/echobridge-reference/perps-5m-echobridge-whisperx-diarization-segments.json \
-  --hypothesis .agent/validation-logs/diarization/perps-5m-android-native-diarization-selected-full.json \
-  --out .agent/validation-logs/diarization/perps-5m-sherpa-vs-echobridge-score.json
+  --reference .agent/validation-logs/diarization/echobridge-reference/meeting-5m-echobridge-whisperx-diarization-segments.json \
+  --hypothesis .agent/validation-logs/diarization/meeting-5m-android-native-diarization-selected-full.json \
+  --out .agent/validation-logs/diarization/meeting-5m-sherpa-vs-echobridge-score.json
 
 # Formal pyannote.metrics DER/JER scorer. Use EchoBridge env.
 /opt/homebrew/Caskroom/miniconda/base/envs/echobridge/bin/python \
   apps/sherpa-voice/scripts/diarization-score-pyannote.py \
-  --reference .agent/validation-logs/diarization/echobridge-reference/perps-5m-echobridge-whisperx-diarization-segments.json \
-  --hypothesis .agent/validation-logs/diarization/perps-5m-android-native-diarization-selected-full.json \
-  --out .agent/validation-logs/diarization/perps-5m-sherpa-vs-echobridge-pyannote-score.json
+  --reference .agent/validation-logs/diarization/echobridge-reference/meeting-5m-echobridge-whisperx-diarization-segments.json \
+  --hypothesis .agent/validation-logs/diarization/meeting-5m-android-native-diarization-selected-full.json \
+  --out .agent/validation-logs/diarization/meeting-5m-sherpa-vs-echobridge-pyannote-score.json
 ```
 
 The JS scorer is intentionally simple: 20 ms frame grid, no collar, no overlap-special handling, and optimal one-to-one speaker-label assignment. The Python scorer is the formal reference for DER/JER tables below.
 
 ## EchoBridge reference output
 
-Using the documented EchoBridge server environment (`source /Users/deeeed/dev/echobridge/echobridge_monorepo/services/server/activate_env.sh`), I ran the backend diarization component directly through `whisperx.diarize.DiarizationPipeline`. This isolates reference speaker turns without running the full transcription path.
+Using the documented EchoBridge server environment (`source services/server/activate_env.sh` in the EchoBridge checkout), I ran the backend diarization component directly through `whisperx.diarize.DiarizationPipeline`. This isolates reference speaker turns without running the full transcription path.
 
 Artifacts:
 
-- `.agent/validation-logs/diarization/echobridge-reference/perps-5m-echobridge-whisperx-diarization-summary.json`
-- `.agent/validation-logs/diarization/echobridge-reference/perps-5m-echobridge-whisperx-diarization-segments.json`
-- `.agent/validation-logs/diarization/echobridge-reference/perps-5m-echobridge-whisperx-diarization.csv`
+- `.agent/validation-logs/diarization/echobridge-reference/meeting-5m-echobridge-whisperx-diarization-summary.json`
+- `.agent/validation-logs/diarization/echobridge-reference/meeting-5m-echobridge-whisperx-diarization-segments.json`
+- `.agent/validation-logs/diarization/echobridge-reference/meeting-5m-echobridge-whisperx-diarization.csv`
 
 | Field | Value |
 | --- | --- |
@@ -240,10 +240,10 @@ Memory stayed stable across the sweep. Android native memory logged after diariz
 
 Artifacts:
 
-- `.agent/validation-logs/diarization/perps-5m-android-native-diarization-selected-full.json`
-- `.agent/validation-logs/diarization/perps-5m-android-native-diarization-nemo-full.json`
-- `.agent/validation-logs/diarization/perps-5m-sherpa-vs-echobridge-pyannote-score.json`
-- `.agent/validation-logs/diarization/perps-5m-sherpa-nemo-vs-echobridge-pyannote-score.json`
+- `.agent/validation-logs/diarization/meeting-5m-android-native-diarization-selected-full.json`
+- `.agent/validation-logs/diarization/meeting-5m-android-native-diarization-nemo-full.json`
+- `.agent/validation-logs/diarization/meeting-5m-sherpa-vs-echobridge-pyannote-score.json`
+- `.agent/validation-logs/diarization/meeting-5m-sherpa-nemo-vs-echobridge-pyannote-score.json`
 
 `pyannote.metrics==4.0.0`, `collar=0.0`, `skip_overlap=false`, UEM approximated by reference/hypothesis union.
 
@@ -266,18 +266,18 @@ To isolate React Native wrapper issues from upstream Sherpa behavior, I ran Pyth
 ```bash
 /opt/homebrew/Caskroom/miniconda/base/envs/echobridge/bin/python \
   apps/sherpa-voice/scripts/diarization-sherpa-python.py \
-  --wav .agent/fixtures/diarization/perps_controller_refactor_5m_16k_mono.wav \
+  --wav .agent/fixtures/diarization/private_meeting_5m_16k_mono.wav \
   --models-dir .agent/models/sherpa-diarization \
   --segmentation-model model.int8.onnx \
-  --out .agent/validation-logs/diarization/perps-5m-python-sherpa-diarization-sweep.json
+  --out .agent/validation-logs/diarization/meeting-5m-python-sherpa-diarization-sweep.json
 ```
 
 Artifacts:
 
 - `.agent/models/sherpa-diarization/`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-diarization-sweep.json`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-vs-echobridge-pyannote-score.json`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-vs-echobridge-score.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-diarization-sweep.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-vs-echobridge-pyannote-score.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-vs-echobridge-score.json`
 
 | Python case | Matching RN case | Segment parity | Python time | Formal DER/JER |
 | --- | --- | --- | ---: | ---: |
@@ -297,12 +297,12 @@ After confirming Python Sherpa and RN Sherpa have exact output parity for the sa
 Artifacts:
 
 - `.agent/models/sherpa-diarization/`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-model-sweep-pyannote-int8-fixed2.json`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-model-sweep-pyannote-int8-fixed2-pyannote-score.json`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-model-sweep-pyannote-fp32-fixed2.json`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-model-sweep-pyannote-fp32-fixed2-pyannote-score.json`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-model-sweep-reverb1-int8-top-fixed2.json`
-- `.agent/validation-logs/diarization/perps-5m-python-sherpa-model-sweep-reverb1-fp32-top-fixed2.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-pyannote-int8-fixed2.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-pyannote-int8-fixed2-pyannote-score.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-pyannote-fp32-fixed2.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-pyannote-fp32-fixed2-pyannote-score.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-reverb1-int8-top-fixed2.json`
+- `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-reverb1-fp32-top-fixed2.json`
 
 ### Best pyannote segmentation combinations
 
@@ -345,12 +345,12 @@ Fixture:
 
 | Item | Value |
 | --- | --- |
-| Audio | `.agent/fixtures/diarization/perps_controller_refactor_60m_16k_mono.wav` |
-| Source | first 60 minutes of `.agent/fixtures/perps_controller_refactor_100m.opus` |
+| Audio | `.agent/fixtures/diarization/private_meeting_60m_16k_mono.wav` |
+| Source | first 60 minutes of `.agent/fixtures/private_meeting_100m.opus` |
 | SHA-256 | `832585553fe2bb1a1520145563ba5cc621eba02f26f82e23b70f163c53d6f00f` |
 | Format | WAV, PCM s16le, mono, 16 kHz, 3600.0 s |
 | Reference | EchoBridge/WhisperX/PyAnnote with `num_speakers=2` |
-| Reference artifact | `.agent/validation-logs/diarization/echobridge-reference/perps-60m-echobridge-num2.segments.json` |
+| Reference artifact | `.agent/validation-logs/diarization/echobridge-reference/meeting-60m-echobridge-num2.segments.json` |
 
 Sherpa Python candidate:
 

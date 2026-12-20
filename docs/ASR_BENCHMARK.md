@@ -114,7 +114,7 @@ Translation remains a reference track because:
 
 ## Audio Playground EchoBridge Replay Snapshot
 
-Audio Playground now includes the `moonshine-sherpa-echobridge-perps-5m` direct replay preset. It stages the same 5-minute EchoBridge meeting fixture into the app sandbox, scores against the EchoBridge WhisperService `medium.en` backend reference, and runs Sherpa Qwen3-ASR as 30-second offline segments to avoid retained native heap.
+Audio Playground now includes the `moonshine-sherpa-echobridge-meeting-5m` direct replay preset. It stages the same 5-minute EchoBridge meeting fixture into the app sandbox, scores against the EchoBridge WhisperService `medium.en` backend reference, and runs Sherpa Qwen3-ASR as 30-second offline segments to avoid retained native heap.
 
 The Sherpa offline path uses the reusable `SegmentedOfflineAsrSession` JS helper from `@siteed/sherpa-onnx.rn`. It does not require a new native API: bounded PCM windows are submitted through `ASR.recognizeFromSamples`, segment/progress events are emitted, and Android can release/reinitialize the Sherpa ASR runtime between windows. The direct WAV benchmark still loads the 5-minute WAV into JS memory first for scoring parity; use `/long-audio-validation` for the progressive decoder path that proves compressed long audio can be decoded and transcribed window-by-window.
 
@@ -131,13 +131,13 @@ The dev-only Audio Playground `/asr-benchmark` page is the combined recommendati
 | Legacy compatibility                         | Manual `whisper.rn` small runs only                                            | none                                                      | Practical default matrix runs                                                    |
 | Stress testing                               | Opt-in Sherpa Whisper Medium FP32 preset                                       | Larger-memory device profile                              | Default Pixel 6a matrix runs                                                     |
 
-Use `Run Practical File Matrix` in the page to run the mobile-safe Moonshine/Qwen3/Whisper model set on the selected sample/file path. Use per-model `Simulated Live`, or the direct runner, for live RTF/backlog evidence. The direct runner runs both file-quality and simulated-live paths where applicable, records audio duration, chunk count, wall RTF, processing RTF, max chunk time, and max backlog, and is the reproducibility source for long-run recommendation evidence. It intentionally excludes the rejected Zipformer rows, FP32 Sherpa Whisper Medium, and `whisper.rn` small unless explicitly requested. The direct runner mirrors the practical default when no `BENCHMARK_MODELS` are provided, exposes a named practical preset, keeps `moonshine-sherpa-echobridge-perps-5m` as an alias for the same set, and accepts `BENCHMARK_MODELS=all` for the full non-rejected model sweep:
+Use `Run Practical File Matrix` in the page to run the mobile-safe Moonshine/Qwen3/Whisper model set on the selected sample/file path. Use per-model `Simulated Live`, or the direct runner, for live RTF/backlog evidence. The direct runner runs both file-quality and simulated-live paths where applicable, records audio duration, chunk count, wall RTF, processing RTF, max chunk time, and max backlog, and is the reproducibility source for long-run recommendation evidence. It intentionally excludes the rejected Zipformer rows, FP32 Sherpa Whisper Medium, and `whisper.rn` small unless explicitly requested. The direct runner mirrors the practical default when no `BENCHMARK_MODELS` are provided, exposes a named practical preset, keeps `moonshine-sherpa-echobridge-meeting-5m` as an alias for the same set, and accepts `BENCHMARK_MODELS=all` for the full non-rejected model sweep:
 
 ```bash
 cd apps/playground
 ADB_SERIAL=<adb-serial> \
 BENCHMARK_DEVICE="Pixel 6a - 16 - API 36" \
-BENCHMARK_PRESET=mobile-asr-recommendation-echobridge-perps-5m \
+BENCHMARK_PRESET=mobile-asr-recommendation-echobridge-meeting-5m \
 node scripts/agentic/direct-asr-benchmark.mjs
 ```
 
@@ -161,7 +161,7 @@ ADB_SERIAL=<adb-serial> \
 BENCHMARK_DEVICE="Pixel 6a - 16 - API 36" \
 BENCHMARK_ALLOW_MODEL_DOWNLOAD=1 \
 BENCHMARK_OFFLINE_TIMEOUT_MS=3600000 \
-BENCHMARK_PRESET=sherpa-whisper-fp32-echobridge-perps-5m \
+BENCHMARK_PRESET=sherpa-whisper-fp32-echobridge-meeting-5m \
 node scripts/agentic/direct-asr-benchmark.mjs
 ```
 
@@ -170,7 +170,7 @@ Measured on Pixel 6a (`Pixel 6a - 16 - API 36`):
 | Model                                    | Mode              | WER vs EchoBridge | CER vs EchoBridge | Runtime/session | Notes                                                                                                                     |
 | ---------------------------------------- | ----------------- | ----------------: | ----------------: | --------------: | ------------------------------------------------------------------------------------------------------------------------- |
 | Sherpa Whisper Medium INT8               | offline segmented |             19.5% |             16.3% |         500.0 s | 10 × 30 s segments; closest successful on-device Whisper-vs-EchoBridge parity row in this run                             |
-| Sherpa Whisper Small                     | offline segmented |             29.3% |             22.7% |         255.7 s | 10 × 30 s segments; useful manual/`sherpa-whisper-echobridge-perps-5m` baseline, not part of the default practical matrix |
+| Sherpa Whisper Small                     | offline segmented |             29.3% |             22.7% |         255.7 s | 10 × 30 s segments; useful manual/`sherpa-whisper-echobridge-meeting-5m` baseline, not part of the default practical matrix |
 | Sherpa Qwen3-ASR 0.6B INT8 direct replay | offline segmented |             28.1% |             22.8% |         268.4 s | 10 × 30 s segments; best validated on-device text-quality candidate; not live-streaming                                   |
 | Moonshine Medium Streaming               | offline/file      |             37.4% |             27.9% |         200.4 s | live-capable; quality below Qwen3                                                                                         |
 | Moonshine Small Streaming                | offline/file      |             47.3% |             36.7% |          96.4 s | faster fallback                                                                                                           |
@@ -184,7 +184,7 @@ Latest 600 ms coalesced simulated-live 5-minute Moonshine replays:
 
 > Note: simulated-live wall RTF is clock-paced by the replay harness. Use processing RTF and max backlog as the capacity signals for whether a model actually keeps up.
 
-Whisper parity note: the EchoBridge reference transcript is produced by a server-side Whisper `medium.en` pipeline, so Sherpa Whisper Medium is a runtime/parity stress check rather than an independent human-labelled accuracy target. In this Pixel 6a run the INT8 Sherpa Whisper Medium row completed; the FP32 Sherpa Whisper Medium row was staged but did not produce a completed direct benchmark report before the dev target was lost, so it is kept behind the opt-in `sherpa-whisper-fp32-echobridge-perps-5m` preset and is not a recommended mobile default yet.
+Whisper parity note: the EchoBridge reference transcript is produced by a server-side Whisper `medium.en` pipeline, so Sherpa Whisper Medium is a runtime/parity stress check rather than an independent human-labelled accuracy target. In this Pixel 6a run the INT8 Sherpa Whisper Medium row completed; the FP32 Sherpa Whisper Medium row was staged but did not produce a completed direct benchmark report before the dev target was lost, so it is kept behind the opt-in `sherpa-whisper-fp32-echobridge-meeting-5m` preset and is not a recommended mobile default yet.
 
 Additional streaming-decode smoke on the same Pixel 6a used `/long-audio-validation` with `streamAudioData` + `SegmentedOfflineAsrSession` over the first 60 seconds of the staged fixture. It completed successfully with 241 decoder chunks, 2 Sherpa offline ASR segments, 60.0 s processed audio, and 44.5 s wall time. This validates the compressed/decoded-stream orchestration path separately from the direct WAV benchmark.
 

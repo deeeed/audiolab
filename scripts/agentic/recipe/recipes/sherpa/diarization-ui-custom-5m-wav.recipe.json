@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa Voice diarization UI validation with 5-minute WAV fixture",
-  "description": "Runs the existing Speaker Diarization page against a device-local 5-minute 16 kHz mono WAV fixture copied to the app sandbox. Requires pyannote-segmentation-3-0 and speaker-id-en-voxceleb to be downloaded, and the fixture at files/validation/perps_controller_refactor_5m_16k_mono.wav.",
+  "description": "Runs the existing Speaker Diarization page against a device-local 5-minute 16 kHz mono WAV fixture copied to the app sandbox. Requires pyannote-segmentation-3-0 and speaker-id-en-voxceleb to be downloaded, and the fixture at files/validation/private_meeting_5m_16k_mono.wav.",
   "workflow": {
     "entry": "prepare-ready-0",
     "nodes": {
@@ -52,7 +52,7 @@
         "intent": "Choose the custom audio file for diarization.",
         "next": "use-custom-path",
         "test_id": "diar-custom-audio-input",
-        "value": "file:///data/user/0/net.siteed.sherpavoice.development/files/validation/perps_controller_refactor_5m_16k_mono.wav"
+        "value": "file:///data/user/0/net.siteed.sherpavoice.development/files/validation/private_meeting_5m_16k_mono.wav"
       },
       "use-custom-path": {
         "action": "ui.press",
