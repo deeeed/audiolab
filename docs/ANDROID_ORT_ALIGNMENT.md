@@ -71,10 +71,13 @@ the deterministic path.
 Build the isolated AAR with:
 
 ```bash
+SITEED_MOONSHINE_ANDROID_ABIS=arm64-v8a,armeabi-v7a,x86_64 \
+  bash packages/moonshine.rn/build-moonshine-android.sh
 bash packages/moonshine.rn/scripts/build-isolated-android-aar.sh
 ```
 
-The script verifies the upstream AAR checksum, patches every packaged ABI, and
+The first script builds the pinned, patched Moonshine source. The second gives
+every packaged ABI a private ONNX Runtime and
 produces reproducible output. Upload `Moonshine-Android-isolated.aar` to the
 GitHub release matching the npm package version, then set
 `moonshineArtifacts.android.isolatedAarSha256` in `package.json` to the printed
