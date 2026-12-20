@@ -287,6 +287,30 @@ NSData *EmbeddingForText(int32_t modelHandle, NSString *text, NSString *operatio
   return result;
 }
 
+// Moonshine loads the speech model before it looks for these two, and leaks it if they are missing.
+void RequireSpeakerModels(const TranscriberOptionBuffer &buffer) {
+  bool identifySpeakers = false;
+  NSString *directory = @"";
+  for (const moonshine_option_t &option : buffer.options) {
+    NSString *name = StringFromCString(option.name);
+    if ([name isEqualToString:@"identify_speakers"]) {
+      NSString *value = StringFromCString(option.value).lowercaseString;
+      identifySpeakers = [value isEqualToString:@"true"] || [value isEqualToString:@"1"];
+    } else if ([name isEqualToString:@"diarization_model_dir"]) {
+      directory = StringFromCString(option.value);
+    }
+  }
+  if (!identifySpeakers) {
+    return;
+  }
+  for (NSString *file in @[@"segmentation.ort", @"embedding.ort"]) {
+    if (directory.length == 0 ||
+        ![NSFileManager.defaultManager fileExistsAtPath:[directory stringByAppendingPathComponent:file]]) {
+      ThrowNSError([NSString stringWithFormat:@"identifySpeakers needs %@ in diarizationModelDir", file]);
+    }
+  }
+}
+
 // Moonshine reads in-memory models in place, so these must outlive the transcriber.
 using ModelBuffers = std::vector<std::vector<uint8_t>>;
 
@@ -1400,6 +1424,7 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
   }
 
   addOption(@"return_audio_data", includeAudioData ? @"true" : @"false");
+  RequireSpeakerModels(buffer);
   return buffer;
 }
 

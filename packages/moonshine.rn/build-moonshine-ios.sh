@@ -142,6 +142,7 @@ done
 
 rm -rf "$OUTPUT_XCFRAMEWORK"
 cp -R "$TMP_XCFRAMEWORK" "$OUTPUT_XCFRAMEWORK"
+printf 'local' > "$PREBUILT_DIR/.installed-artifact"
 
 cat > "$METADATA_PATH" <<EOF
 {

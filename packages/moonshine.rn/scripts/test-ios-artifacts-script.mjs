@@ -149,6 +149,28 @@ try {
   runInstaller({ SITEED_MOONSHINE_IOS_XCFRAMEWORK_URL: 'file:///does/not/exist.zip' })
   assertGeneratedArtifacts()
 
+  const marker = path.join(packageDir, 'prebuilt/ios/.installed-artifact')
+  const deviceLibrary = path.join(
+    packageDir,
+    'prebuilt/ios/Moonshine.xcframework/ios-arm64/libmoonshine.a'
+  )
+  const offline = { SITEED_MOONSHINE_IOS_XCFRAMEWORK_URL: 'file:///does/not/exist.zip' }
+  for (const [installed, expected] of [
+    [null, 'device'], // installed before the marker existed
+    ['0'.repeat(64), 'device'], // another version
+    [goodSha, 'kept'],
+    ['local', 'kept'],
+  ]) {
+    fs.writeFileSync(deviceLibrary, 'kept')
+    if (installed === null) fs.rmSync(marker)
+    else fs.writeFileSync(marker, installed)
+    runInstaller(offline)
+    const actual = fs.readFileSync(deviceLibrary, 'utf8')
+    if (actual !== expected) {
+      throw new Error(`Marker ${installed}: expected ${expected}, got ${actual}`)
+    }
+  }
+
   resetGeneratedArtifacts()
   fs.writeFileSync(cacheZipPath(goodSha), 'corrupt cache')
   const corruptCacheResult = runInstaller()

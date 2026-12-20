@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **iOS, breaking:** `identifySpeakers` needs `segmentation.ort` and `embedding.ort`, passed through `diarizationModelDir`. They used to be compiled into the library. Android already worked this way.
 - iOS lines report `haveSpeakersChanged`, and a completed line whose speaker is revised arrives in another `lineUpdated` event, as on Android.
 
+### Fixed
+
+- iOS: an existing checkout now replaces the native library when the pinned version changes. It used to keep any library already there.
+- iOS: creating a transcriber with `identifySpeakers` but without the speaker models now fails before the speech model loads. It used to leak that model.
+
 ### Removed
 
 - `speakerIdClusterThreshold` on Android and iOS. Moonshine 0.1 has no such option, so passing it now fails with an error that names it. It still works on web.

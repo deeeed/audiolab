@@ -7,11 +7,9 @@ PREBUILT_IOS_DIR="$PACKAGE_DIR/prebuilt/ios"
 XCFRAMEWORK_DIR="$PREBUILT_IOS_DIR/Moonshine.xcframework"
 DEVICE_SLICE="$XCFRAMEWORK_DIR/ios-arm64"
 SIMULATOR_SLICE="$XCFRAMEWORK_DIR/ios-arm64_x86_64-simulator"
+# Records which archive is installed. build-moonshine-ios.sh writes "local".
+INSTALLED_MARKER="$PREBUILT_IOS_DIR/.installed-artifact"
 NODE_BINARY="${NODE_BINARY:-node}"
-
-if [[ -f "$DEVICE_SLICE/libmoonshine.a" ]] && [[ -f "$SIMULATOR_SLICE/libmoonshine.a" ]]; then
-  exit 0
-fi
 
 PACKAGE_VERSION="$(
   cd "$PACKAGE_DIR"
@@ -76,6 +74,13 @@ if [[ -n "$ARTIFACT_SHA256" ]]; then
 else
   CACHE_KEY="$PACKAGE_VERSION-$(hash_string_sha256 "$ARTIFACT_URL")"
 fi
+ARTIFACT_ID="${ARTIFACT_SHA256:-$CACHE_KEY}"
+INSTALLED_ID="$(cat "$INSTALLED_MARKER" 2>/dev/null || true)"
+if [[ -f "$DEVICE_SLICE/libmoonshine.a" ]] && [[ -f "$SIMULATOR_SLICE/libmoonshine.a" ]] &&
+  [[ "$INSTALLED_ID" == "$ARTIFACT_ID" || "$INSTALLED_ID" == "local" ]]; then
+  exit 0
+fi
+
 CACHE_DIR="$CACHE_ROOT/$CACHE_KEY"
 CACHE_ZIP_PATH="$CACHE_DIR/Moonshine.xcframework.zip"
 
@@ -84,7 +89,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 ZIP_PATH="$TMP_DIR/Moonshine.xcframework.zip"
-echo "Moonshine iOS xcframework is not present in the npm package."
+echo "Moonshine iOS xcframework is missing or from another version."
 echo "Moonshine iOS artifact cache:"
 echo "  $CACHE_DIR"
 
@@ -143,7 +148,7 @@ if [[ -z "$DOWNLOADED_XCFRAMEWORK" ]]; then
   exit 1
 fi
 
-rm -rf "$XCFRAMEWORK_DIR"
+rm -rf "$XCFRAMEWORK_DIR" "$INSTALLED_MARKER"
 cp -R "$DOWNLOADED_XCFRAMEWORK" "$XCFRAMEWORK_DIR"
 
 if [[ ! -f "$DEVICE_SLICE/libmoonshine.a" ]] || [[ ! -f "$SIMULATOR_SLICE/libmoonshine.a" ]]; then
@@ -151,4 +156,5 @@ if [[ ! -f "$DEVICE_SLICE/libmoonshine.a" ]] || [[ ! -f "$SIMULATOR_SLICE/libmoo
   exit 1
 fi
 
+printf '%s' "$ARTIFACT_ID" > "$INSTALLED_MARKER"
 echo "Moonshine iOS xcframework ready at $XCFRAMEWORK_DIR"
