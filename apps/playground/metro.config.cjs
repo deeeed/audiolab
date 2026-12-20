@@ -8,6 +8,7 @@ const withStorybook = require('@storybook/react-native/metro/withStorybook')
 
 const pakLib = require('../../packages/audio-studio/package.json')
 const pakUI = require('../../packages/audio-ui/package.json')
+const { withArtifactBlockList } = require('../../scripts/metro-artifact-blocklist.cjs')
 
 // Find the project and workspace directories
 const projectRoot = __dirname
@@ -52,8 +53,6 @@ const duplicatePackageBlocks = packageRoots.flatMap((pkgRoot) =>
 )
 
 const generatedPathBlocks = [
-    path.join(monorepoRoot, '.omx'),
-    path.join(projectRoot, '.agent'),
     path.join(projectRoot, 'ios', 'build'),
     path.join(projectRoot, 'ios', 'build-device'),
     path.join(projectRoot, 'ios', 'build-main-compare'),
@@ -132,7 +131,7 @@ config.resolver.nodeModulesPaths = [
 config.resolver = {
     ...config.resolver,
     extraNodeModules,
-    blockList,
+    blockList: withArtifactBlockList(blockList),
     sourceExts: [...config.resolver.sourceExts, 'cjs', 'mjs'],
     assetExts: [
         ...config.resolver.assetExts,
