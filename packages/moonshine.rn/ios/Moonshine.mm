@@ -1434,15 +1434,8 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
 
   addOption(@"return_audio_data", includeAudioData ? @"true" : @"false");
 
-  BOOL identifySpeakers = BoolFromValue(OptionValue(buffer, @"identify_speakers"));
-  if (identifySpeakers) {
+  if (BoolFromValue(OptionValue(buffer, @"identify_speakers"))) {
     CheckSpeakerModels(buffer);
-  }
-  // Moonshine 0.1 reuses its previous draft while streaming and keeps no timings for the reused words.
-  // `identifySpeakers` needs those timings too. An explicit `transcriberOptions` value wins.
-  if ((identifySpeakers || BoolFromValue(OptionValue(buffer, @"word_timestamps"))) &&
-      OptionValue(buffer, @"use_speculative_decoding") == nil) {
-    addOption(@"use_speculative_decoding", @"false");
   }
   return buffer;
 }

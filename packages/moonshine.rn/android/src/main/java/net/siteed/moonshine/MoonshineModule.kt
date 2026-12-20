@@ -862,7 +862,29 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
       }
     }
     options.add(TranscriberOption("return_audio_data", includeAudioData.toString()))
+    if (MoonshineOptionPolicy.identifiesSpeakers(options)) {
+      checkSpeakerModels(options)
+    }
     return options.toTypedArray()
+  }
+
+  // Moonshine loads the speech model before the speaker models, and leaks it if they fail.
+  // Load the speaker models on their own first, so a missing or damaged file leaks nothing.
+  private fun checkSpeakerModels(options: List<TranscriberOption>) {
+    val directory = MoonshineOptionPolicy.speakerModelDirectory(options)
+    val handle = MoonshineDirectJni.loadTranscriberFromFiles(
+      directory,
+      0,
+      arrayOf(
+        TranscriberOption("skip_transcription", "true"),
+        TranscriberOption("identify_speakers", "true"),
+        TranscriberOption("diarization_model_dir", directory)
+      )
+    )
+    check(handle >= 0) {
+      "Could not load the speaker models in $directory. Download them again."
+    }
+    MoonshineDirectJni.freeTranscriber(handle)
   }
 
   private fun buildWordsArray(words: List<WordTiming>): WritableArray {
