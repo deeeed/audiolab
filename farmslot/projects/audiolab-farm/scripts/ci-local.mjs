@@ -16,10 +16,11 @@ function run(args) {
 
 try {
   const git = (args) => execFileSync('/usr/bin/git', args, { encoding: 'utf8' });
-  const base = git(['merge-base', 'origin/main', 'HEAD']).trim();
+  // The gateway freezes the base for scoped checks, including stacked PRs.
+  const base = git(['merge-base', process.env.FARMSLOT_CI_BASE_REF || 'origin/main', 'HEAD']).trim();
   const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean);
-  const files = [...new Set([...git(['diff', '--name-only', '-z', base]).split('\0'), ...untracked].filter(Boolean))].sort((left, right) => left.localeCompare(right));
-  const inventory = [...git(['diff', '--name-only', '--diff-filter=ADR', '-z', base]).split('\0'), ...untracked];
+  const files = [...new Set([...git(['diff', '--name-only', '--no-renames', '-z', base]).split('\0'), ...untracked].filter(Boolean))].sort((left, right) => left.localeCompare(right));
+  const inventory = [...git(['diff', '--name-only', '--no-renames', '--diff-filter=AD', '-z', base]).split('\0'), ...untracked];
   const live = files.filter((file) => existsSync(file));
   const source = new Set(live.filter(isSource));
   const workspaces = ['packages/audio-studio', 'packages/moonshine.rn', 'packages/sherpa-onnx.rn'];
@@ -62,12 +63,12 @@ try {
     const result = spawnSync('/bin/bash', ['scripts/package-manifest.sh'], { stdio: ['ignore', 'inherit', 'inherit'] });
     if (result.status !== 0) throw new Error('Published package contents check failed');
   }
-  const recipeChanged = files.some((file) => file.startsWith('scripts/agentic/recipe/'));
+  const recipeChanged = files.some((file) => /^scripts\/agentic\/(recipe\/|cdp-bridge\.)/.test(file));
   if (recipeChanged) {
     const result = spawnSync(process.execPath, ['scripts/agentic/recipe/validate-all.mjs'], { stdio: ['ignore', 'inherit', 'inherit'] });
     if (result.status !== 0) throw new Error('Recipe protocol check failed');
     const tests = readdirSync('scripts/agentic/recipe').filter((name) => name.endsWith('.test.mjs')).map((name) => 'scripts/agentic/recipe/' + name);
-    if (existsSync('scripts/agentic/cdp-bridge.origin.test.mjs')) tests.push('scripts/agentic/cdp-bridge.origin.test.mjs');
+    tests.push(...['origin', 'device'].map((name) => `scripts/agentic/cdp-bridge.${name}.test.mjs`).filter((file) => existsSync(file)));
     if (tests.length) {
       const unit = spawnSync(process.execPath, ['--test', ...tests], { stdio: ['ignore', 'inherit', 'inherit'] });
       if (unit.status !== 0) throw new Error('Recipe adapter tests failed');

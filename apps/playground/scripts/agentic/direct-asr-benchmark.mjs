@@ -16,9 +16,9 @@ const REPORT_DIR = path.join(APP_ROOT, '.agent', 'reports')
 const MODEL_CACHE_DIR =
     process.env.BENCHMARK_MODEL_CACHE_DIR || path.join(APP_ROOT, '.agent', 'model-cache')
 const MOBILE_RECOMMENDATION_MODEL_IDS = Object.freeze([...readMobileRecommendationModelIds()])
-const PERPS_ECHOBRIDGE_CLIP_IDS = Object.freeze(['perps-controller-refactor-5m-echobridge-medium'])
-const MOBILE_RECOMMENDATION_PERPS_PRESET = Object.freeze({
-    clipIds: [...PERPS_ECHOBRIDGE_CLIP_IDS],
+const MEETING_ECHOBRIDGE_CLIP_IDS = Object.freeze(['private-meeting-5m-echobridge-medium'])
+const MOBILE_RECOMMENDATION_MEETING_PRESET = Object.freeze({
+    clipIds: [...MEETING_ECHOBRIDGE_CLIP_IDS],
     modelIds: [...MOBILE_RECOMMENDATION_MODEL_IDS],
 })
 const DEVICE = process.env.BENCHMARK_DEVICE || process.env.AGENTIC_DEVICE || ''
@@ -121,24 +121,24 @@ const PRESETS = {
         ],
         modelIds: ['moonshine-small-streaming-en', 'moonshine-medium-streaming-en'],
     },
-    'moonshine-echobridge-perps-5m': {
-        clipIds: PERPS_ECHOBRIDGE_CLIP_IDS,
+    'moonshine-echobridge-meeting-5m': {
+        clipIds: MEETING_ECHOBRIDGE_CLIP_IDS,
         modelIds: ['moonshine-small-streaming-en', 'moonshine-medium-streaming-en'],
     },
-    'sherpa-echobridge-perps-5m': {
-        clipIds: PERPS_ECHOBRIDGE_CLIP_IDS,
+    'sherpa-echobridge-meeting-5m': {
+        clipIds: MEETING_ECHOBRIDGE_CLIP_IDS,
         modelIds: ['sherpa-qwen3-asr-0.6b-int8'],
     },
-    'sherpa-whisper-echobridge-perps-5m': {
-        clipIds: PERPS_ECHOBRIDGE_CLIP_IDS,
+    'sherpa-whisper-echobridge-meeting-5m': {
+        clipIds: MEETING_ECHOBRIDGE_CLIP_IDS,
         modelIds: ['sherpa-whisper-small', 'sherpa-whisper-medium-int8'],
     },
-    'sherpa-whisper-fp32-echobridge-perps-5m': {
-        clipIds: PERPS_ECHOBRIDGE_CLIP_IDS,
+    'sherpa-whisper-fp32-echobridge-meeting-5m': {
+        clipIds: MEETING_ECHOBRIDGE_CLIP_IDS,
         modelIds: ['sherpa-whisper-medium'],
     },
-    'mobile-asr-recommendation-echobridge-perps-5m': MOBILE_RECOMMENDATION_PERPS_PRESET,
-    'moonshine-sherpa-echobridge-perps-5m': MOBILE_RECOMMENDATION_PERPS_PRESET,
+    'mobile-asr-recommendation-echobridge-meeting-5m': MOBILE_RECOMMENDATION_MEETING_PRESET,
+    'moonshine-sherpa-echobridge-meeting-5m': MOBILE_RECOMMENDATION_MEETING_PRESET,
 }
 
 const ALL_MODELS = [

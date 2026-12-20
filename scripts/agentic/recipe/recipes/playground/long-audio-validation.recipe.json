@@ -25,7 +25,7 @@
             {
               "operator": "contains",
               "field": "fileUri",
-              "value": "perps_controller_refactor_100m.opus"
+              "value": "private_meeting_100m.opus"
             }
           ]
         },

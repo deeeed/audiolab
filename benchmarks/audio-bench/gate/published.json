@@ -1,0 +1,39 @@
+{
+  "description": "Speaker turns from fresh runs of the two published results, and the published numbers they must reproduce.",
+  "published_in": "apps/sherpa-voice/benchmarks/results/2026-12-19-ami-diarization.json",
+  "cases": [
+    {
+      "id": "fluidaudio-0.15.6",
+      "metric": "der_collar025total_skipoverlap",
+      "published_percent": 9.009765751674303,
+      "tolerance_percent": 0.005,
+      "clips": [
+        "EN2002a",
+        "EN2002b",
+        "EN2002c",
+        "EN2002d",
+        "ES2004a",
+        "ES2004b",
+        "ES2004c",
+        "ES2004d",
+        "IS1009a",
+        "IS1009b",
+        "IS1009c",
+        "IS1009d",
+        "TS3003a",
+        "TS3003b",
+        "TS3003c",
+        "TS3003d"
+      ]
+    },
+    {
+      "id": "sherpa-2.0.2-titanet-small-4-speakers",
+      "metric": "der_collar025total_skipoverlap",
+      "published_percent": 9.37956208278774,
+      "tolerance_percent": 0.005,
+      "clips": [
+        "ES2004a"
+      ]
+    }
+  ]
+}

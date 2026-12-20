@@ -61,8 +61,8 @@ yarn diarization:verify-long-goal
 The physical iOS runner writes:
 
 ```text
-.agent/validation-logs/diarization/perps-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg.json
-.agent/validation-logs/diarization/perps-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg-pyannote-score.json
+.agent/validation-logs/diarization/meeting-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg.json
+.agent/validation-logs/diarization/meeting-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg-pyannote-score.json
 ```
 
 It also appends/replaces the iPhone 12 row in:

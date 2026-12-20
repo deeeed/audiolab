@@ -20,7 +20,7 @@
           "field": "status",
           "value": "pending"
         },
-        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.checkFileExists||!A.getLastResult){return {status:'error',error:'agentic bridge missing checkFileExists/getLastResult'};}return A.checkFileExists((function(){var d=(A.getDocumentDirectory&&A.getDocumentDirectory().documentDirectory)||'';return d+'validation/perps_controller_refactor_5m_16k_mono.wav';})());})())"
+        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.checkFileExists||!A.getLastResult){return {status:'error',error:'agentic bridge missing checkFileExists/getLastResult'};}return A.checkFileExists((function(){var d=(A.getDocumentDirectory&&A.getDocumentDirectory().documentDirectory)||'';return d+'validation/private_meeting_5m_16k_mono.wav';})());})())"
       },
       "wait-validation-file": {
         "action": "audiolab.query",
@@ -50,7 +50,7 @@
           "field": "status",
           "value": "pending"
         },
-        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.testLiveTranscriptionDiarizationReplay||!A.getLastResult){return {status:'error',error:'agentic bridge missing testLiveTranscriptionDiarizationReplay/getLastResult'};}return A.testLiveTranscriptionDiarizationReplay((function(){var d=(A.getDocumentDirectory&&A.getDocumentDirectory().documentDirectory)||'';return d+'validation/perps_controller_refactor_5m_16k_mono.wav';})(),{maxDurationMs:60000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-20m-mobile',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'});})())"
+        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.testLiveTranscriptionDiarizationReplay||!A.getLastResult){return {status:'error',error:'agentic bridge missing testLiveTranscriptionDiarizationReplay/getLastResult'};}return A.testLiveTranscriptionDiarizationReplay((function(){var d=(A.getDocumentDirectory&&A.getDocumentDirectory().documentDirectory)||'';return d+'validation/private_meeting_5m_16k_mono.wav';})(),{maxDurationMs:60000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-20m-mobile',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'});})())"
       },
       "assert-keeps-up": {
         "action": "audiolab.query",

@@ -34,7 +34,7 @@ UPSTREAM_JS_DIR="$SCRIPT_DIR/third_party/moonshine-js"
 
 echo -e "${BLUE}Setting up Moonshine upstream checkout (${MOONSHINE_VERSION} @ ${MOONSHINE_COMMIT})...${NC}"
 
-if [ ! -d "$UPSTREAM_DIR/.git" ]; then
+if [ ! -e "$UPSTREAM_DIR/.git" ]; then
   GIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout --filter=blob:none \
     https://github.com/moonshine-ai/moonshine "$UPSTREAM_DIR"
 fi

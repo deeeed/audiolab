@@ -94,10 +94,14 @@ meeting-transcript metric.
 
 | Diarizer on ES2004a              | Speaker mode    | Shared-ASR WER | Shared-ASR cpWER | Oracle-word cpWER |
 | -------------------------------- | --------------- | -------------: | ---------------: | ----------------: |
-| FluidAudio offline VBx           | automatic, 4/4  |         32.08% |       **39.15%** |        **28.21%** |
-| Sherpa + TitaNet small           | supplied 4, 4/4 |         32.08% |           41.06% |            29.28% |
-| Sherpa + ERes2Net, threshold 0.8 | automatic, 37/4 |         32.08% |           82.67% |            84.75% |
-| Sherpa + ERes2Net, threshold 0.5 | automatic, 68/4 |         32.08% |          126.29% |           136.82% |
+| FluidAudio offline VBx           | automatic, 4/4  |         32.08% |       **39.15%** |        **29.17%** |
+| Sherpa + TitaNet small           | supplied 4, 4/4 |         32.08% |           41.06% |            30.34% |
+| Sherpa + ERes2Net, threshold 0.8 | automatic, 37/4 |         32.08% |           82.67% |            84.24% |
+| Sherpa + ERes2Net, threshold 0.5 | automatic, 68/4 |         32.08% |          126.29% |           138.15% |
+
+The oracle-word column was corrected on 2026-12-20. The scorer had split AMI words
+with an apostrophe into several words, so "we're" counted as three. The two
+shared-ASR columns still have that error and need a rerun.
 
 Oracle-word cpWER assigns the official reference words to the predicted speaker
 segments. WER is zero by construction. This isolates speaker attribution from
