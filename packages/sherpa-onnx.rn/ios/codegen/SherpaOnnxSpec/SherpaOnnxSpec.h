@@ -432,15 +432,15 @@ namespace JS {
                 resolve:(RCTPromiseResolveBlock)resolve
                  reject:(RCTPromiseRejectBlock)reject;
 - (void)processDiarizationFile:(NSString *)filePath
-                   numClusters:(double)numClusters
-                     threshold:(double)threshold
+                   numClusters:(NSNumber *)numClusters
+                     threshold:(NSNumber *)threshold
                        resolve:(RCTPromiseResolveBlock)resolve
                         reject:(RCTPromiseRejectBlock)reject;
 - (void)processDiarizationFileWindow:(NSString *)filePath
                          startTimeMs:(double)startTimeMs
                           durationMs:(double)durationMs
-                         numClusters:(double)numClusters
-                           threshold:(double)threshold
+                         numClusters:(NSNumber *)numClusters
+                           threshold:(NSNumber *)threshold
                              resolve:(RCTPromiseResolveBlock)resolve
                               reject:(RCTPromiseRejectBlock)reject;
 - (void)releaseDiarization:(RCTPromiseResolveBlock)resolve

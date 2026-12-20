@@ -66,6 +66,8 @@ export function useAsr() {
 
     // File mode state
     const [processing, setProcessing] = useState(false)
+    const [progress, setProgress] = useState(0)
+    const abortRef = useRef<AbortController | null>(null)
     const [recognitionResult, setRecognitionResult] = useState<string | null>(
         null
     )
@@ -269,7 +271,10 @@ export function useAsr() {
             return
         }
         stopAllAudio()
+        const abort = new AbortController()
+        abortRef.current = abort
         setProcessing(true)
+        setProgress(0)
         setRecognitionResult(null)
         setError(null)
         try {
@@ -278,7 +283,11 @@ export function useAsr() {
                 : selectedAudio.localUri.startsWith('file://')
                   ? selectedAudio.localUri
                   : `file://${selectedAudio.localUri}`
-            const result = await ASR.recognizeFromFile(uri)
+            const result = await ASR.recognizeFromFile(uri, {
+                signal: abort.signal,
+                onProgress: setProgress,
+            })
+            if (abort.signal.aborted) return
             if (result.success) {
                 setRecognitionResult(result.text || '')
             } else {
@@ -292,6 +301,8 @@ export function useAsr() {
             setProcessing(false)
         }
     }
+
+    const handleCancelRecognition = () => abortRef.current?.abort()
 
     // --- Live mode handlers ---
 
@@ -422,6 +433,7 @@ export function useAsr() {
             initialized,
             loading,
             processing,
+            progress,
             error,
             recognitionResult,
             statusMessage,
@@ -440,6 +452,7 @@ export function useAsr() {
         initialized,
         loading,
         processing,
+        progress,
         error,
         recognitionResult,
         statusMessage,
@@ -552,6 +565,7 @@ export function useAsr() {
         error,
         statusMessage,
         processing,
+        progress,
         recognitionResult,
         loadedAudioFiles,
         selectedAudio,
@@ -583,6 +597,7 @@ export function useAsr() {
         handleSetMode,
         handleSelectAudio,
         handleRecognizeFromFile,
+        handleCancelRecognition,
         handleStartMic,
         handleStopMic,
         handleDemoStreaming,

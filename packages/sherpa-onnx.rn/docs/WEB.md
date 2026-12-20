@@ -22,6 +22,8 @@ public/wasm/
   sherpa-onnx-combined.js         # Module orchestrator
   sherpa-onnx-core.js             # Filesystem utilities
   sherpa-worker.js                # Web Worker for off-thread inference
+  sherpa-onnx-wasm-threaded.js    # Optional: the same engine with threads
+  sherpa-onnx-wasm-threaded.wasm  # Optional (~17 MB)
 ```
 
 **Feature JS modules** (one per feature you use):
@@ -270,6 +272,8 @@ The `files` map is `{ targetName: sourcePathInArchive }`.
 }
 ```
 
+`Diarization.init` fetches the speaker model from `embeddingModelFile` when that is an `http(s)` URL. Otherwise it uses `embedding.onnx` next to `segmentation.onnx`.
+
 Run `./scripts/download-web-models.sh` to fetch and extract all models, or `./scripts/download-web-models.sh tts` for a single feature.
 
 ### Changing Model Paths
@@ -384,10 +388,17 @@ You don't need all 10 features. To reduce deployment size and load time:
 
 ## Web-Specific Constraints
 
-- **Single-threaded WASM**: Each WASM instance is single-threaded (`numThreads: 1`). The web implementation sets this automatically.
-- **Web Worker offloading**: Batch operations (diarization, offline ASR, denoising) automatically use a Web Worker when available, keeping the UI responsive. If Workers are unavailable, inference falls back to the main thread silently. Streaming operations (live ASR, VAD, KWS) still run on the main thread.
+- **Threads**: diarization uses up to 4 threads when the page is cross-origin isolated and `sherpa-onnx-wasm-threaded.{js,wasm}` is in your WASM directory. Otherwise it uses one thread and gives the same result, about 2.5 times slower. A page is isolated when its server sends these two headers, and `crossOriginIsolated` in the console tells you:
+  ```
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  ```
+  Chrome and Firefox also accept `credentialless`, which is easier if you load files from other sites. Hosts that cannot send headers, such as GitHub Pages, run with one thread. All other features always use one.
+- **Web Worker offloading**: Diarization, speech recognition (files and live) and denoising run in a Web Worker, so the page stays responsive. There is no time limit on a run. If a worker cannot start, the same call runs on the main thread, and a console warning gives the reason. The page then freezes while audio is processed.
+- **Still on the main thread**: TTS, VAD, keyword spotting, audio tagging, language ID, speaker ID and punctuation. They work on short input, but a long TTS sentence does block the page.
+- **Cancel and progress**: `Diarization.processFile` and `ASR.recognizeFromFile` take `{ signal, onProgress }` as their last argument. Cancelling stops the worker; the next call starts a new one and reads the models from the browser cache.
 - **Memory**: The WASM binary uses `INITIAL_MEMORY=512MB` with `ALLOW_MEMORY_GROWTH=1`. This is browser memory, not a download. When a Web Worker is used, it loads its own WASM instance (separate memory).
-- **Model download on first visit**: Users download model files on their first visit. Consider showing progress indicators. Models are cached by the browser's HTTP cache.
+- **Model download on first visit**: Users download model files on their first visit. Consider showing progress indicators. The loader keeps them in IndexedDB, so a second visit does not download them again.
 - **Live microphone**: Uses the Web Audio API via `expo-audio-studio`. Audio data arrives as `Int16Array` (not base64 string like native). The library handles this automatically, but if you process raw audio yourself, be aware of the format difference.
 
 ---
@@ -399,7 +410,7 @@ If you need to rebuild the WASM binary (e.g., to update sherpa-onnx version or a
 ```bash
 # Prerequisites: Emscripten SDK
 git clone https://github.com/emscripten-core/emsdk.git
-cd emsdk && ./emsdk install 3.1.53 && ./emsdk activate 3.1.53
+cd emsdk && ./emsdk install 4.0.23 && ./emsdk activate 4.0.23
 source ./emsdk_env.sh
 
 # Build combined WASM

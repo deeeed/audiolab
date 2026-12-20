@@ -1,19 +1,33 @@
-import { loadCombinedWasm, detectWasmBasePath } from '../wasmLoader';
+import {
+  loadCombinedWasm,
+  detectWasmBasePath,
+  toAbsoluteUrl,
+} from '../wasmLoader';
 import { samplesToWav, fetchAndDecodeAudio } from '../audioUtils';
 import type { OfflineSpeechDenoiserInstance } from '../wasmTypes';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
-import { WasmWorkerManager } from '../workers/WasmWorkerManager';
+import {
+  type Constructor,
+  withDownloadProgress,
+  freeModelFiles,
+} from './mixinUtils';
+import {
+  WasmWorkerManager,
+  WorkerSlot,
+  warnWorkerFallback,
+} from '../workers/WasmWorkerManager';
 
 export function DenoisingMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
     public denoiser: OfflineSpeechDenoiserInstance | null = null;
-    public denoiserWorker: WasmWorkerManager | null = null;
+    public denoiserWorkers = new WorkerSlot();
 
     async initDenoiser(config: any): Promise<{
       success: boolean;
       sampleRate: number;
       error?: string;
     }> {
+      const workers = this.denoiserWorkers;
+      const checkCurrent = workers.beginInit('Denoiser');
       try {
         const debug = config?.debug ? 1 : 0;
         const modelDir = config?.modelDir
@@ -24,18 +38,23 @@ export function DenoisingMixin<TBase extends Constructor>(Base: TBase) {
         // Try worker path first for non-blocking inference
         if (WasmWorkerManager.shouldUse()) {
           try {
-            const mgr = new WasmWorkerManager('denoising');
-            const result = await mgr.init(detectWasmBasePath(), {
-              modelDir,
-              fetchBase,
-              debug,
-              modelFile: `${fetchBase}/gtcrn.onnx`,
-            });
-            this.denoiserWorker = mgr;
+            const result = await workers.load(
+              'denoising',
+              detectWasmBasePath(),
+              {
+                modelDir,
+                debug,
+                numThreads: 1,
+                modelFile: toAbsoluteUrl(`${fetchBase}/gtcrn.onnx`),
+              },
+              config?.onProgress
+            );
+            checkCurrent();
+            workers.useLoaded();
             console.log(`[Denoiser] Worker initialized: sampleRate=${result.sampleRate}`);
             return { success: true, sampleRate: result.sampleRate };
           } catch (e) {
-            console.warn('[Denoiser] Worker init failed, falling back to main thread:', e);
+            warnWorkerFallback('Denoiser', e);
           }
         }
 
@@ -63,10 +82,18 @@ export function DenoisingMixin<TBase extends Constructor>(Base: TBase) {
           })
         );
 
-        this.denoiser = window.SherpaOnnx.SpeechEnhancement.createDenoiser(
-          loadedModel,
-          { numThreads, debug }
-        );
+        try {
+          checkCurrent();
+          this.denoiser?.free();
+          this.denoiser = null;
+          this.denoiser = window.SherpaOnnx.SpeechEnhancement.createDenoiser(
+            loadedModel,
+            { numThreads, debug }
+          );
+        } finally {
+          freeModelFiles(loadedModel.modelDir);
+        }
+        workers.useMainThread();
 
         console.log(
           `[Denoiser] Initialized: sampleRate=${this.denoiser.sampleRate}`
@@ -92,7 +119,7 @@ export function DenoisingMixin<TBase extends Constructor>(Base: TBase) {
       durationMs: number;
       error?: string;
     }> {
-      if (!this.denoiser && !this.denoiserWorker) {
+      if (!this.denoiser && !this.denoiserWorkers.current) {
         return {
           success: false,
           outputPath: '',
@@ -109,11 +136,12 @@ export function DenoisingMixin<TBase extends Constructor>(Base: TBase) {
         let outputSamples: Float32Array;
         let outputSampleRate: number;
 
-        if (this.denoiserWorker) {
+        const worker = this.denoiserWorkers.current;
+        if (worker) {
           // Worker path — non-blocking inference
-          const result = await this.denoiserWorker.process(
+          const result = await worker.process(
             { samples, sampleRate },
-            [samples.buffer]
+            { transfer: [samples.buffer] }
           );
           outputSamples = new Float32Array(result.samples);
           outputSampleRate = result.sampleRate;
@@ -147,10 +175,7 @@ export function DenoisingMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async releaseDenoiser(): Promise<{ released: boolean }> {
-      if (this.denoiserWorker) {
-        await this.denoiserWorker.release();
-        this.denoiserWorker = null;
-      }
+      this.denoiserWorkers.release();
       if (this.denoiser) {
         try {
           this.denoiser.free();

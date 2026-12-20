@@ -1393,16 +1393,16 @@ RCT_EXPORT_METHOD(initDiarization:(JS::NativeSherpaOnnxSpec::SpecInitDiarization
 }
 
 RCT_EXPORT_METHOD(processDiarizationFile:(NSString *)filePath
-                  numClusters:(double)numClusters
-                  threshold:(double)threshold
+                  numClusters:(NSNumber *)numClusters
+                  threshold:(NSNumber *)threshold
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 {
     dispatch_async(diarizationSerialQueue(), ^{
         @try {
             NSDictionary *result = [self.diarizationHandler processDiarizationFile:filePath
-                                                                       numClusters:(int)numClusters
-                                                                         threshold:(float)threshold];
+                                                                       numClusters:numClusters
+                                                                         threshold:threshold];
             if ([result[@"success"] boolValue]) {
                 resolve(result);
             } else {
@@ -1417,8 +1417,8 @@ RCT_EXPORT_METHOD(processDiarizationFile:(NSString *)filePath
 RCT_EXPORT_METHOD(processDiarizationFileWindow:(NSString *)filePath
                   startTimeMs:(double)startTimeMs
                   durationMs:(double)durationMs
-                  numClusters:(double)numClusters
-                  threshold:(double)threshold
+                  numClusters:(NSNumber *)numClusters
+                  threshold:(NSNumber *)threshold
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 {
@@ -1427,8 +1427,8 @@ RCT_EXPORT_METHOD(processDiarizationFileWindow:(NSString *)filePath
             NSDictionary *result = [self.diarizationHandler processDiarizationFileWindow:filePath
                                                                             startTimeMs:startTimeMs
                                                                              durationMs:durationMs
-                                                                            numClusters:(int)numClusters
-                                                                              threshold:(float)threshold];
+                                                                            numClusters:numClusters
+                                                                              threshold:threshold];
             if ([result[@"success"] boolValue]) {
                 resolve(result);
             } else {

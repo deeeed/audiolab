@@ -1,8 +1,9 @@
+import { Platform } from 'react-native';
 /**
  * ASR Service for automatic speech recognition functionality
  */
 
-import type { ApiInterface } from '../types/api';
+import type { ApiInterface, FileProcessOptions } from '../types/api';
 import type {
   AsrModelConfig,
   AsrInitResult,
@@ -15,6 +16,7 @@ import { cleanFilePath } from '../utils/fileUtils';
  */
 export class AsrService {
   private initialized = false;
+  private lastInit = 0;
   private api: ApiInterface;
 
   constructor(api: ApiInterface) {
@@ -27,11 +29,15 @@ export class AsrService {
    * @returns Promise resolving to initialization result
    */
   public async initialize(config: AsrModelConfig): Promise<AsrInitResult> {
+    const init = ++this.lastInit;
     try {
-      // First validate library
-      const validation = await this.api.validateLibraryLoaded();
-      if (!validation.loaded) {
-        throw new Error(`Library validation failed: ${validation.status}`);
+      // On web this would load the WASM on the page, while recognition runs in
+      // a worker with its own copy. initAsr reports a failed load there.
+      if (Platform.OS !== 'web') {
+        const validation = await this.api.validateLibraryLoaded();
+        if (!validation.loaded) {
+          throw new Error(`Library validation failed: ${validation.status}`);
+        }
       }
 
       const cleanedConfig = {
@@ -41,10 +47,11 @@ export class AsrService {
       // Note: passing a streaming-only model with streaming: false will produce
       // a cryptic native error. See AsrModelConfig.streaming JSDoc for compatible types.
       const result = await this.api.initAsr(cleanedConfig);
-      this.initialized = result.success;
+      // A newer call may have replaced this one, and decides instead.
+      if (init === this.lastInit) this.initialized = result.success;
       return result;
     } catch (error) {
-      this.initialized = false;
+      if (init === this.lastInit) this.initialized = false;
       throw error;
     }
   }
@@ -69,16 +76,18 @@ export class AsrService {
   /**
    * Recognize speech from an audio file
    * @param filePath Path to the audio file
+   * @param options Progress and cancellation. Web only.
    * @returns Promise resolving to recognition result
    */
   public async recognizeFromFile(
-    filePath: string
+    filePath: string,
+    options?: FileProcessOptions
   ): Promise<AsrRecognizeResult> {
     if (!this.initialized) {
       throw new Error('ASR is not initialized. Call initialize() first.');
     }
 
-    return this.api.recognizeFromFile(cleanFilePath(filePath));
+    return this.api.recognizeFromFile(cleanFilePath(filePath), options);
   }
 
   /**

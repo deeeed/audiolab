@@ -520,6 +520,7 @@ export async function runBenchmarkFile(
     modelId: string,
     audioUri: string,
     onStatus?: (message: string) => void,
+    signal?: AbortSignal,
 ): Promise<BenchmarkFileRunResult> {
     const model = getAsrBenchmarkModel(modelId)
     if (!model) {
@@ -527,11 +528,11 @@ export async function runBenchmarkFile(
     }
 
     if (model.engine === 'moonshine') {
-        return transcribeMoonshineFile(modelId, audioUri, onStatus)
+        return transcribeMoonshineFile(modelId, audioUri, onStatus, signal)
     }
 
     if (model.engine === 'sherpa') {
-        return transcribeSherpaFile(modelId, audioUri, onStatus)
+        return transcribeSherpaFile(modelId, audioUri, onStatus, signal)
     }
 
     const initStartedAt = Date.now()
@@ -555,6 +556,7 @@ export async function transcribeSherpaFile(
     modelId: string,
     audioUri: string,
     onStatus?: (message: string) => void,
+    signal?: AbortSignal,
 ): Promise<BenchmarkFileRunResult> {
     const model = getAsrBenchmarkModel(modelId)
     if (!model?.sherpa) {
@@ -608,7 +610,7 @@ export async function transcribeSherpaFile(
             }
         }
 
-        const result = await SherpaASR.recognizeFromFile(audioUri)
+        const result = await SherpaASR.recognizeFromFile(audioUri, { signal })
         const recognizeMs = Date.now() - recognizeStartedAt
         if (!result.success) {
             throw new Error(result.error ?? `Sherpa recognition failed for ${modelId}`)
@@ -628,6 +630,7 @@ export async function transcribeMoonshineFile(
     modelId: string,
     audioUri: string,
     onStatus?: (message: string) => void,
+    signal?: AbortSignal,
 ): Promise<BenchmarkFileRunResult> {
     const model = getAsrBenchmarkModel(modelId)
     if (!model?.moonshine) {
@@ -637,12 +640,19 @@ export async function transcribeMoonshineFile(
     const initStartedAt = Date.now()
     const { transcriber } = await createMoonshineBenchmarkTranscriber(modelId, onStatus)
     const initMs = Date.now() - initStartedAt
+    const stopProgress = transcriber.addListener((event) => {
+        if (event.type === 'transcriptionProgress') {
+            onStatus?.(`Transcribing: ${Math.round((event.progress ?? 0) * 100)}%`)
+        }
+    })
     try {
         const recognizeStartedAt = Date.now()
         const wav = await readMonoPcm16Wav(audioUri)
         const result = await transcriber.transcribe({
             input: wav.samples,
+            progress: { intervalMs: 1000 },
             sampleRate: wav.sampleRate,
+            signal,
         })
         const recognizeMs = Date.now() - recognizeStartedAt
 
@@ -652,6 +662,7 @@ export async function transcribeMoonshineFile(
             transcript: result.text.trim(),
         }
     } finally {
+        stopProgress()
         await safeReleaseMoonshineTranscriber(transcriber)
     }
 }

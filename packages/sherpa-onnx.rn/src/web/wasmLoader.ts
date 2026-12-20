@@ -28,7 +28,7 @@ const DEFAULT_WASM_CDN =
 export interface SherpaOnnxConfig {
   /** Base URL for WASM runtime files (JS glue + .wasm binary + feature modules).
    *  Must end with '/'. Can be a local path or remote URL (e.g. CDN, HuggingFace).
-   *  If not set, auto-detects from the Expo bundle script tag or falls back to jsDelivr CDN. */
+   *  If not set, the files come from the jsDelivr CDN. */
   wasmBasePath?: string;
   /** Set to false to disable Web Workers for inference (useful for debugging). Default: true. */
   useWorker?: boolean;
@@ -71,25 +71,16 @@ export interface WasmLoadOptions {
   onProgress?: (event: WasmLoadProgressEvent) => void;
 }
 
-/** Detect the WASM base path from global config, Expo bundle script tag, or CDN. */
+/** The WASM base path: what the app configured, or the CDN. */
 export function detectWasmBasePath(): string {
-  // 1. Explicit config takes priority
-  if (_globalConfig.wasmBasePath) return _globalConfig.wasmBasePath;
-  // 2. Auto-detect from Expo bundle (local dev / production with local wasm files)
-  if (typeof document !== 'undefined') {
-    const scriptEl = document.querySelector<HTMLScriptElement>(
-      'script[src*="_expo/static"]'
-    );
-    if (scriptEl?.src) {
-      try {
-        const url = new URL(scriptEl.src);
-        const idx = url.pathname.indexOf('_expo/static');
-        if (idx > 0) return url.pathname.substring(0, idx) + 'wasm/';
-      } catch { /* fall through */ }
-    }
-  }
-  // 3. Default to CDN — works zero-config for external consumers
-  return DEFAULT_WASM_CDN;
+  return _globalConfig.wasmBasePath || DEFAULT_WASM_CDN;
+}
+
+/** Resolve a URL against the page. Workers started from a blob: URL need this. */
+export function toAbsoluteUrl(url: string): string {
+  return typeof document === 'undefined'
+    ? url
+    : new URL(url, document.baseURI).href;
 }
 
 let _legacyLoaded = false;

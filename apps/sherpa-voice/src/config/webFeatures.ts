@@ -271,6 +271,14 @@ const WEB_FEATURE_MODULE_FILES: Record<WebFeatureKey, string> = {
 };
 
 /**
+ * Speaker model for diarization on web: the CAM++ export that phones download
+ * from the sherpa-onnx releases. The speakerId host still has the export from
+ * before November 2026, which gives other embeddings and more speaker errors.
+ */
+export const WEB_DIARIZATION_EMBEDDING_MODEL =
+  'https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx';
+
+/**
  * Map from feature key to the WASM JS module path.
  * @deprecated Use getEnabledModulePaths() which applies the correct base path.
  */

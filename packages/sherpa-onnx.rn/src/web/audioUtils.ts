@@ -130,9 +130,10 @@ export function decodeWav(
  * Tries WAV decoding first, falls back to AudioContext.decodeAudioData.
  */
 export async function fetchAndDecodeAudio(
-  url: string
+  url: string,
+  signal?: AbortSignal
 ): Promise<{ samples: Float32Array; sampleRate: number }> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   const buffer = await response.arrayBuffer();
 
   // Try WAV decoding first (faster, no async overhead)
@@ -155,4 +156,26 @@ export async function fetchAndDecodeAudio(
   const sampleRate = audioBuffer.sampleRate;
   ctx.close();
   return { samples: new Float32Array(samples), sampleRate };
+}
+
+/** Convert mono samples to another sample rate. */
+export async function resampleAudio(
+  samples: Float32Array,
+  fromRate: number,
+  toRate: number
+): Promise<Float32Array> {
+  if (fromRate === toRate || samples.length === 0) return samples;
+  const context = new OfflineAudioContext(
+    1,
+    Math.ceil((samples.length * toRate) / fromRate),
+    toRate
+  );
+  const buffer = context.createBuffer(1, samples.length, fromRate);
+  buffer.getChannelData(0).set(samples);
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.start();
+  const resampled = await context.startRendering();
+  return resampled.getChannelData(0).slice();
 }

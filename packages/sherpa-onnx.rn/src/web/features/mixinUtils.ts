@@ -48,3 +48,11 @@ export async function withDownloadProgress<T>(
     }
   }
 }
+
+/**
+ * Delete the model files an engine was created from. The engine holds its own
+ * copy, and every load writes to a new directory, so they would pile up.
+ */
+export function freeModelFiles(modelDir: string): void {
+  window.SherpaOnnx.FileSystem.removePath(modelDir);
+}

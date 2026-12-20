@@ -26,8 +26,6 @@ try {
 }
 
 const DEFAULT_WEB_MODEL_CDN = 'https://download.moonshine.ai/model/';
-const DEFAULT_ORT_WASM_CDN =
-  `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ONNX_RUNTIME_WEB_VERSION}/dist/`;
 
 export interface MoonshineWebConfig {
   modelAssetBasePath?: string;
@@ -56,10 +54,16 @@ export function detectMoonshineWebAssetBasePath(): string {
 }
 
 export function detectMoonshineOnnxRuntimeWasmBasePath(): string {
-  if (config.onnxRuntimeWasmBasePath) {
-    return ensureTrailingSlash(config.onnxRuntimeWasmBasePath);
-  }
-  return DEFAULT_ORT_WASM_CDN;
+  return getOnnxRuntimeWasmBasePath();
+}
+
+/** Where the onnxruntime-web files are. `version` picks the CDN copy. */
+export function getOnnxRuntimeWasmBasePath(
+  version: string = ONNX_RUNTIME_WEB_VERSION
+): string {
+  return config.onnxRuntimeWasmBasePath
+    ? ensureTrailingSlash(config.onnxRuntimeWasmBasePath)
+    : `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/`;
 }
 
 export function normalizeMoonshineWebModelArch(
@@ -101,12 +105,16 @@ export function resolveMoonshineWebModelBasePath(
   candidatePath: string | undefined,
   modelArch: 'tiny' | 'base'
 ): string {
+  const assetBasePath = detectMoonshineWebAssetBasePath();
   if (candidatePath?.trim()) {
-    return candidatePath.endsWith('/quantized')
+    const path = candidatePath.endsWith('/quantized')
       ? candidatePath.slice(0, -'/quantized'.length)
       : trimTrailingSlashes(candidatePath);
+    if (/^([a-z][a-z\d+.-]*:|\/)/i.test(path)) return path;
+    return assetBasePath.endsWith('/model/')
+      ? `${assetBasePath}${path.replace(/^model\//, '')}`
+      : `${assetBasePath}${path}`;
   }
-  const assetBasePath = detectMoonshineWebAssetBasePath();
   return assetBasePath.endsWith('/model/')
     ? `${assetBasePath}${modelArch}`
     : `${assetBasePath}model/${modelArch}`;

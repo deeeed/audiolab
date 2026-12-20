@@ -20,6 +20,7 @@ import net.siteed.sherpaonnx.SherpaOnnxImpl
 import net.siteed.sherpaonnx.utils.AssetUtils
 import net.siteed.sherpaonnx.utils.AudioExtractor
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.Executors
 import java.lang.Integer
 import kotlin.math.max
@@ -29,8 +30,59 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
     private val executor = Executors.newSingleThreadExecutor()
     private var sd: OfflineSpeakerDiarization? = null
 
+    // What the caller passed to init. Null means they left it to the library.
+    private var initNumClusters: Int? = null
+    private var initThreshold: Float? = null
+    private var modelHasLengthRule = false
+
     companion object {
         private const val TAG = "SherpaOnnxDiarization"
+        private const val DEFAULT_CLUSTERING_THRESHOLD = 0.5f
+
+        /** Part of the model name, which is in the metadata at the end of the file. */
+        private const val LENGTH_RULE_MODEL = "campplus_sv_en_voxceleb"
+        private const val METADATA_SEARCH_BYTES = 64 * 1024
+
+        /** Same as automaticThreshold() in src/utils/clustering.ts. */
+        private fun automaticThreshold(minutes: Double): Double = when {
+            minutes <= 5 -> 0.70
+            minutes <= 10 -> 0.70 + (minutes - 5) * 0.044
+            minutes <= 15 -> 0.92 + (minutes - 10) * 0.012
+            else -> 0.98
+        }
+
+        private fun hasLengthRule(embeddingModel: File): Boolean =
+            RandomAccessFile(embeddingModel, "r").use { file ->
+                file.seek(max(0L, file.length() - METADATA_SEARCH_BYTES))
+                val tail = ByteArray((file.length() - file.filePointer).toInt())
+                file.readFully(tail)
+                String(tail, Charsets.ISO_8859_1).contains(LENGTH_RULE_MODEL)
+            }
+    }
+
+    /**
+     * Same as resolveClustering() in src/utils/clustering.ts: what the call
+     * passes wins over the init config, and a threshold is used as given.
+     * [minutes] is the length of the audio actually processed.
+     */
+    private fun resolveClustering(numClusters: Double?, threshold: Double?, minutes: Double): FastClusteringConfig {
+        val count = (numClusters?.toInt() ?: initNumClusters)?.takeIf { it > 0 } ?: -1
+        val defaultThreshold = if (count == -1 && modelHasLengthRule) {
+            automaticThreshold(minutes).toFloat()
+        } else {
+            DEFAULT_CLUSTERING_THRESHOLD
+        }
+        val clustering = FastClusteringConfig(
+            numClusters = count,
+            threshold = threshold?.toFloat() ?: initThreshold ?: defaultThreshold,
+        )
+        Log.i(TAG, "Clustering ${minutes * 60}s of audio: numClusters=${clustering.numClusters} threshold=${clustering.threshold}")
+        return clustering
+    }
+
+    private fun applyClustering(numClusters: Double?, threshold: Double?, sampleCount: Int, sampleRate: Int) {
+        val minutes = sampleCount.toDouble() / sampleRate / 60
+        sd!!.setConfig(sd!!.config.copy(clustering = resolveClustering(numClusters, threshold, minutes)))
     }
 
     fun initDiarization(config: ReadableMap, promise: Promise) {
@@ -50,8 +102,8 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
                 val provider = config.getString("provider") ?: "cpu"
                 val minDurationOn = if (config.hasKey("minDurationOn")) config.getDouble("minDurationOn").toFloat() else 0.3f
                 val minDurationOff = if (config.hasKey("minDurationOff")) config.getDouble("minDurationOff").toFloat() else 0.5f
-                val numClusters = if (config.hasKey("numClusters")) config.getInt("numClusters") else -1
-                val threshold = if (config.hasKey("threshold")) config.getDouble("threshold").toFloat() else 0.5f
+                initNumClusters = if (config.hasKey("numClusters") && !config.isNull("numClusters")) config.getInt("numClusters") else null
+                initThreshold = if (config.hasKey("threshold") && !config.isNull("threshold")) config.getDouble("threshold").toFloat() else null
 
                 val requestedSegmentationModelFile = if (config.hasKey("segmentationModelFile") && !config.isNull("segmentationModelFile")) {
                     AssetUtils.cleanFilePath(config.getString("segmentationModelFile") ?: "")
@@ -88,12 +140,12 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
                         debug = debug,
                         provider = provider,
                     ),
-                    clustering = FastClusteringConfig(numClusters = numClusters, threshold = threshold),
                     minDurationOn = minDurationOn,
                     minDurationOff = minDurationOff,
                 )
 
                 sd = OfflineSpeakerDiarization(config = diarizationConfig)
+                modelHasLengthRule = hasLengthRule(File(embeddingModelFile))
 
                 val sampleRate = sd!!.sampleRate()
                 Log.i(TAG, "Diarization initialized, sampleRate=$sampleRate")
@@ -118,7 +170,7 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
         }
     }
 
-    fun processDiarizationFile(filePath: String, numClusters: Int, threshold: Float, promise: Promise) {
+    fun processDiarizationFile(filePath: String, numClusters: Double?, threshold: Double?, promise: Promise) {
         executor.execute {
             try {
                 if (sd == null) throw Exception("Diarization is not initialized")
@@ -144,13 +196,7 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
                 )
                 logMemorySnapshot("after-audio-extract")
 
-                // Update clustering config if non-default values passed
-                if (numClusters != -1 || threshold != 0.5f) {
-                    val updatedConfig = sd!!.config.copy(
-                        clustering = FastClusteringConfig(numClusters = numClusters, threshold = threshold)
-                    )
-                    sd!!.setConfig(updatedConfig)
-                }
+                applyClustering(numClusters, threshold, audioData.samples.size, audioData.sampleRate)
 
                 val startTime = System.currentTimeMillis()
                 var lastProgressBucket = -1
@@ -219,8 +265,8 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
         filePath: String,
         startTimeMs: Double,
         durationMs: Double,
-        numClusters: Int,
-        threshold: Float,
+        numClusters: Double?,
+        threshold: Double?,
         promise: Promise
     ) {
         executor.execute {
@@ -254,26 +300,13 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
                 )
                 logMemorySnapshot("window-after-audio-extract")
 
-                val shouldOverrideClustering = numClusters != -1 || threshold != 0.5f
-                val previousConfig = sd!!.config
-                if (shouldOverrideClustering) {
-                    val updatedConfig = previousConfig.copy(
-                        clustering = FastClusteringConfig(numClusters = numClusters, threshold = threshold)
-                    )
-                    sd!!.setConfig(updatedConfig)
-                }
+                applyClustering(numClusters, threshold, audioData.samples.size, audioData.sampleRate)
 
                 val startedAt = System.currentTimeMillis()
-                val segments = try {
-                    sd!!.processWithCallback(
-                        samples = audioData.samples,
-                        callback = OfflineSpeakerDiarizationCallback { _, _, _ -> Integer.valueOf(0) },
-                    )
-                } finally {
-                    if (shouldOverrideClustering) {
-                        sd!!.setConfig(previousConfig)
-                    }
-                }
+                val segments = sd!!.processWithCallback(
+                    samples = audioData.samples,
+                    callback = OfflineSpeakerDiarizationCallback { _, _, _ -> Integer.valueOf(0) },
+                )
                 val processDurationMs = System.currentTimeMillis() - startedAt
                 val offsetSeconds = startTimeMs / 1000.0
 

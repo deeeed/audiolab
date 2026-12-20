@@ -761,6 +761,7 @@ export default function DiarizationScreen() {
     initialized,
     loading,
     processing,
+    progress,
     error,
     statusMessage,
     selectedSegModelId,
@@ -784,6 +785,7 @@ export default function DiarizationScreen() {
     handleRelease,
     handleSelectAudio,
     handleProcessFile,
+    handleCancel,
   } = useDiarization();
 
   const totalDuration = useMemo(() => {
@@ -853,11 +855,12 @@ export default function DiarizationScreen() {
           />
         </ConfigRow>
 
-        <ConfigRow label="Cluster Threshold:">
+        <ConfigRow label="Cluster Threshold (0 = auto):">
           <NumberInput
+            testID="diar-threshold-input"
             keyboardType="decimal-pad"
             value={threshold}
-            onNumber={(f) => { if (f > 0 && f <= 1) setThreshold(f); }}
+            onNumber={(f) => { if (f >= 0 && f <= 1) setThreshold(f); }}
           />
         </ConfigRow>
       </Section>
@@ -988,8 +991,12 @@ export default function DiarizationScreen() {
                 <View style={{ alignItems: 'center', padding: 20 }}>
                   <ActivityIndicator size="large" color={theme.colors.primary} />
                   <Text variant="bodyMedium" style={{ marginTop: 10, color: theme.colors.onSurface }}>
-                    Running diarization...
+                    Running diarization...{progress > 0 ? ` ${Math.round(progress * 100)}%` : ''}
                   </Text>
+                  {/* Native runs cannot be interrupted. */}
+                  {Platform.OS === 'web' && (
+                    <ThemedButton testID="diar-cancel-btn" label="Cancel" variant="secondary" onPress={handleCancel} compact />
+                  )}
                 </View>
               ) : (
                 <>

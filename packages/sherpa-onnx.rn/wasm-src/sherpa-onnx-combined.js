@@ -109,6 +109,10 @@
   
   // Call ready callback if defined
   const notifyReady = function() {
+    // The scripts can finish before the runtime starts. The core script's
+    // onRuntimeInitialized hook brings us back here once it has.
+    if (modulesLoaded && global.Module && !global.Module.calledRun) return;
+
     if (global.onSherpaOnnxReady) {
       console.log("Calling onSherpaOnnxReady callback");
       console.log("Sherpa-ONNX modules loaded, checking FS availability:",
@@ -269,7 +273,7 @@
       initialize();
     };
     
-    // Also start loading anyway in case the event was missed
-    setTimeout(initialize, 1000);
+    // The core script is what reports that event, so start loading now.
+    initialize();
   }
 })(typeof window !== 'undefined' ? window : global); 

@@ -323,16 +323,34 @@ native bridge stay in sync.
 ### Web
 
 The web backend is package-owned and does not depend on the published
-`@moonshine-ai/moonshine-js` runtime bundle. It uses `onnxruntime-web`, so
-`window.ort` must be available before creating a transcriber.
+`@moonshine-ai/moonshine-js` runtime bundle. It needs no setup: the first
+transcriber loads `onnxruntime-web` from jsDelivr and the model from
+`https://download.moonshine.ai/model/`. The browser keeps the model files, so a
+second visit does not download them again.
 
-A minimal browser setup can load ORT from a CDN before your app bundle:
+```ts
+import Moonshine from '@siteed/moonshine.rn';
 
-```html
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.1/dist/ort.min.js"></script>
+const transcriber = await Moonshine.createTranscriberFromFiles({
+  modelArch: 'tiny',
+  modelPath: 'model/tiny',
+});
+const { text } = await transcriber.transcribe({
+  input: samples, // mono Float32Array at 16 kHz
+  sampleRate: 16000,
+});
+await transcriber.release();
 ```
 
-Then configure Moonshine if you want to self-host model or wasm assets:
+Models run in a Web Worker, so the page stays responsive. If the worker cannot
+start, for example because a Content Security Policy blocks `blob:` workers,
+they run on the main thread and a console warning gives the reason. To allow
+the worker, add `worker-src blob:` to the policy.
+
+`transcribe()` takes a `signal` to cancel and `progress: { intervalMs }` to
+send `transcriptionProgress` events to the transcriber's listeners.
+
+Configure Moonshine if you want to self-host model or wasm assets:
 
 ```ts
 import Moonshine, { configureMoonshineWeb } from '@siteed/moonshine.rn';
@@ -340,7 +358,7 @@ import Moonshine, { configureMoonshineWeb } from '@siteed/moonshine.rn';
 configureMoonshineWeb({
   // Defaults to https://download.moonshine.ai/model/
   modelAssetBasePath: 'https://cdn.example.com/moonshine/',
-  // Defaults to the jsDelivr onnxruntime-web dist path for this package.
+  // A copy of the onnxruntime-web `dist` folder. Defaults to jsDelivr.
   onnxRuntimeWasmBasePath: 'https://cdn.example.com/onnxruntime-web/',
 });
 

@@ -1,22 +1,25 @@
 /**
  * sherpa-worker.js
  *
- * Generic Web Worker for offloading WASM inference (diarization, denoising,
- * offline ASR) off the main thread.  Loaded at runtime via a bootstrap
- * blob worker that calls importScripts(wasmBasePath + 'sherpa-worker.js').
+ * Runs the WASM inference of one feature (diarization, denoising, speech
+ * recognition) off the main thread. WasmWorkerManager.ts starts one of these
+ * per feature from a blob worker that calls
+ * importScripts(wasmBasePath + 'sherpa-worker.js'), and stops it by
+ * terminating it. Every URL it receives must be absolute.
  *
  * Message protocol:
  *   Main -> Worker:
  *     { type: 'init',    feature, wasmBasePath, config }
- *     { type: 'process', feature, requestId, payload }
- *     { type: 'release', feature }
+ *     { type: 'process', requestId, payload }
+ *     { type: 'cancel',  requestId }   (asr-online only)
  *
  *   Worker -> Main:
- *     { type: 'init-complete', feature, result }
- *     { type: 'init-error',   feature, error }
- *     { type: 'result',       feature, requestId, result }
- *     { type: 'process-error',feature, requestId, error }
- *     { type: 'released',     feature }
+ *     { type: 'download-progress', info }
+ *     { type: 'init-complete', result }
+ *     { type: 'init-error',    error, startFailed }
+ *     { type: 'progress',      requestId, progress }
+ *     { type: 'result',        requestId, result }
+ *     { type: 'process-error', requestId, error, fatal }
  */
 
 // Fix IIFE global binding: feature JS files use
@@ -25,81 +28,93 @@
 // receives `undefined`.  Aliasing self.window = self makes them use `self`.
 self.window = self;
 
-let wasmReady = false;
 let wasmBasePath = '';
-const instances = {}; // { featureName: featureInstance }
+let feature = '';
+let instance = null; // the feature's engine, created by init
+let threads = 1; // per model
+const running = new Set(); // ids of requests that nobody cancelled
+
+// The threaded build has a pool for two models with this many threads each.
+const MAX_THREADS = 4;
 
 // ---------------------------------------------------------------------------
 // WASM bootstrap (once, on first init)
 // ---------------------------------------------------------------------------
 async function ensureWasm(basePath) {
-  if (wasmReady) return;
   wasmBasePath = basePath;
 
-  // The worker always runs from a blob: URL (bootstrap pattern), so Emscripten
-  // can't resolve relative paths like "sherpa-onnx-wasm-combined.wasm".
-  // Set locateFile so all file references use the absolute base path.
-  self.Module = self.Module || {};
-  self.Module.locateFile = function (file) {
-    return basePath + file;
-  };
-
-  importScripts(basePath + 'sherpa-onnx-wasm-combined.js');
-
-  // Wait for Emscripten runtime to initialise
-  await new Promise(function (resolve) {
-    if (self.Module && self.Module.calledRun) {
-      resolve();
-      return;
+  // Only diarization uses threads: it is slow, and its result stays the same.
+  // Speech recognition is fast already, and threads change its text a little.
+  // They need a cross-origin isolated page and the threaded build, which is a
+  // separate file that a deployment may leave out.
+  var loaded = false;
+  if (feature === 'diarization' && self.crossOriginIsolated) {
+    try {
+      // Once its script has run, the other build can't load in this worker any
+      // more, so check the second file first.
+      var name = 'sherpa-onnx-wasm-threaded';
+      var wasm = await fetch(basePath + name + '.wasm', { method: 'HEAD' });
+      if (!wasm.ok || /html/.test(wasm.headers.get('content-type'))) {
+        throw new Error(wasm.url + ' is missing');
+      }
+      await loadRuntime(name);
+      loaded = true;
+      threads = Math.min(MAX_THREADS, navigator.hardwareConcurrency || 1);
+    } catch (err) {
+      console.warn(
+        '[sherpa-onnx] The threaded build did not load, so one thread is used: ' +
+          (err.message || err)
+      );
     }
-    if (self.Module) {
-      var prev = self.Module.onRuntimeInitialized;
-      self.Module.onRuntimeInitialized = function () {
-        if (prev) prev();
-        resolve();
-      };
-    } else {
-      // Poll as a last resort
-      var poll = setInterval(function () {
-        if (self.Module && self.Module.calledRun) {
-          clearInterval(poll);
-          resolve();
-        }
-      }, 50);
-    }
-  });
+  }
+  if (!loaded) await loadRuntime('sherpa-onnx-wasm-combined');
 
   importScripts(basePath + 'sherpa-onnx-core.js');
-  wasmReady = true;
+  self.SherpaOnnx.onDownloadProgress = function (info) {
+    self.postMessage({ type: 'download-progress', info: info });
+  };
 }
 
-// ---------------------------------------------------------------------------
-// Feature script loader (idempotent per script name)
-// ---------------------------------------------------------------------------
-var loadedScripts = {};
-function ensureScript(name) {
-  if (loadedScripts[name]) return;
+async function loadRuntime(name) {
+  var scriptUrl = wasmBasePath + name + '.js';
+  // onAbort fires when the .wasm file is missing or does not compile.
+  await new Promise(function (resolve, reject) {
+    self.Module = {
+      // This worker runs from a blob: URL, so Emscripten can't resolve its
+      // files by itself.
+      locateFile: function () {
+        return wasmBasePath + name + '.wasm';
+      },
+      // The script of the thread workers. A blob also works from a CDN.
+      mainScriptUrlOrBlob: new Blob(
+        ['importScripts(' + JSON.stringify(scriptUrl) + ');'],
+        { type: 'text/javascript' }
+      ),
+      onRuntimeInitialized: resolve,
+      onAbort: function (reason) {
+        reject(new Error('WASM runtime failed to load: ' + reason));
+      },
+    };
+    importScripts(scriptUrl);
+  });
+}
+
+function loadScript(name) {
   importScripts(wasmBasePath + name);
-  loadedScripts[name] = true;
 }
 
 // ---------------------------------------------------------------------------
 // Emscripten FS helpers
 // ---------------------------------------------------------------------------
-function ensureDir(dir) {
-  try {
-    if (!self.Module.FS.analyzePath(dir).exists) {
-      self.Module.FS.mkdir(dir);
-    }
-  } catch (_) {
-    // already exists
-  }
-}
-
 async function loadFileToFS(url, fsPath, debug) {
   var result = await self.SherpaOnnx.FileSystem.safeLoadFile(url, fsPath, debug);
   if (!result) throw new Error('Failed to load file: ' + url);
   return result.path;
+}
+
+// The engine holds its own copy of the models once it exists.
+function freeModelFiles(modelDir) {
+  self.SherpaOnnx.FileSystem.removePath(modelDir);
 }
 
 // ---------------------------------------------------------------------------
@@ -109,162 +124,170 @@ var handlers = {
   // ---- Diarization --------------------------------------------------------
   diarization: {
     async init(config) {
-      ensureScript('sherpa-onnx-speaker.js');
-      var debug = config.debug ? 1 : 0;
-      var modelDir = config.modelDir || '/wasm/speakers';
-      var fetchBase = config.fetchBase || modelDir;
-
+      loadScript('sherpa-onnx-speaker.js');
       var loadedModel = await self.SherpaOnnx.SpeakerDiarization.loadModel({
-        segmentation: config.segmentationFile || (fetchBase + '/segmentation.onnx'),
-        embedding: config.embeddingFile || (fetchBase + '/embedding.onnx'),
-        modelDir: modelDir,
-        debug: debug,
+        segmentation: config.segmentationFile,
+        embedding: config.embeddingFile,
+        modelDir: config.modelDir,
+        debug: config.debug,
       });
-
-      instances.diarization = self.SherpaOnnx.SpeakerDiarization.createDiarization(
+      instance = self.SherpaOnnx.SpeakerDiarization.createDiarization(
         loadedModel,
         {
-          numClusters: config.numClusters != null ? config.numClusters : -1,
-          threshold: config.threshold != null ? config.threshold : 0.5,
           minDurationOn: config.minDurationOn,
           minDurationOff: config.minDurationOff,
-          numThreads: 1,
-          debug: debug,
+          numThreads: threads,
+          debug: config.debug,
         }
       );
-
-      return { sampleRate: instances.diarization.sampleRate };
+      freeModelFiles(loadedModel.modelDir);
+      return {
+        sampleRate: instance.sampleRate,
+        hasLengthRule: loadedModel.hasLengthRule,
+      };
     },
 
-    process(payload) {
-      var inst = instances.diarization;
-      if (!inst) throw new Error('Diarization not initialized in worker');
-
-      if (payload.numClusters !== undefined || payload.threshold !== undefined) {
-        inst.setConfig({
-          clustering: {
-            numClusters: payload.numClusters != null ? payload.numClusters : -1,
-            threshold: payload.threshold != null ? payload.threshold : 0.5,
-          },
-        });
-      }
-
-      var segments = inst.process(payload.samples);
-      return { segments: segments };
-    },
-
-    release() {
-      if (instances.diarization) {
-        try { instances.diarization.free(); } catch (_) {}
-        instances.diarization = null;
-      }
+    process(payload, onProgress) {
+      instance.setConfig({ clustering: payload.clustering });
+      return { segments: instance.process(payload.samples, onProgress) };
     },
   },
 
   // ---- Denoising ----------------------------------------------------------
   denoising: {
     async init(config) {
-      ensureScript('sherpa-onnx-enhancement.js');
-      var debug = config.debug ? 1 : 0;
-      var modelDir = config.modelDir || '/wasm/enhancement';
-      var fetchBase = config.fetchBase || modelDir;
-
+      loadScript('sherpa-onnx-enhancement.js');
       var loadedModel = await self.SherpaOnnx.SpeechEnhancement.loadModel({
-        model: config.modelFile || (fetchBase + '/gtcrn.onnx'),
-        modelDir: modelDir,
-        debug: debug,
+        model: config.modelFile,
+        modelDir: config.modelDir,
+        debug: config.debug,
       });
-
-      instances.denoising = self.SherpaOnnx.SpeechEnhancement.createDenoiser(
-        loadedModel,
-        { numThreads: 1, debug: debug }
-      );
-
-      return { sampleRate: instances.denoising.sampleRate };
+      instance = self.SherpaOnnx.SpeechEnhancement.createDenoiser(loadedModel, {
+        numThreads: config.numThreads,
+        debug: config.debug,
+      });
+      freeModelFiles(loadedModel.modelDir);
+      return { sampleRate: instance.sampleRate };
     },
 
     process(payload) {
-      var inst = instances.denoising;
-      if (!inst) throw new Error('Denoiser not initialized in worker');
-
-      var result = inst.run(payload.samples, payload.sampleRate);
-      // Transfer the output samples back to main thread (zero-copy)
-      return {
-        result: { samples: result.samples, sampleRate: result.sampleRate },
-        transferables: [result.samples.buffer],
-      };
-    },
-
-    release() {
-      if (instances.denoising) {
-        try { instances.denoising.free(); } catch (_) {}
-        instances.denoising = null;
-      }
+      var result = instance.run(payload.samples, payload.sampleRate);
+      return { samples: result.samples, sampleRate: result.sampleRate };
     },
   },
 
   // ---- Offline ASR --------------------------------------------------------
   'asr-offline': {
     async init(config) {
-      ensureScript('sherpa-onnx-asr.js');
-      var debug = config.debug ? 1 : 0;
-      var modelDir = config.modelDir || '/wasm/asr';
+      loadScript('sherpa-onnx-asr.js');
 
-      ensureDir(modelDir);
-
-      // Load all model files into the worker's Emscripten FS.
       // Files marked `optional: true` are best-effort — a 404 means the
       // backend variant doesn't ship that sidecar (e.g. some Cohere
       // decoders have no .data sidecar) and init should continue. Match
       // the main-thread loader's behaviour in src/web/features/asr.ts.
-      var files = config.files || [];
-      for (var i = 0; i < files.length; i++) {
-        var f = files[i];
+      for (var i = 0; i < config.files.length; i++) {
+        var f = config.files[i];
         try {
-          await loadFileToFS(f.url, f.fsPath, debug);
+          await loadFileToFS(f.url, f.fsPath, config.debug);
         } catch (err) {
-          if (f.optional) {
-            if (debug) console.log('[sherpa-worker] optional file missing, continuing: ' + f.url);
-            continue;
-          }
-          throw err;
+          if (!f.optional) throw err;
+          if (config.debug) console.log('[sherpa-worker] optional file missing, continuing: ' + f.url);
         }
       }
 
-      // Create recognizer with the pre-computed config from the main thread
-      var recognizer = new self.OfflineRecognizer(
-        config.recognizerConfig,
-        self.Module
-      );
-
-      if (!recognizer || !recognizer.handle) {
-        throw new Error('Failed to create offline recognizer in worker');
+      // The main thread computed the config for this model type.
+      instance = new self.OfflineRecognizer(config.recognizerConfig, self.Module);
+      if (!instance.handle) {
+        throw new Error('Failed to create offline recognizer — WASM config error');
       }
-
-      instances['asr-offline'] = recognizer;
-      return { sampleRate: config.recognizerConfig.featConfig.sampleRate };
+      freeModelFiles(config.modelDir);
     },
 
     process(payload) {
-      var recognizer = instances['asr-offline'];
-      if (!recognizer) throw new Error('Offline ASR not initialized in worker');
-
-      var stream = recognizer.createStream();
+      var stream = instance.createStream();
       try {
         stream.acceptWaveform(payload.sampleRate, payload.samples);
-        recognizer.decode(stream);
-        var result = recognizer.getResult(stream);
-        return { text: result.text };
+        instance.decode(stream);
+        return { text: instance.getResult(stream).text };
       } finally {
         stream.free();
       }
     },
+  },
 
-    release() {
-      if (instances['asr-offline']) {
-        try { instances['asr-offline'].free(); } catch (_) {}
-        instances['asr-offline'] = null;
+  // ---- Online (streaming) ASR ----------------------------------------------
+  'asr-online': {
+    stream: null, // the live stream; file recognition uses its own
+
+    async init(config) {
+      loadScript('sherpa-onnx-asr.js');
+      var loadedModel = await self.SherpaOnnx.ASR.loadModel(config.model);
+      instance = self.SherpaOnnx.ASR.createOnlineRecognizer(
+        loadedModel,
+        config.recognizer
+      );
+      if (!instance.handle) {
+        throw new Error('Failed to create online recognizer — WASM config error');
       }
+      freeModelFiles(loadedModel.modelDir);
+    },
+
+    decodeReady(stream) {
+      while (instance.isReady(stream)) instance.decode(stream);
+    },
+
+    async process(payload, onProgress, requestId) {
+      switch (payload.op) {
+        case 'recognize': {
+          var stream = instance.createStream();
+          try {
+            // One second at a time, so progress can be reported, and so the
+            // live stream and a cancel get their turn in between.
+            for (var i = 0; i < payload.samples.length; i += payload.sampleRate) {
+              stream.acceptWaveform(
+                payload.sampleRate,
+                payload.samples.subarray(i, i + payload.sampleRate)
+              );
+              this.decodeReady(stream);
+              onProgress(Math.min(1, (i + payload.sampleRate) / payload.samples.length));
+              await new Promise(function (resolve) { setTimeout(resolve, 0); });
+              if (!running.has(requestId)) throw new Error('cancelled');
+            }
+            stream.inputFinished();
+            this.decodeReady(stream);
+            return { text: instance.getResult(stream).text };
+          } finally {
+            stream.free();
+          }
+        }
+        case 'createStream':
+          if (this.stream) this.stream.free();
+          this.stream = instance.createStream();
+          return { success: true };
+      }
+
+      // The operations below need the live stream.
+      if (!this.stream) return { success: false };
+      switch (payload.op) {
+        case 'accept':
+          this.stream.acceptWaveform(payload.sampleRate, payload.samples);
+          this.decodeReady(this.stream);
+          return { success: true };
+        case 'isEndpoint':
+          return { success: true, isEndpoint: instance.isEndpoint(this.stream) };
+        case 'result': {
+          var result = instance.getResult(this.stream);
+          return { success: true, text: result.text, tokens: result.tokens || [] };
+        }
+        case 'finish':
+          this.stream.inputFinished();
+          this.decodeReady(this.stream);
+          return { success: true };
+        case 'reset':
+          instance.reset(this.stream);
+          return { success: true };
+      }
+      throw new Error('Unknown asr-online operation: ' + payload.op);
     },
   },
 };
@@ -274,57 +297,50 @@ var handlers = {
 // ---------------------------------------------------------------------------
 self.onmessage = async function (e) {
   var msg = e.data;
-  var feature = msg.feature;
 
   if (msg.type === 'init') {
+    feature = msg.feature;
+    var runtimeLoaded = false;
     try {
       await ensureWasm(msg.wasmBasePath);
-      var handler = handlers[feature];
-      if (!handler) throw new Error('Unknown feature: ' + feature);
-      var result = await handler.init(msg.config);
-      self.postMessage({ type: 'init-complete', feature: feature, result: result });
+      runtimeLoaded = true;
+      var initResult = await handlers[feature].init(msg.config);
+      self.postMessage({ type: 'init-complete', result: initResult });
     } catch (err) {
       self.postMessage({
         type: 'init-error',
-        feature: feature,
+        startFailed: !runtimeLoaded,
         error: err.message || String(err),
       });
     }
+    return;
+  }
+
+  if (msg.type === 'cancel') {
+    running.delete(msg.requestId);
     return;
   }
 
   if (msg.type === 'process') {
+    running.add(msg.requestId);
     try {
-      var handler = handlers[feature];
-      if (!handler) throw new Error('Unknown feature: ' + feature);
-      var out = handler.process(msg.payload);
-
-      // Handlers may return { result, transferables } for zero-copy transfer,
-      // or a plain object (treated as the result with no transferables).
-      var result = (out && out.result !== undefined && out.transferables) ? out.result : out;
-      var transferables = (out && out.transferables) ? out.transferables : [];
-
+      var result = await handlers[feature].process(msg.payload, function (progress) {
+        self.postMessage({ type: 'progress', requestId: msg.requestId, progress: progress });
+      }, msg.requestId);
       self.postMessage(
-        { type: 'result', feature: feature, requestId: msg.requestId, result: result },
-        transferables
+        { type: 'result', requestId: msg.requestId, result: result },
+        result.samples ? [result.samples.buffer] : []
       );
     } catch (err) {
       self.postMessage({
         type: 'process-error',
-        feature: feature,
         requestId: msg.requestId,
         error: err.message || String(err),
+        // After an abort the WASM instance is unusable and must be restarted.
+        fatal: err instanceof WebAssembly.RuntimeError,
       });
+    } finally {
+      running.delete(msg.requestId);
     }
-    return;
-  }
-
-  if (msg.type === 'release') {
-    try {
-      var handler = handlers[feature];
-      if (handler) handler.release();
-    } catch (_) {}
-    self.postMessage({ type: 'released', feature: feature });
-    return;
   }
 };

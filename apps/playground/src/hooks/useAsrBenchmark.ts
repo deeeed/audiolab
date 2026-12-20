@@ -1,5 +1,5 @@
 import { Asset } from 'expo-asset'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 
 import { baseLogger } from '../config'
@@ -92,6 +92,8 @@ export function useAsrBenchmark() {
     const [statusMessage, setStatusMessage] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [processing, setProcessing] = useState(false)
+    const [canCancel, setCanCancel] = useState(false)
+    const sampleAbortRef = useRef<AbortController | null>(null)
     const [simulationIsRunning, setSimulationIsRunning] = useState(false)
     const [modelStatuses, setModelStatuses] = useState<Record<string, BenchmarkModelStatus>>({})
     const [simulatedInterimText, setSimulatedInterimText] = useState('')
@@ -223,8 +225,12 @@ export function useAsrBenchmark() {
             setError('Select a sample audio file first')
             return
         }
+        const abort = new AbortController()
+        sampleAbortRef.current = abort
         setProcessing(true)
         setError(null)
+        // Sherpa has no cancel on iOS and Android
+        setCanCancel(selectedModel.engine === 'moonshine' || (selectedModel.engine === 'sherpa' && Platform.OS === 'web'))
         try {
             setStatusMessage(`Running ${selectedModel.name} on ${selectedSample.name}...`)
             const startedAt = nowMs()
@@ -232,6 +238,7 @@ export function useAsrBenchmark() {
                 selectedModel.id,
                 selectedSample.localUri,
                 setStatusMessage,
+                abort.signal,
             )
             appendResult({
                 createdAt: nowMs(),
@@ -250,6 +257,7 @@ export function useAsrBenchmark() {
             })
             await refreshModelStatuses()
         } catch (runError) {
+            if (abort.signal.aborted) return
             const message = runError instanceof Error ? runError.message : String(runError)
             appendResult({
                 createdAt: nowMs(),
@@ -265,10 +273,13 @@ export function useAsrBenchmark() {
             })
             setError(message)
         } finally {
+            setCanCancel(false)
             setStatusMessage('')
             setProcessing(false)
         }
     }, [appendResult, refreshModelStatuses, selectedModel, selectedSample])
+
+    const cancelSampleBenchmark = useCallback(() => sampleAbortRef.current?.abort(), [])
 
     const runAllSampleBenchmarks = useCallback(async () => {
         if (Platform.OS === 'web') {
@@ -504,6 +515,8 @@ export function useAsrBenchmark() {
 
     return {
         benchmarkModels,
+        canCancel,
+        cancelSampleBenchmark,
         clearResults,
         error,
         mobileRecommendationModels,

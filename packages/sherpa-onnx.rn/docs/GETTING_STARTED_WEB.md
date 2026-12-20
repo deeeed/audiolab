@@ -155,7 +155,7 @@ Qwen3 uses a `tokenizer/` directory instead of `tokens.txt`. By default the web 
 | `qwen3` | Qwen3 generation options and web tokenizer file list |
 | `onProgress` | Callback for download progress (web only) |
 
-When `modelBaseUrl` is set, model files are fetched from that URL at init time and written to the Emscripten virtual filesystem. They are cached by the browser's HTTP cache.
+When `modelBaseUrl` is set, model files are fetched from that URL at init time and written to the Emscripten virtual filesystem. The loader keeps them in IndexedDB, so a second visit does not download them again.
 
 ## 3. Supported Model Types
 

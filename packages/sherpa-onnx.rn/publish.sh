@@ -16,6 +16,11 @@ echo -e "${YELLOW}Building...${NC}"
 yarn prepare
 
 # Verify WASM files exist for npm tarball
+if [ ! -f wasm/sherpa-onnx-wasm-threaded.wasm ]; then
+  echo -e "${YELLOW}Error: the threaded WASM build is missing. Run scripts/build-wasm-threaded.sh first.${NC}"
+  exit 1
+fi
+
 if [ ! -f wasm/sherpa-onnx-wasm-combined.wasm ]; then
   echo -e "${YELLOW}Error: wasm/ directory missing. Run ./build-sherpa-wasm.sh --combined first.${NC}"
   exit 1

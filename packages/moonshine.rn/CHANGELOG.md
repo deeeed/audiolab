@@ -9,9 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Android and iOS now both use upstream Moonshine 0.1.6. iOS moves from a v0.0.59 source build to the xcframework upstream publishes, with its ONNX Runtime kept private as before. The iOS download drops from 86 MB to 32 MB. Web is unchanged.
+- Android and iOS now both use upstream Moonshine 0.1.6. iOS moves from a v0.0.59 source build to the xcframework upstream publishes, with its ONNX Runtime kept private as before. The iOS download drops from 86 MB to 32 MB. This upgrade does not touch web.
 - **iOS, breaking:** intent recognition needs ORT-format models (`model_q4.ort` or `model_quantized.ort`, plus `tokenizer.bin`). The old `.onnx` and `.onnx_data` files no longer load, and the `fp32`, `fp16` and `q4f16` variants are gone. Android already worked this way.
 - **iOS, breaking:** `identifySpeakers` needs `segmentation.ort` and `embedding.ort`, passed through `diarizationModelDir`. They used to be compiled into the library. Android already worked this way.
+- Web: models run in a Web Worker, so the page stays responsive. They run on the main thread, with a console warning, if the worker cannot start.
+- Web: no `<script>` tag for `onnxruntime-web` is needed any more.
+- Web: model files are kept in the browser's Cache Storage, so a second visit does not download them again.
 - iOS: `unregisterIntent` now succeeds for a phrase that isn't registered, as on Android.
 - iOS lines report `haveSpeakersChanged`, and a completed line whose speaker is revised arrives in another `lineUpdated` event, as on Android.
 
@@ -21,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Web: following the README mixed ONNX Runtime 1.21.1 with WASM files from 1.22.0.
+- Web: a relative `modelPath` such as `model/tiny` resolves against `modelAssetBasePath`, as the README says. It used to resolve against the page.
+- Web: `release()` frees the model sessions. They used to stay in memory until the page closed.
+- Web: cancelling a transcription near its end now rejects instead of returning a result.
+- Web: word timestamps on audio over 30 seconds no longer transcribe everything again after each 200 ms of audio.
 - iOS: an existing checkout now replaces the native library when the pinned version changes. It used to keep any library already there.
 - iOS: `identifySpeakers` with missing or damaged speaker models now fails before the speech model loads. It used to leak that model.
 - iOS: streaming word times stay correct with `wordTimestamps` or `identifySpeakers`. Moonshine 0.1 loses them when it reuses its previous draft, so that is off in these modes. Updates take a little longer.

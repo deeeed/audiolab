@@ -5,6 +5,8 @@ src/**/*.d.ts
 
 # WASM build artifacts (populated by build-sherpa-wasm.sh --combined)
 wasm/
+# Sources and build output of scripts/build-wasm-threaded.sh
+third_party/wasm-threaded/
 
 # Local secrets
 .env

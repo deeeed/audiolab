@@ -10,9 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Update vendored sherpa-onnx to v2.0.4 (ONNX Runtime stays 1.28.2). Speaker diarization now clusters only embeddings with enough clean speech and skips a speaker with too few samples instead of exiting, so results can differ from 2.0.2. The Kotlin, Swift and web configs carry the new w2v-BERT CTC and Vosk (`kaldi`) model fields that the v2.0.4 native code reads. iOS links one new static library, `libsherpa-onnx-fstngram.a`.
+- **Speaker counts change:** diarization with neither `threshold` nor `numClusters` now picks the clustering threshold from the audio length, from 0.70 up to 5 minutes to 0.98 above 15 minutes. It was always 0.5, which found far too many speakers in long recordings. This applies to the English VoxCeleb CAM++ speaker model on web, iOS and Android; other models keep 0.5. Pass `threshold: 0.5` for the old result. Calls that give a speaker count are unaffected.
+- Web: live speech recognition now runs in the Web Worker too, not only files.
+
+### Added
+
+- Web: `Diarization.processFile`, `Diarization.processFileWindow` and `ASR.recognizeFromFile` accept `{ signal, onProgress }` to cancel and follow a run.
+- Web: `embeddingModelFile` can be an `http(s)` URL.
+- Web: diarization uses up to 4 threads on cross-origin isolated pages, which makes it about 2.5 times as fast with the same result. Other pages use one thread as before. Self-hosted apps need `sherpa-onnx-wasm-threaded.{js,wasm}` next to the other WASM files.
 
 ### Fixed
 
+- Web: diarization, speech recognition and denoising no longer freeze the page when `wasmBasePath` is relative, such as `/wasm/`. The worker could not resolve that path, and the work silently moved to the main thread.
+- Web: the WASM files come from jsDelivr unless `wasmBasePath` is set, as the README says. An exported Expo app used to look for its own `/wasm/` folder instead, and failed without one. Apps that serve that folder themselves must call `configureSherpaOnnx({ wasmBasePath })`.
+- Web: a run no longer fails after 120 seconds.
+- Web: diarization resamples audio that is not 16 kHz. It used to read a 48 kHz file as slow 16 kHz audio and cut windows in the wrong place.
+- A speaker count given at `init` is used by every call that does not pass its own. A call with `numClusters: -1` now always detects the count; it used to do so only together with a `threshold` other than 0.5.
+- Web: releasing a feature while it loads stops the load instead of leaving its worker running.
+- Web: if the worker cannot start, a console warning now says why.
+- Web: releasing a feature removes its model files from memory.
+- A `threshold` passed to `Diarization` is always used as given. On web, 0.5 was treated as "not set".
 - Web: speech recognition works again when the WASM runtime starts slowly. `sherpa-onnx-combined.js` loaded the feature scripts twice, and the second pass removed `SherpaOnnx.ASR`.
 - `build-sherpa-wasm.sh` copies the web build into the demo app again and no longer fails on the stock macOS bash after a good build.
 - Web: creating an offline or online recognizer with a config that Sherpa rejects now throws an error instead of returning a recognizer without a handle.

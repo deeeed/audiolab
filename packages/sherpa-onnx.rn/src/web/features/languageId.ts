@@ -2,7 +2,7 @@ import { loadCombinedWasm } from '../wasmLoader';
 import { fetchAndDecodeAudio } from '../audioUtils';
 import type { SpokenLanguageIdInstance } from '../wasmTypes';
 import type { WaveformInput } from '../../types/api';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
+import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
 
 export function LanguageIdMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -44,6 +44,7 @@ export function LanguageIdMixin<TBase extends Constructor>(Base: TBase) {
           loadedModel,
           { numThreads, debug }
         );
+        freeModelFiles(loadedModel.modelDir);
         console.log('[LanguageId] Initialized successfully');
         return { success: true };
       } catch (error) {

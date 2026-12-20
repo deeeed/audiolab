@@ -223,6 +223,10 @@
         
         if (this.isDirectory(path)) {
           if (debug) console.log(`Removing directory ${path}`);
+          // rmdir only removes empty directories.
+          for (const name of global.Module.FS.readdir(path)) {
+            if (name !== '.' && name !== '..') this.removePath(`${path}/${name}`, debug);
+          }
           global.Module.FS.rmdir(path);
         } else {
           if (debug) console.log(`Removing file ${path}`);

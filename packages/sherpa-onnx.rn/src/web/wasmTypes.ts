@@ -267,7 +267,8 @@ export interface OfflineSpeakerDiarizationInstance {
   handle: number;
   sampleRate: number;
   process: (
-    samples: Float32Array
+    samples: Float32Array,
+    onProgress?: (progress: number) => void
   ) => Array<{ start: number; end: number; speaker: number }>;
   setConfig: (config: object) => void;
   free: () => void;
@@ -299,6 +300,7 @@ export interface SherpaOnnxSpeakerDiarizationModule {
     modelDir: string;
     segmentationPath: string;
     embeddingPath: string;
+    hasLengthRule: boolean;
   }>;
   createDiarization: (
     loadedModel: {
