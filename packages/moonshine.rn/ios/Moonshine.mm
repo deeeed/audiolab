@@ -287,10 +287,10 @@ NSData *EmbeddingForText(int32_t modelHandle, NSString *text, NSString *operatio
   return result;
 }
 
-// The last value wins, as in Moonshine's own parser. Returns nil when the option is absent.
+// The last value wins and case is ignored in names, as in Moonshine's own parser. Returns nil when the option is absent.
 NSString *OptionValue(const TranscriberOptionBuffer &buffer, NSString *name) {
   for (auto option = buffer.options.rbegin(); option != buffer.options.rend(); ++option) {
-    if ([StringFromCString(option->name) isEqualToString:name]) {
+    if ([StringFromCString(option->name) caseInsensitiveCompare:name] == NSOrderedSame) {
       return StringFromCString(option->value);
     }
   }
