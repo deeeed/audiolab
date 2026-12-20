@@ -1937,9 +1937,7 @@ class OfflineRecognizer {
     freeConfig(config, Module);
 
     if (!handle) {
-      throw new Error(
-          'Failed to create OfflineRecognizer. Config:\n' +
-          JSON.stringify(configObj, null, 2));
+      throw new Error('Failed to create OfflineRecognizer');
     }
 
     this.handle = handle;
@@ -2027,9 +2025,7 @@ class OnlineRecognizer {
     freeConfig(config, Module);
 
     if (!handle) {
-      throw new Error(
-          'Failed to create OnlineRecognizer. Config:\n' +
-          JSON.stringify(configObj, null, 2));
+      throw new Error('Failed to create OnlineRecognizer');
     }
 
     this.handle = handle;
