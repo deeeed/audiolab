@@ -332,7 +332,8 @@ export function useMoonshineSherpaLiveDiarization(
             setSherpaStatusMessage('Sherpa speaker turns are disabled in this native-only live demo on web.')
             return
         }
-        if (speakerSessionRef.current && isSherpaReady) return
+        // With the old speaker model loaded, look for its replacement on every start.
+        if (speakerSessionRef.current && isSherpaReady && !usedOutdatedSpeakerModel) return
 
         setSherpaError(null)
         setIsPreparingSherpa(true)
