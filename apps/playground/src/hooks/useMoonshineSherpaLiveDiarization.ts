@@ -26,9 +26,10 @@ const SAMPLE_RATE = 16000
 const SPEAKER_MODEL_FILE = '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx'
 const SPEAKER_MODEL_URL =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx'
-// Upstream replaced a broken file under the same URL on 2026-11-19. A copy with
-// this checksum has to be downloaded again.
+// Upstream replaced a broken file under the same URL on 2026-11-19. This is the broken one.
 const OUTDATED_SPEAKER_MODEL_MD5 = 'b3934a80bda2e80abdb134fcbc1cdc80'
+// The replacement gets its own name: the old file stays usable until the new one is complete.
+const REPLACEMENT_MODEL_FILE = `replacement-${SPEAKER_MODEL_FILE}`
 const SPEAKER_MODEL_DIR_URI = `${FileSystem.documentDirectory ?? ''}sherpa-speaker-id/`
 
 export interface SherpaLiveTurn {
@@ -102,17 +103,35 @@ function splitFilePath(fileUri: string): { modelDir: string; modelFile: string }
     }
 }
 
-let pendingSpeakerModel: Promise<{ modelDir: string; modelFile: string }> | null = null
+let isReplacingSpeakerModel = false
+// Another start may still be about to open the old file, so it stays on disk until the app restarts.
+let usedOutdatedSpeakerModel = false
 
-// Overlapping starts share one download, so they can't overwrite each other's files.
-function ensureSpeakerModel(): Promise<{ modelDir: string; modelFile: string }> {
-    pendingSpeakerModel ??= installSpeakerModel().finally(() => {
-        pendingSpeakerModel = null
-    })
-    return pendingSpeakerModel
+// Runs in the background, so starting a session never waits for it.
+async function replaceOutdatedSpeakerModel(): Promise<void> {
+    if (isReplacingSpeakerModel) return
+    isReplacingSpeakerModel = true
+    const downloadUri = `${SPEAKER_MODEL_DIR_URI}${REPLACEMENT_MODEL_FILE}.download`
+    try {
+        // Not downloadAsync: on Android it never settles when the connection drops halfway.
+        const result = await FileSystem.createDownloadResumable(SPEAKER_MODEL_URL, downloadUri).downloadAsync()
+        if (result?.status !== 200) {
+            throw new Error(`Speaker model download failed: HTTP ${result?.status}`)
+        }
+        await FileSystem.moveAsync({
+            from: downloadUri,
+            to: `${SPEAKER_MODEL_DIR_URI}${REPLACEMENT_MODEL_FILE}`,
+        })
+        logger.info('Replaced the outdated speaker model, the next session uses the new one')
+    } catch (error) {
+        logger.warn('Could not replace the outdated speaker model, will try again', error)
+        await FileSystem.deleteAsync(downloadUri, { idempotent: true }).catch(() => null)
+    } finally {
+        isReplacingSpeakerModel = false
+    }
 }
 
-async function installSpeakerModel(): Promise<{ modelDir: string; modelFile: string }> {
+async function ensureSpeakerModel(): Promise<{ modelDir: string; modelFile: string }> {
     if (!SPEAKER_MODEL_DIR_URI) {
         throw new Error('FileSystem.documentDirectory is unavailable for speaker model storage')
     }
@@ -122,25 +141,23 @@ async function installSpeakerModel(): Promise<{ modelDir: string; modelFile: str
     }).catch(() => null)
 
     const targetUri = `${SPEAKER_MODEL_DIR_URI}${SPEAKER_MODEL_FILE}`
-    const info = await FileSystem.getInfoAsync(targetUri, { md5: true })
-    const hasModel = info.exists && !info.isDirectory
-    if (!hasModel || info.md5 === OUTDATED_SPEAKER_MODEL_MD5) {
-        const downloadUri = `${targetUri}.download`
-        try {
-            // Foreground, because iOS background downloads wait for a connection instead of
-            // failing. Resumable, because downloadAsync never settles on Android when the
-            // connection drops halfway.
-            const result = await FileSystem.createDownloadResumable(SPEAKER_MODEL_URL, downloadUri, {
-                sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
-            }).downloadAsync()
-            if (result?.status !== 200) {
-                throw new Error(`Speaker model download failed: HTTP ${result?.status}`)
-            }
-            await FileSystem.moveAsync({ from: downloadUri, to: targetUri })
-        } catch (error) {
-            if (!hasModel) throw error
-            logger.warn('Could not replace the outdated speaker model, using it for now', error)
+    const replacement = await FileSystem.getInfoAsync(`${SPEAKER_MODEL_DIR_URI}${REPLACEMENT_MODEL_FILE}`)
+    if (replacement.exists) {
+        if (!usedOutdatedSpeakerModel) {
+            await FileSystem.deleteAsync(targetUri, { idempotent: true }).catch(() => null)
         }
+        return {
+            modelDir: uriToPath(SPEAKER_MODEL_DIR_URI).replace(/\/$/, ''),
+            modelFile: REPLACEMENT_MODEL_FILE,
+        }
+    }
+
+    const info = await FileSystem.getInfoAsync(targetUri, { md5: true })
+    if (!info.exists || info.isDirectory) {
+        await FileSystem.downloadAsync(SPEAKER_MODEL_URL, targetUri)
+    } else if (info.md5 === OUTDATED_SPEAKER_MODEL_MD5) {
+        usedOutdatedSpeakerModel = true
+        void replaceOutdatedSpeakerModel()
     }
 
     return {
@@ -302,8 +319,6 @@ export function useMoonshineSherpaLiveDiarization(
     }, [])
 
     useEffect(() => {
-        // Fast Refresh runs this again without a new ref.
-        mountedRef.current = true
         return () => {
             mountedRef.current = false
             void releaseSherpa()
@@ -456,14 +471,9 @@ export function useMoonshineSherpaLiveDiarization(
         speakerQueueDepthRef.current = 0
         speakerChainRef.current = Promise.resolve()
         await prepareSherpa()
-        // The page can be closed while a model downloads. Don't turn on the microphone then.
-        if (!mountedRef.current) {
-            await releaseSherpa()
-            return
-        }
         speakerSessionRef.current?.reset()
         await moonshine.startSession(options)
-    }, [moonshine, prepareSherpa, releaseSherpa])
+    }, [moonshine, prepareSherpa])
 
     const stopSession = useCallback(async (options?: MoonshineLiveStopOptions) => {
         await moonshine.stopSession(options)
