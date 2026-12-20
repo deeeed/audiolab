@@ -42,13 +42,13 @@ process.exit(args.includes('test')&&process.env.AUDIO_CI_TEST_UNIT_FAIL?7:0);
   git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--no-gpg-sign', '-qm', 'Initial']);
   git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
   const run = (extra = {}) => {
-    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, AUDIOLAB_NODE_BIN: bin, AUDIO_CI_TEST_LOG: log, ...extra };
+    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, AUDIOLAB_NODE_BIN: bin, AUDIO_CI_TEST_LOG: log, FARMSLOT_CI_BASE_REF: '', ...extra };
     // This fixture launches the standalone worker command, outside node:test.
     delete env.NODE_TEST_CONTEXT;
     return spawnSync(process.execPath, [path.join(scriptDir, 'ci-local.mjs')], { cwd: repo, env, encoding: 'utf8' });
   };
   const calls = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : [];
-  return { root, repo, bin, log, run, calls };
+  return { root, repo, bin, log, git, run, calls };
 }
 
 test('a library source change runs its CI types, changed-file lint and related tests only', (t) => {
@@ -119,6 +119,35 @@ test('native additions run the package manifest guard', (t) => {
   assert.match(result.stdout, /package manifest checked/);
 });
 
+test('shared bridge changes run both bridge tests', (t) => {
+  const { repo, run } = fixture(t);
+  writeFileSync(path.join(repo, 'scripts/agentic/cdp-bridge.mjs'), 'export {};\n');
+  for (const name of ['origin', 'device']) writeFileSync(path.join(repo, `scripts/agentic/cdp-bridge.${name}.test.mjs`), `console.log('bridge ${name} checked');\n`);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /bridge origin checked/);
+  assert.match(result.stdout, /bridge device checked/);
+});
+
+test('moving a published file out of a package runs the manifest guard', (t) => {
+  const { repo, git, run } = fixture(t);
+  mkdirSync(path.join(repo, 'examples'));
+  git(['mv', 'packages/moonshine.rn/src/index.ts', 'examples/index.ts']);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /package manifest checked/);
+});
+
+test('a frozen base scopes the check without origin/main', (t) => {
+  const { repo, git, run, calls } = fixture(t);
+  writeFileSync(path.join(repo, 'packages/moonshine.rn/src/index.ts'), 'export const value = 2;\n');
+  git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--no-gpg-sign', '-qam', 'Parent']);
+  git(['update-ref', '-d', 'refs/remotes/origin/main']);
+  const result = run({ FARMSLOT_CI_BASE_REF: git(['rev-parse', 'HEAD']).trim() });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(calls(), []);
+});
+
 test('checked-in package inventory edits run the manifest guard', (t) => {
   const { repo, run } = fixture(t);
   mkdirSync(path.join(repo, '.package-manifests'));
@@ -154,7 +183,7 @@ test('the prepared CI shell uses configured farm and Node paths with spaces', t 
   const wrapper = path.join(repo, 'apps/playground/.agent/ci-parity');
   mkdirSync(path.dirname(wrapper), { recursive: true });
   copyFileSync(path.join(scriptDir, '../fixtures/ci-parity'), wrapper);
-  const env = { ...process.env, AUDIOLAB_FARM_ROOT: farm, AUDIOLAB_NODE_BIN: tools, AUDIO_CI_TEST_LOG: log, IOS_DEVICE_UDID: '' };
+  const env = { ...process.env, AUDIOLAB_FARM_ROOT: farm, AUDIOLAB_NODE_BIN: tools, AUDIO_CI_TEST_LOG: log, FARMSLOT_CI_BASE_REF: '', IOS_DEVICE_UDID: '' };
   delete env.NODE_TEST_CONTEXT;
   delete env.FARMSLOT_ROOT;
   const result = spawnSync('/bin/bash', [wrapper], { cwd: repo, env, encoding: 'utf8', timeout: 3000 });
