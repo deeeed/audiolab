@@ -21,7 +21,7 @@ test('parseAmiWordsXml excludes punctuation and clips timestamps', () => {
     const xml = [
         '<w starttime="9.5" endtime="10.5">Hello</w>',
         '<w starttime="10.5" endtime="10.5" punc="true">.</w>',
-        '<w starttime="11" endtime="12">Arthur&apos;s</w>',
+        '<w starttime="11" endtime="12">Arthur&#39;s</w>',
     ].join('\n')
 
     assert.deepEqual(parseAmiWordsXml(xml, 'A', 10, 20), [
