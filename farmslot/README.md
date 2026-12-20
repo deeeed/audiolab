@@ -2,7 +2,9 @@
 
 This pack owns the existing `audiolab-farm` project. Keep the existing registered `audiolab-farm` pool entries. Do not onboard a second project for this repo.
 
-For the existing fleet, deploy `projects/audiolab-farm` into the registered project directory and its node support bundles after review. Preserve each slot's repo, simulator, ports and lifecycle state. The product repo supplies the shared recipe library; this pack supplies infrastructure hooks and workflow checklists.
+`projects/audiolab-farm` is a copy of [abretonc7s/audiolab-farm](https://github.com/abretonc7s/audiolab-farm), which is the source of truth and what the existing fleet runs. Change the pack there first, then replace this copy with it. Never deploy this copy over the fleet's: that would drop newer settings. `learnings/LEARNINGS.md` is the exception. Curated learnings land here first, so copy that file back to the farm repo before a sync.
+
+The product repo supplies the shared recipe library; the pack supplies infrastructure hooks and workflow checklists.
 
 For a new workspace:
 
@@ -19,4 +21,4 @@ The default new-host target is one web slot. Native fleet entries continue to us
 
 CI parity prepares `apps/playground/.agent/ci-parity` and uses the shared deterministic checklist step in each PR-producing flow. The command runs the product's TypeScript, changed-file lint and related unit checks for the affected workspace, plus applicable config, dependency, manifest and recipe checks. On a clean or docs-only branch it still checks the primary library's types. It uses the selected node's `AUDIOLAB_NODE_BIN` and records the command receipt and log through `mark`.
 
-Deploy ADR-064 before preparing these tasks. Native builds, device matrices and full-suite coverage remain in CI. After merge, sync `farmslot/projects/audiolab-farm` through the normal pack sync while preserving the existing pool slots.
+Deploy ADR-064 before preparing these tasks. Native builds, device matrices and full-suite coverage remain in CI.
