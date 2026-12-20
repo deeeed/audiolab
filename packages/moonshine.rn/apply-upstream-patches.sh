@@ -7,6 +7,7 @@ UPSTREAM_DIR="$SCRIPT_DIR/third_party/moonshine"
 PATCHES=(
   "patches/OrtAndroidOverrides.patch"
   "patches/StreamingWordTimes.patch"
+  "patches/StreamingTokenLimit.patch"
 )
 
 if [ ! -d "$UPSTREAM_DIR/.git" ]; then

@@ -29,10 +29,10 @@ if [[ ! -f "$SOURCE_AAR" ]]; then
   exit 1
 fi
 
-# The repo tracks an older source AAR at this path, so check that this one is the pinned version.
-BUILT_SHA256="$(node -p "const m = require('$PACKAGE_DIR/prebuilt/android/build-metadata.json'); m.moonshineVersion === require('$PACKAGE_DIR/package.json').moonshineVersion ? m.aarSha256 : ''")"
+# The repo tracks an older source AAR at this path, so check that this one is the pinned build.
+BUILT_SHA256="$(node -p "const m = require('$PACKAGE_DIR/prebuilt/android/build-metadata.json'); m.moonshineBuild === require('$PACKAGE_DIR/package.json').moonshineBuild ? m.aarSha256 : ''")"
 if [[ -z "${SITEED_MOONSHINE_ANDROID_SOURCE_AAR:-}" && "$(hash_file "$SOURCE_AAR")" != "$BUILT_SHA256" ]]; then
-  echo "$SOURCE_AAR isn't built from the pinned Moonshine version. Run build-moonshine-android.sh first." >&2
+  echo "$SOURCE_AAR isn't the pinned Moonshine build. Run build-moonshine-android.sh first." >&2
   exit 1
 fi
 

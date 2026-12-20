@@ -114,15 +114,16 @@
   },
   "packageManager": "yarn@4.2.2",
   "moonshineVersion": "v0.1.6",
+  "moonshineBuild": "v0.1.6-siteed.1",
   "moonshineAndroidVersion": "0.1.6",
   "_moonshineCommit": "The upstream commit the submodule gitlink pins. It is the v0.1.6 tag.",
   "moonshineCommit": "d8d8fa29d05ca67441a7719e70099f9f48917a93",
   "moonshineArtifacts": {
     "android": {
-      "isolatedAarSha256": "ce8d0644272e96c91db143c26c13c148cdc05cd08b3de6ef7f672fc149ebc25d"
+      "isolatedAarSha256": "1612258646c12d80ae3a45b6bc172b7723a573edabdf4256c04cd3ab245d0a5b"
     },
     "ios": {
-      "xcframeworkSha256": "28e94de51eca551ebafc94bbc24e47d7af3f33756e2f1b6521275c9e829b3ffb"
+      "xcframeworkSha256": "3be725a2eb0b79fcb7e24dc6dda4e5d4ba05147ab4bd7eb92bae1e36581afef1"
     }
   },
   "eslintConfig": {

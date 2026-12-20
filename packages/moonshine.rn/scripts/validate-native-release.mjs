@@ -71,8 +71,8 @@ function sha256File(filePath) {
   return createHash('sha256').update(fs.readFileSync(filePath)).digest('hex')
 }
 
-if (!packageJson.moonshineVersion) {
-  throw new Error('package.json must define moonshineVersion for native release validation')
+if (!packageJson.moonshineVersion || !packageJson.moonshineBuild) {
+  throw new Error('package.json must define moonshineVersion and moonshineBuild for native release validation')
 }
 
 function assertFile(relativePath) {

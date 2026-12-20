@@ -26,6 +26,13 @@ Pinned version: `v0.1.6`
 - drop it once upstream fixes
   <https://github.com/moonshine-ai/moonshine/issues/247>
 
+### StreamingTokenLimit.patch
+
+- makes streaming honor `max_tokens_per_second` when it reuses its previous
+  draft. It always used 6.5, which cut off the end of fast speech. This is the
+  code change from <https://github.com/moonshine-ai/moonshine/pull/252>
+- drop it once upstream merges that pull request
+
 `LongStreamingMemory.patch` and the `Transcriber.close()` change were dropped in
 v0.1.6 because upstream now includes both.
 
@@ -35,8 +42,10 @@ When `setup.sh` is updated to a new upstream version:
 
 1. Refresh or re-pin `third_party/moonshine`.
 2. Rebase each patch in this inventory against the new upstream checkout.
-3. Rebuild both release files; see `BETA_RELEASE_PLAN.md`.
-4. Revalidate the resulting AAR, xcframework and ORT compatibility.
+3. Raise `moonshineBuild` in `package.json`, also when only a patch changes.
+   Otherwise iOS checkouts keep a library built before the change.
+4. Rebuild both release files; see `BETA_RELEASE_PLAN.md`.
+5. Revalidate the resulting AAR, xcframework and ORT compatibility.
 
 Note:
 

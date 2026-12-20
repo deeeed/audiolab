@@ -11,7 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Built by build-moonshine-ios.sh from the pinned, patched Moonshine sources.
 SOURCE_XCFRAMEWORK="${SITEED_MOONSHINE_IOS_SOURCE_XCFRAMEWORK:-$PACKAGE_DIR/third_party/moonshine/core/build/Moonshine.xcframework}"
-MOONSHINE_VERSION="$(node -p "require('$PACKAGE_DIR/package.json').moonshineVersion")"
+MOONSHINE_BUILD="$(node -p "require('$PACKAGE_DIR/package.json').moonshineBuild")"
 OUTPUT_ZIP="${SITEED_MOONSHINE_IOS_ISOLATED_OUTPUT:-$PACKAGE_DIR/prebuilt/ios/Moonshine.xcframework.zip}"
 INSTALL_XCFRAMEWORK="$PACKAGE_DIR/prebuilt/ios/Moonshine.xcframework"
 EXPORTED_PREFIX="_moonshine_"
@@ -108,7 +108,7 @@ rm -f "$OUTPUT_ZIP"
 
 rm -rf "$INSTALL_XCFRAMEWORK"
 cp -R "$XCFRAMEWORK" "$INSTALL_XCFRAMEWORK"
-printf 'local-%s-%s' "$MOONSHINE_VERSION" "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
+printf 'local-%s-%s' "$MOONSHINE_BUILD" "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
 
 echo "Built isolated Moonshine iOS xcframework for $ISOLATED_SLICES slice(s)."
 echo "Installed: $INSTALL_XCFRAMEWORK"

@@ -9,7 +9,7 @@ Pod::Spec.new do |s|
   device_slice = "#{xcframework_dir}/ios-arm64"
   # Lets the build skip the installer, which needs node, when the pinned archive or a matching local build is in place.
   artifact_sha256 = package['moonshineArtifacts']['ios']['xcframeworkSha256']
-  local_build = "local-#{package['moonshineVersion']}"
+  local_build = "local-#{package['moonshineBuild']}"
   installed_marker = "#{xcframework_dir}/.installed-artifact"
 
   s.name         = 'Moonshine'

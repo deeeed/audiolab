@@ -5,6 +5,7 @@ android/src/main/AndroidManifest.xml
 android/src/main/java/net/siteed/moonshine/MoonshineDirectJni.kt
 android/src/main/java/net/siteed/moonshine/MoonshineIntentRecognizerStore.kt
 android/src/main/java/net/siteed/moonshine/MoonshineModule.kt
+android/src/main/java/net/siteed/moonshine/MoonshineOptionPolicy.kt
 android/src/main/java/net/siteed/moonshine/MoonshinePackage.kt
 android/src/main/java/net/siteed/moonshine/MoonshineTranscriptPolicy.kt
 apply-upstream-patches.sh
@@ -151,6 +152,8 @@ lib/typescript/module/web/wordAlignment.d.ts.map
 package.json
 patches/OrtAndroidOverrides.patch
 patches/README
+patches/StreamingTokenLimit.patch
+patches/StreamingWordTimes.patch
 prebuilt/android/build-metadata.json
 prebuilt/ios/build-metadata.json
 prebuilt/web/build-metadata.json
