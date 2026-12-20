@@ -113,8 +113,20 @@ async function ensureSpeakerModel(): Promise<{ modelDir: string; modelFile: stri
 
     const targetUri = `${SPEAKER_MODEL_DIR_URI}${SPEAKER_MODEL_FILE}`
     const info = await FileSystem.getInfoAsync(targetUri, { md5: true })
-    if (!info.exists || info.isDirectory || info.md5 === OUTDATED_SPEAKER_MODEL_MD5) {
-        await FileSystem.downloadAsync(SPEAKER_MODEL_URL, targetUri)
+    const hasModel = info.exists && !info.isDirectory
+    if (!hasModel || info.md5 === OUTDATED_SPEAKER_MODEL_MD5) {
+        const downloadUri = `${targetUri}.download`
+        try {
+            // iOS background downloads wait for a connection instead of failing.
+            const { status } = await FileSystem.downloadAsync(SPEAKER_MODEL_URL, downloadUri, {
+                sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+            })
+            if (status !== 200) throw new Error(`Speaker model download failed: HTTP ${status}`)
+            await FileSystem.moveAsync({ from: downloadUri, to: targetUri })
+        } catch (error) {
+            if (!hasModel) throw error
+            logger.warn('Could not replace the outdated speaker model, using it for now', error)
+        }
     }
 
     return {
