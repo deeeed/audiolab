@@ -102,7 +102,17 @@ function splitFilePath(fileUri: string): { modelDir: string; modelFile: string }
     }
 }
 
-async function ensureSpeakerModel(): Promise<{ modelDir: string; modelFile: string }> {
+let pendingSpeakerModel: Promise<{ modelDir: string; modelFile: string }> | null = null
+
+// Overlapping starts share one download, so they can't overwrite each other's files.
+function ensureSpeakerModel(): Promise<{ modelDir: string; modelFile: string }> {
+    pendingSpeakerModel ??= installSpeakerModel().finally(() => {
+        pendingSpeakerModel = null
+    })
+    return pendingSpeakerModel
+}
+
+async function installSpeakerModel(): Promise<{ modelDir: string; modelFile: string }> {
     if (!SPEAKER_MODEL_DIR_URI) {
         throw new Error('FileSystem.documentDirectory is unavailable for speaker model storage')
     }
@@ -117,11 +127,15 @@ async function ensureSpeakerModel(): Promise<{ modelDir: string; modelFile: stri
     if (!hasModel || info.md5 === OUTDATED_SPEAKER_MODEL_MD5) {
         const downloadUri = `${targetUri}.download`
         try {
-            // iOS background downloads wait for a connection instead of failing.
-            const { status } = await FileSystem.downloadAsync(SPEAKER_MODEL_URL, downloadUri, {
+            // Foreground, because iOS background downloads wait for a connection instead of
+            // failing. Resumable, because downloadAsync never settles on Android when the
+            // connection drops halfway.
+            const result = await FileSystem.createDownloadResumable(SPEAKER_MODEL_URL, downloadUri, {
                 sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
-            })
-            if (status !== 200) throw new Error(`Speaker model download failed: HTTP ${status}`)
+            }).downloadAsync()
+            if (result?.status !== 200) {
+                throw new Error(`Speaker model download failed: HTTP ${result?.status}`)
+            }
             await FileSystem.moveAsync({ from: downloadUri, to: targetUri })
         } catch (error) {
             if (!hasModel) throw error

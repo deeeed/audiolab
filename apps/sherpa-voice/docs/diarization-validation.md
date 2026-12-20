@@ -306,7 +306,7 @@ Artifacts:
 
 ### CAM++ rows used files that upstream has replaced
 
-On 2026-11-19 sherpa-onnx replaced its three CAM++ files under the same URLs. The weights are identical. The old files count padding in 52 average-pooling layers (`count_include_pad` was 1, now 0), which changes the embedding unless the clip length is close to a multiple of 2 s. On eight labeled two-speaker clips, speaker error was 33% with the old English file and 3% with the new one. The CAM++ rows in this document used the old files and need a rerun. Rows for other models are not affected.
+On 2026-11-19 sherpa-onnx replaced its three CAM++ files under the same URLs. The weights are identical. The old files count padding in 52 average-pooling layers (`count_include_pad` was 1, now 0), which changes the embedding unless the clip length is close to a multiple of 2 s. The CAM++ rows in this document used the old files and need a rerun. Rows for other models are not affected.
 
 Average similarity of the old and new embedding of the same clip, Sherpa 2.0.4, clips of 1, 2.5, 3, 5, 7, 11 and 19 s (1.00 means identical). A 6 s clip gave 1.00 with every file:
 
