@@ -30,7 +30,11 @@ function additionalDirs() {
         .filter(Boolean)
         .map((dir) => {
             const normalized = path.normalize(dir).replace(/[\\/]+$/, '')
-            if (path.isAbsolute(dir) || holdsSources(normalized)) {
+            if (
+                path.isAbsolute(dir) ||
+                holdsSources(dir) ||
+                holdsSources(normalized)
+            ) {
                 throw new Error(
                     `METRO_ADDITIONAL_ARTIFACT_DIRS takes artifact folders relative to the repo, got "${dir}"`
                 )
@@ -42,9 +46,11 @@ function additionalDirs() {
 function recipeArtifactsDir() {
     const value = process.env.FARMSLOT_RECIPE_ARTIFACTS_DIR
     if (!value) return []
+    const resolved = path.resolve(value)
+    // Check this before resolving symlinks: node_modules links to our packages.
+    if (/[\\/]node_modules([\\/]|$)/.test(resolved)) return []
     // Resolve symlinks and letter case, so the path matches the one Metro reports.
     // The folder may not exist yet, so resolve its nearest existing parent.
-    const resolved = path.resolve(value)
     let existing = resolved
     while (!fs.existsSync(existing)) existing = path.dirname(existing)
     const dir = path.relative(
@@ -64,15 +70,20 @@ function recipeArtifactsDir() {
  * app, because every app's Metro watches the whole repo. A source folder called
  * `temp` deeper in the tree still works.
  *
- * More folders can be added with METRO_ADDITIONAL_ARTIFACT_DIRS (comma-separated,
- * relative to the repo) and FARMSLOT_RECIPE_ARTIFACTS_DIR (one path).
+ * METRO_ADDITIONAL_ARTIFACT_DIRS adds folders to block in those same places
+ * (comma-separated, relative). FARMSLOT_RECIPE_ARTIFACTS_DIR blocks that one path.
  */
 function withArtifactBlockList(blockList) {
     const existing = [blockList ?? []].flat()
-    const dirs = [...ARTIFACT_DIRS, ...additionalDirs(), ...recipeArtifactsDir()]
+    const sharedDirs = [...ARTIFACT_DIRS, ...additionalDirs()]
+        .map(escapeRegExp)
+        .join('|')
+    const places = [
+        `(?:apps[\\\\/][^\\\\/]+[\\\\/])?(?:${sharedDirs})`,
+        ...recipeArtifactsDir().map(escapeRegExp),
+    ]
     const pattern = new RegExp(
-        `^${escapeRegExp(monorepoRoot)}[\\\\/](?:apps[\\\\/][^\\\\/]+[\\\\/])?` +
-            `(?:${dirs.map(escapeRegExp).join('|')})(?:[\\\\/]|$)`,
+        `^${escapeRegExp(monorepoRoot)}[\\\\/](?:${places.join('|')})(?:[\\\\/]|$)`,
         // Metro refuses to combine patterns whose flags differ.
         existing[0]?.flags ?? ''
     )
