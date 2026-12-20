@@ -26,6 +26,9 @@ const SAMPLE_RATE = 16000
 const SPEAKER_MODEL_FILE = '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx'
 const SPEAKER_MODEL_URL =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx'
+// Upstream replaced a broken file under the same URL on 2026-11-19. A copy with
+// this checksum has to be downloaded again.
+const OUTDATED_SPEAKER_MODEL_MD5 = 'b3934a80bda2e80abdb134fcbc1cdc80'
 const SPEAKER_MODEL_DIR_URI = `${FileSystem.documentDirectory ?? ''}sherpa-speaker-id/`
 
 export interface SherpaLiveTurn {
@@ -109,8 +112,8 @@ async function ensureSpeakerModel(): Promise<{ modelDir: string; modelFile: stri
     }).catch(() => null)
 
     const targetUri = `${SPEAKER_MODEL_DIR_URI}${SPEAKER_MODEL_FILE}`
-    const info = await FileSystem.getInfoAsync(targetUri)
-    if (!info.exists || info.isDirectory) {
+    const info = await FileSystem.getInfoAsync(targetUri, { md5: true })
+    if (!info.exists || info.isDirectory || info.md5 === OUTDATED_SPEAKER_MODEL_MD5) {
         await FileSystem.downloadAsync(SPEAKER_MODEL_URL, targetUri)
     }
 

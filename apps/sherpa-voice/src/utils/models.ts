@@ -42,6 +42,9 @@ export interface ModelMetadata {
   language: string;
   recommended?: boolean;
   webPreloaded?: boolean;
+  // MD5 of a broken file that upstream later replaced under the same URL.
+  // A copy already on the device with this checksum has to be downloaded again.
+  outdatedMd5?: string;
   // Use the new DependencyMetadata interface
   dependencies?: DependencyMetadata[];
 }
@@ -359,6 +362,7 @@ export const AVAILABLE_MODELS: ModelMetadata[] = [
     type: 'speaker-id',
     size: 28.2 * 1024 * 1024, // 28.2 MB
     url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx',
+    outdatedMd5: 'b3934a80bda2e80abdb134fcbc1cdc80',
     version: '1.0',
     language: 'en',
     webPreloaded: true,
@@ -372,6 +376,7 @@ export const AVAILABLE_MODELS: ModelMetadata[] = [
     type: 'speaker-id',
     size: 27 * 1024 * 1024, // 27 MB
     url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx',
+    outdatedMd5: '2ac7673f702e6e45ff45882a4dd55b1a',
     version: '1.0',
     language: 'zh',
   },
@@ -384,6 +389,7 @@ export const AVAILABLE_MODELS: ModelMetadata[] = [
     type: 'speaker-id',
     size: 27 * 1024 * 1024, // 27 MB
     url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx',
+    outdatedMd5: '37be64043b24c22d41c83f72987b38a7',
     version: '1.0',
     language: 'multilingual',
   },

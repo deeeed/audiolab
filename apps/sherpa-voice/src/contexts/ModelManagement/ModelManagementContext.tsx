@@ -78,12 +78,20 @@ const getRequiredFileNames = (model: ModelMetadata): string[] => {
   );
 };
 
-const hasCompleteModelFiles = (
+const isOutdatedModelFile = async (model: ModelMetadata): Promise<boolean> => {
+  if (!model.outdatedMd5) return false;
+  const fileUri = `${getModelDirectoryPath(model.id)}/${model.url.split('/').pop()}`;
+  const info = await FileSystem.getInfoAsync(fileUri, { md5: true });
+  return info.exists && info.md5 === model.outdatedMd5;
+};
+
+const hasCompleteModelFiles = async (
   model: ModelMetadata,
   filesList: string[]
-): boolean =>
+): Promise<boolean> =>
   filesList.length > 0 &&
-  getRequiredFileNames(model).every((fileName) => filesList.includes(fileName));
+  getRequiredFileNames(model).every((fileName) => filesList.includes(fileName)) &&
+  !(await isOutdatedModelFile(model));
 
 // Convert absolute path to current path
 const migrateModelPath = async (oldPath: string, modelId: string): Promise<string> => {
@@ -159,7 +167,7 @@ export function ModelManagementProvider({
                   const info = await FileSystem.getInfoAsync(modelDir);
                   if (info.exists && info.isDirectory && metadata) {
                     const contents = await FileSystem.readDirectoryAsync(modelDir);
-                    hasCompleteFiles = hasCompleteModelFiles(metadata, contents);
+                    hasCompleteFiles = await hasCompleteModelFiles(metadata, contents);
                   }
                 } catch (fsErr) {
                   logger.warn(`Filesystem revalidation failed for ${id} at ${modelDir}: ${fsErr instanceof Error ? fsErr.message : String(fsErr)}`);
@@ -197,7 +205,7 @@ export function ModelManagementProvider({
                   const info = await FileSystem.getInfoAsync(modelDir);
                   if (info.exists && info.isDirectory) {
                     const contents = await FileSystem.readDirectoryAsync(modelDir);
-                    isOnDisk = hasCompleteModelFiles(meta, contents);
+                    isOnDisk = await hasCompleteModelFiles(meta, contents);
                   }
                 } catch (fsErr) {
                   logger.warn(`Filesystem check failed for new catalog entry ${meta.id} at ${modelDir}: ${fsErr instanceof Error ? fsErr.message : String(fsErr)}`);
@@ -249,7 +257,7 @@ export function ModelManagementProvider({
             const info = await FileSystem.getInfoAsync(modelDir);
             if (info.exists && info.isDirectory) {
               const contents = await FileSystem.readDirectoryAsync(modelDir);
-              isOnDisk = hasCompleteModelFiles(meta, contents);
+              isOnDisk = await hasCompleteModelFiles(meta, contents);
             }
           } catch (fsErr) {
             logger.warn(`Filesystem check failed for ${meta.id} at ${modelDir}: ${fsErr instanceof Error ? fsErr.message : String(fsErr)}`);
@@ -860,7 +868,7 @@ export function ModelManagementProvider({
         })
       );
 
-      const isComplete = hasCompleteModelFiles(modelMetadata, filesList);
+      const isComplete = await hasCompleteModelFiles(modelMetadata, filesList);
       if (!isComplete) {
         const requiredFiles = getRequiredFileNames(modelMetadata);
         const missingFiles = requiredFiles.filter((file) => !filesList.includes(file));
