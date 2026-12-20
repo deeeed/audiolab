@@ -207,6 +207,7 @@ export async function extractAudioAnalysis(
                         fullAudioDurationMs: processedBuffer.durationMs,
                         // enableLogging: !!logger,
                         features,
+                        computeMel: !!features?.melSpectrogram,
                     })
                 })
             } finally {

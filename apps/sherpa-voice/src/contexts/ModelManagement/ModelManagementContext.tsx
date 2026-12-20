@@ -59,12 +59,13 @@ const getModelDirectoryPath = (modelId: string): string => {
   return `${getPersistentStorageDirectory()}models/${modelId}`;
 };
 
-const getDirectDownloadFileNames = (model: ModelMetadata): string[] => {
-  if (model.url.endsWith('.tar.bz2')) {
-    return [];
-  }
-
-  const primaryFile = model.url.split('/').pop();
+// Files that must sit in the model directory. An archive's own contents are not
+// listed, but its dependencies are: an app update can add one to a model that is
+// already on the device.
+const getRequiredFileNames = (model: ModelMetadata): string[] => {
+  const primaryFile = model.url.endsWith('.tar.bz2')
+    ? undefined
+    : model.url.split('/').pop();
   const dependencyFiles =
     model.dependencies?.map((dependency) => dependency.url.split('/').pop()) ?? [];
 
@@ -80,14 +81,9 @@ const getDirectDownloadFileNames = (model: ModelMetadata): string[] => {
 const hasCompleteModelFiles = (
   model: ModelMetadata,
   filesList: string[]
-): boolean => {
-  const requiredFiles = getDirectDownloadFileNames(model);
-  if (requiredFiles.length === 0) {
-    return filesList.length > 0;
-  }
-
-  return requiredFiles.every((fileName) => filesList.includes(fileName));
-};
+): boolean =>
+  filesList.length > 0 &&
+  getRequiredFileNames(model).every((fileName) => filesList.includes(fileName));
 
 // Convert absolute path to current path
 const migrateModelPath = async (oldPath: string, modelId: string): Promise<string> => {
@@ -866,7 +862,7 @@ export function ModelManagementProvider({
 
       const isComplete = hasCompleteModelFiles(modelMetadata, filesList);
       if (!isComplete) {
-        const requiredFiles = getDirectDownloadFileNames(modelMetadata);
+        const requiredFiles = getRequiredFileNames(modelMetadata);
         const missingFiles = requiredFiles.filter((file) => !filesList.includes(file));
         logger.warn(
           `Status refresh incomplete for ${modelId}: found ${filesList.length} file(s), missing ${missingFiles.join(', ')}`

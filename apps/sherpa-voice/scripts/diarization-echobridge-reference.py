@@ -20,7 +20,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out-prefix", required=True, help="Output prefix without extension")
     parser.add_argument(
         "--server-dir",
-        default="/Users/deeeed/dev/echobridge/echobridge_monorepo/services/server",
+        required=True,
         help="EchoBridge services/server directory",
     )
     parser.add_argument("--min-speakers", type=int)

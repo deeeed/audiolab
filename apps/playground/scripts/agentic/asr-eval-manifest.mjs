@@ -65,12 +65,12 @@ const asrEvalManifest = [
     modes: ['offline', 'simulated'],
   },
   {
-    id: 'perps-controller-refactor-5m-echobridge-medium',
-    label: 'Perps controller refactor EchoBridge excerpt (5m)',
-    relativeHostPath: '.agent/fixtures/diarization/perps_controller_refactor_5m_16k_mono.wav',
-    deviceFileName: 'perps-controller-refactor-5m.wav',
+    id: 'private-meeting-5m-echobridge-medium',
+    label: 'Private meeting excerpt (5m)',
+    relativeHostPath: '.agent/fixtures/diarization/private_meeting_5m_16k_mono.wav',
+    deviceFileName: 'private-meeting-5m.wav',
     referenceTranscript: readOptionalReference(
-      '.agent/validation-logs/asr/echobridge-reference/perps-5m-echobridge-whisper-medium.transcript.txt'
+      '.agent/validation-logs/asr/echobridge-reference/meeting-5m-echobridge-whisper-medium.transcript.txt'
     ),
     transcriptSource: 'EchoBridge WhisperService medium.en backend reference',
     description:

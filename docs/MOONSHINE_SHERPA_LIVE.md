@@ -115,11 +115,11 @@ For transcript quality, do not use speaker/microphone loopback. Use the direct A
 cd apps/playground
 ADB_SERIAL=<adb-serial> \
 BENCHMARK_DEVICE="<agentic-device-name>" \
-BENCHMARK_PRESET=moonshine-sherpa-echobridge-perps-5m \
+BENCHMARK_PRESET=moonshine-sherpa-echobridge-meeting-5m \
 node scripts/agentic/direct-asr-benchmark.mjs
 ```
 
-Reference source: EchoBridge server `WhisperService` with `medium.en` on the 5-minute `perps_controller_refactor_5m_16k_mono.wav` fixture. This is a backend-reference score, not human-labelled WER.
+Reference source: EchoBridge server `WhisperService` with `medium.en` on the 5-minute `private_meeting_5m_16k_mono.wav` fixture. This is a backend-reference score, not human-labelled WER.
 
 The offline/file and simulated-live Moonshine rows come from separate passes within the same Pixel 6a direct replay report. The small WER/CER differences are expected because simulated live commits incremental streaming text instead of scoring a single full-file transcript.
 
@@ -142,7 +142,7 @@ Findings from this replay:
 - Medium is the better Moonshine live-draft default when the device can afford it: after 600 ms RN transport coalescing it completed the 5-minute Pixel 6a replay with 0.45× processing RTF and ~1.0 s max backlog. The simulated-live wall RTF is clock-paced by the replay harness, so processing RTF and backlog are the real capacity signals. Small is a lower-backlog fallback but the text quality is substantially worse.
 - Simulated-live Moonshine quality closely matches full-file Moonshine quality on this fixture, which supports using direct PCM replay as the reproducible validation path for live UX.
 - Direct ASR reports now include reproducibility metadata in JSON: git commit/dirty state, package versions, Android build fingerprint, clip SHA-256, and configured model file hashes. Re-run the same benchmark after upstream Moonshine/sherpa-onnx/model changes before updating the recommendation.
-- The official k2-fsa Qwen3-ASR artifact currently available in the model zoo is INT8 only, so this benchmark cannot measure Qwen3 quantization impact yet. Whisper Medium does provide paired FP32/INT8 ONNX files: INT8 completed on Pixel 6a, while the FP32 row was staged but did not produce a completed direct benchmark report before the dev target was lost. FP32 is therefore kept behind the opt-in `sherpa-whisper-fp32-echobridge-perps-5m` preset; do not make it a mobile default until it is proven on-device.
+- The official k2-fsa Qwen3-ASR artifact currently available in the model zoo is INT8 only, so this benchmark cannot measure Qwen3 quantization impact yet. Whisper Medium does provide paired FP32/INT8 ONNX files: INT8 completed on Pixel 6a, while the FP32 row was staged but did not produce a completed direct benchmark report before the dev target was lost. FP32 is therefore kept behind the opt-in `sherpa-whisper-fp32-echobridge-meeting-5m` preset; do not make it a mobile default until it is proven on-device.
 
 ## Recommended use
 

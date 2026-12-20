@@ -417,14 +417,21 @@
           "field": "visible",
           "value": true
         },
-        "next": "press-generate",
+        "next": "enter-long-text",
         "poll": true,
         "timeout_ms": 120000,
         "poll_ms": 500
       },
+      "enter-long-text": {
+        "action": "ui.set_input",
+        "test_id": "tts-text-input",
+        "value": "Ask not what your country can do for you. Ask what you can do for your country. Ask not what your country can do for you. Ask what you can do for your country. Ask not what your country can do for you. Ask what you can do for your country. Ask not what your country can do for you. Ask what you can do for your country.",
+        "intent": "Enter enough text that playback outlasts a slow bridge call.",
+        "next": "press-generate"
+      },
       "press-generate": {
         "action": "audiolab.query",
-        "intent": "Generate speech from the default text.",
+        "intent": "Generate speech from the entered text.",
         "expression": "(function(){function roots(){var h=globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__;var o=[];if(!h||!h.renderers||typeof h.getFiberRoots!=='function')return o;for(var id=1;id<=3;id++){if(!h.renderers.get(id))continue;var rs=h.getFiberRoots(id);if(rs)rs.forEach(function(r){o.push(r.current);});}return o;}function text(p){var c=p&&p.children;if(typeof c==='string')return c;if(Array.isArray(c))return c.filter(function(x){return typeof x==='string';}).join('');return null;}function walk(start,match){var st=[start];while(st.length){var f=st.pop();if(!f)continue;if(match(f))return f;if(f.sibling&&f!==start)st.push(f.sibling);if(f.child)st.push(f.child);}return null;}function find(match){var rs=roots();for(var i=0;i<rs.length;i++){var f=walk(rs[i],match);if(f)return f;}return null;}function onPressOf(f){return f&&f.memoizedProps&&typeof f.memoizedProps.onPress==='function';}function target(f){if(onPressOf(f))return f;var d=f.child?walk(f.child,onPressOf):null;if(d)return d;var u=f.return;while(u){if(onPressOf(u))return u;u=u.return;}return null;}function enabled(t){var p=t.memoizedProps;return p.disabled!==true&&p.loading!==true;}var WHAT=\"Generate Speech\";function match(f){var p=f.memoizedProps;return !!p&&(p.label===\"Generate Speech\"||text(p)===\"Generate Speech\");}return new Promise(function(resolve){var n=0;function tick(){var f=find(match);var t=f&&target(f);if(t&&enabled(t)){try{t.memoizedProps.onPress();resolve({status:'pressed',target:WHAT});}catch(e){resolve({status:'error',target:WHAT,error:String(e)});}return;}if(++n>=120){resolve({status:f?'disabled':'not-found',target:WHAT});return;}setTimeout(tick,500);}tick();});})()",
         "assert": {
           "operator": "eq",

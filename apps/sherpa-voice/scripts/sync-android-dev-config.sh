@@ -40,10 +40,6 @@ else
     <domain includeSubdomains="true">10.0.2.2</domain>
     <domain includeSubdomains="true">localhost</domain>
     <domain includeSubdomains="true">127.0.0.1</domain>
-    <domain includeSubdomains="true">192.168.50.10</domain>
-    <domain includeSubdomains="true">192.168.50.11</domain>
-    <domain includeSubdomains="true">192.168.11.1</domain>
-    <domain includeSubdomains="true">192.168.1.39</domain>
   </domain-config>
 </network-security-config>
 EOF

@@ -29,15 +29,15 @@ const repoRoot = path.resolve(appRoot, '../..');
 const cdpBridge = path.join(appRoot, 'scripts/agentic/cdp-bridge.mjs');
 const fixturePath = path.join(
   repoRoot,
-  '.agent/fixtures/diarization/perps_controller_refactor_60m_16k_mono.wav'
+  '.agent/fixtures/diarization/private_meeting_60m_16k_mono.wav'
 );
 const outputPath = path.join(
   repoRoot,
-  '.agent/validation-logs/diarization/perps-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg.json'
+  '.agent/validation-logs/diarization/meeting-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg.json'
 );
 const scorePath = path.join(
   repoRoot,
-  '.agent/validation-logs/diarization/perps-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg-pyannote-score.json'
+  '.agent/validation-logs/diarization/meeting-60m-ios-physical-iphone12-windowed-global-reid-native-eres2net-fullseg-pyannote-score.json'
 );
 const summaryPath = path.join(
   repoRoot,
@@ -45,7 +45,7 @@ const summaryPath = path.join(
 );
 const referencePath = path.join(
   repoRoot,
-  '.agent/validation-logs/diarization/echobridge-reference/perps-60m-echobridge-num2.segments.json'
+  '.agent/validation-logs/diarization/echobridge-reference/meeting-60m-echobridge-num2.segments.json'
 );
 const scorerPath = path.join(appRoot, 'scripts/diarization-score-pyannote.py');
 const pythonBin =
@@ -172,7 +172,7 @@ function updateNativeSummary(result, scoreDoc) {
 
 function startFixtureServer() {
   const server = http.createServer((req, res) => {
-    if (!req.url || !req.url.includes('perps_controller_refactor_60m_16k_mono.wav')) {
+    if (!req.url || !req.url.includes('private_meeting_60m_16k_mono.wav')) {
       res.writeHead(404);
       res.end('not found');
       return;
@@ -263,14 +263,14 @@ async function main() {
 
   const server = await startFixtureServer();
   try {
-    process.stderr.write(`fixture server: http://${host}:${port}/perps_controller_refactor_60m_16k_mono.wav\n`);
+    process.stderr.write(`fixture server: http://${host}:${port}/private_meeting_60m_16k_mono.wav\n`);
     process.stderr.write(`target device filter: ${deviceFilter}\n`);
 
     const route = cdp('get-route');
     process.stderr.write(`agentic route: ${JSON.stringify(route)}\n`);
 
-    const downloadUrl = `http://${host}:${port}/perps_controller_refactor_60m_16k_mono.wav`;
-    cdp('eval', `globalThis.__AGENTIC__.downloadValidationFileFromUrl(${JSON.stringify(downloadUrl)}, 'perps_controller_refactor_60m_16k_mono.wav')`);
+    const downloadUrl = `http://${host}:${port}/private_meeting_60m_16k_mono.wav`;
+    cdp('eval', `globalThis.__AGENTIC__.downloadValidationFileFromUrl(${JSON.stringify(downloadUrl)}, 'private_meeting_60m_16k_mono.wav')`);
     const downloaded = await waitForLastResult('downloadValidationFileFromUrl', 30 * 60 * 1000);
     const audioUri = downloaded.uri;
     process.stderr.write(`fixture ready: ${audioUri} (${downloaded.size} bytes)\n`);

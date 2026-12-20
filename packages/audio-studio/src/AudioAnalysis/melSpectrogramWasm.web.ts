@@ -25,10 +25,12 @@ export async function initMelStreamingWasm(
     const Module = (await getWasmModule()) as MelSpectrogramWasmModule
     streamingModule = Module
     const actualFMax = fMax > 0 ? fMax : sampleRate / 2
+    // The C++ frame buffer holds fftLength samples; a longer window writes past it
+    const windowSize = Math.min(windowSizeSamples, fftLength)
     Module._mel_spectrogram_init(
         sampleRate,
         fftLength,
-        windowSizeSamples,
+        windowSize,
         hopLengthSamples,
         nMels,
         fMin,
