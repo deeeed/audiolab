@@ -1,6 +1,7 @@
 // Learn more https://docs.expo.io/guides/customizing-metro
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
+const { withArtifactBlockList } = require('../../scripts/metro-artifact-blocklist.cjs');
 
 // Find the project and workspace directories
 const projectRoot = __dirname;
@@ -19,6 +20,7 @@ config.resolver.nodeModulesPaths = [
 // 3. Resolve app and workspace imports only from the `nodeModulesPaths`
 // (requests from installed packages are the exception in step 4)
 config.resolver.disableHierarchicalLookup = true;
+config.resolver.blockList = withArtifactBlockList(config.resolver.blockList);
 
 const appNodeModules = path.resolve(projectRoot, 'node_modules') + path.sep;
 

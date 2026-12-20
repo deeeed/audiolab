@@ -7,6 +7,9 @@ const path = require('node:path')
 
 const pakLib = require('../../packages/audio-studio/package.json')
 const pakUI = require('../../packages/audio-ui/package.json')
+const {
+    withArtifactBlockList,
+} = require('../../scripts/metro-artifact-blocklist.cjs')
 
 // Find the project and workspace directories
 const projectRoot = __dirname
@@ -70,7 +73,7 @@ config.resolver.nodeModulesPaths = [path.resolve(projectRoot, 'node_modules')]
 config.resolver = {
     ...config.resolver,
     extraNodeModules,
-    blockList,
+    blockList: withArtifactBlockList(blockList),
     resolveRequest: (context, moduleName, platform) => {
         if (moduleName === '@siteed/audio-ui') {
             return {

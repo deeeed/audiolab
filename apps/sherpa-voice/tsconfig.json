@@ -23,6 +23,11 @@
       ],
     }
   },
+  "ts-node": {
+    "compilerOptions": {
+      "rootDir": "../.."
+    }
+  },
   "include": [
     "**/*.ts",
     "**/*.tsx"

@@ -1,0 +1,11 @@
+{
+  "ignore_dirs": [
+    ".task",
+    "temp",
+    ".farmslot",
+    ".agent",
+    ".runs",
+    ".omx",
+    "test-artifacts"
+  ]
+}
