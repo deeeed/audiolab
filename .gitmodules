@@ -1,0 +1,14 @@
+# ignore = all: a checkout moves the pin but not the files, and a stale copy is not a local edit.
+# Stage a new pin with `git add --force <path>`. Each package's setup.sh checks out the pinned source.
+[submodule "packages/sherpa-onnx.rn/third_party/sherpa-onnx"]
+	path = packages/sherpa-onnx.rn/third_party/sherpa-onnx
+	url = https://github.com/k2-fsa/sherpa-onnx.git
+	shallow = true
+	ignore = all
+# update = none: a plain `git submodule update` would download every Git LFS model in Moonshine.
+[submodule "packages/moonshine.rn/third_party/moonshine"]
+	path = packages/moonshine.rn/third_party/moonshine
+	url = https://github.com/moonshine-ai/moonshine.git
+	shallow = true
+	ignore = all
+	update = none

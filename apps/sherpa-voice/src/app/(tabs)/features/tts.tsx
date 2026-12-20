@@ -162,6 +162,7 @@ export default function TtsScreen() {
               marginBottom: theme.margin.m,
               color: theme.colors.onSurface,
             }}
+            testID="tts-text-input"
             multiline
             value={text}
             onChangeText={setText}

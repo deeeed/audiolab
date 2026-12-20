@@ -14,7 +14,8 @@ import {
   Platform,
   TextInput,
   TouchableOpacity,
-  View
+  View,
+  type TextInputProps,
 } from 'react-native';
 import { AudioStudioModule, type AudioDataEvent } from '@siteed/audio-studio';
 import { LegacyEventEmitter } from 'expo-modules-core';
@@ -52,6 +53,28 @@ function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = (seconds % 60).toFixed(1);
   return `${m}:${s.padStart(4, '0')}`;
+}
+
+/** Keeps the typed text, so a value can be cleared and "-1" or "0." typed, and reports valid numbers only. */
+function NumberInput({ value, onNumber, ...props }: Pick<TextInputProps, 'testID' | 'keyboardType' | 'editable'> & {
+  value: number;
+  onNumber: (value: number) => void;
+}) {
+  const theme = useTheme();
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <TextInput
+      {...props}
+      style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface, minWidth: 60 }}
+      value={draft ?? value.toString()}
+      onChangeText={(text) => {
+        setDraft(text);
+        const parsed = Number(text);
+        if (text.trim() && Number.isFinite(parsed)) onNumber(parsed);
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
 }
 
 function SpeakerTimeline({ segments, totalDuration }: { segments: DiarizationSegment[]; totalDuration: number }) {
@@ -812,31 +835,29 @@ export default function DiarizationScreen() {
         {/* Threads: hidden on web — WASM is single-threaded (no pthread support) */}
         {Platform.OS !== 'web' && (
           <ConfigRow label="Threads:">
-            <TextInput
-              style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface, minWidth: 60 }}
+            <NumberInput
               keyboardType="numeric"
-              value={numThreads.toString()}
-              onChangeText={(v) => { const n = parseInt(v); if (!isNaN(n) && n > 0) setNumThreads(n); }}
+              value={numThreads}
+              onNumber={(n) => { if (Number.isInteger(n) && n > 0) setNumThreads(n); }}
               editable={!initialized}
             />
           </ConfigRow>
         )}
 
         <ConfigRow label="Num Speakers (-1 = auto):">
-          <TextInput
-            style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface, minWidth: 60 }}
-            keyboardType="numeric"
-            value={numClusters.toString()}
-            onChangeText={(v) => { const n = parseInt(v); if (!isNaN(n)) setNumClusters(n); }}
+          <NumberInput
+            testID="diar-num-speakers-input"
+            keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric'}
+            value={numClusters}
+            onNumber={(n) => { if (Number.isInteger(n)) setNumClusters(n); }}
           />
         </ConfigRow>
 
         <ConfigRow label="Cluster Threshold:">
-          <TextInput
-            style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface, minWidth: 60 }}
+          <NumberInput
             keyboardType="decimal-pad"
-            value={threshold.toString()}
-            onChangeText={(v) => { const f = parseFloat(v); if (!isNaN(f) && f > 0 && f <= 1) setThreshold(f); }}
+            value={threshold}
+            onNumber={(f) => { if (f > 0 && f <= 1) setThreshold(f); }}
           />
         </ConfigRow>
       </Section>
@@ -933,7 +954,7 @@ export default function DiarizationScreen() {
               <TextInput
                 testID="diar-custom-audio-input"
                 style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface }}
-                placeholder="file:///.../perps_controller_refactor_5m_16k_mono.wav"
+                placeholder="file:///.../private_meeting_5m_16k_mono.wav"
                 placeholderTextColor={theme.colors.onSurfaceVariant}
                 value={customAudioPath}
                 onChangeText={setCustomAudioPath}

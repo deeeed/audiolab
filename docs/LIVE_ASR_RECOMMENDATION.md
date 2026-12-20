@@ -74,7 +74,7 @@ No exact reference transcript is committed for this clip, so only responsiveness
 | Moonshine Small Streaming  | streaming       |         1.23s |        2.44s |    1.08× |          0.87× |        5.2s | Better readable text than the rejected streaming baselines, but backlog grew |
 | Sherpa Qwen3-ASR 0.6B INT8 | rolling-offline |         9.40s |        9.40s |    1.32× |          0.58× |        1.8s | Delayed but higher quality-looking text                                      |
 
-### EchoBridge Perps 5-minute referenced meeting fixture
+### EchoBridge 5-minute referenced meeting fixture
 
 Runtime label note: `rolling-offline` means bounded-window simulated delayed-live replay; `segmented offline` means pure file-mode offline processing after audio is available.
 
@@ -105,7 +105,7 @@ Run the practical 5-minute recommendation matrix:
 cd apps/playground
 ADB_SERIAL=<adb-serial> \
 BENCHMARK_DEVICE="Pixel 6a - 16 - API 36" \
-BENCHMARK_PRESET=mobile-asr-recommendation-echobridge-perps-5m \
+BENCHMARK_PRESET=mobile-asr-recommendation-echobridge-meeting-5m \
 BENCHMARK_SIMULATED_TIMEOUT_MS=600000 \
 BENCHMARK_OFFLINE_TIMEOUT_MS=1800000 \
 node scripts/agentic/direct-asr-benchmark.mjs

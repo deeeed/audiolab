@@ -50,8 +50,8 @@
     ]
   },
   "hooks": {
-    "setup": "IOS_DEVICE_UDID=\"{{ios_device_udid}}\" bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/deps.sh\" \"{{repo}}\"",
-    "post_merge_install": "IOS_DEVICE_UDID=\"{{ios_device_udid}}\" bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/deps.sh\" \"{{repo}}\"",
+    "setup": "PLATFORM=\"{{platform}}\" IOS_DEVICE_UDID=\"{{ios_device_udid}}\" bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/deps.sh\" \"{{repo}}\"",
+    "post_merge_install": "PLATFORM=\"{{platform}}\" IOS_DEVICE_UDID=\"{{ios_device_udid}}\" bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/deps.sh\" \"{{repo}}\"",
     "preflight": "bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/runtime.sh\" launch \"{{repo}}\" \"{{metro_port}}\" \"{{cdp_port}}\" \"{{platform}}\" \"{{simulator}}\" \"{{adb_serial}}\" \"\" \"{{ios_device_udid}}\" \"{{ios_inspector_id}}\"",
     "health_check": "METRO_PORT={{metro_port}} WATCHER_PORT={{metro_port}} bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/recipe-hook.sh\" health \"{{repo}}\" \"{{platform}}\" \"{{simulator}}\" \"{{adb_serial}}\" \"\" \"\" \"{{ios_device_udid}}\" \"{{ios_inspector_id}}\"",
     "dev_server_check": "lsof -nP -iTCP:{{metro_port}} -sTCP:LISTEN >/dev/null 2>&1",
@@ -260,6 +260,19 @@
           "flow": "review-pr"
         },
         "templateId": "review-pr/default"
+      },
+      {
+        "when": {
+          "flow": "dev",
+          "runMode": "interactive"
+        },
+        "templateId": "dev/interactive"
+      },
+      {
+        "when": {
+          "flow": "dev"
+        },
+        "templateId": "dev/default"
       }
     ]
   },
@@ -291,7 +304,7 @@
           "preflight"
         ],
         "hooks": {
-          "preflight": "source \"{{farmslot_dir}}/projects/audiolab-farm/scripts/env.sh\" && export PATH=\"$AUDIOLAB_NODE_BIN:$MOBILE_RUBY_BIN:$PATH\" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 && cd \"{{repo}}/apps/playground\" && SDKROOT=\"$(xcrun --sdk macosx --show-sdk-path)\" nice -n 15 yarn expo prebuild --clean --platform ios && cd \"{{repo}}\" && REBUILD=1 SKIP_BUILD=0 USE_CCACHE=1 AGENTIC_LAUNCH_TIMEOUT=1500 nice -n 15 bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/runtime.sh\" launch \"{{repo}}\" \"{{metro_port}}\" \"{{cdp_port}}\" ios \"{{simulator}}\" \"{{adb_serial}}\" \"\" \"{{ios_device_udid}}\" \"{{ios_inspector_id}}\""
+          "preflight": "source \"{{farmslot_dir}}/projects/audiolab-farm/scripts/env.sh\" && export PATH=\"$AUDIOLAB_NODE_BIN:$MOBILE_RUBY_BIN:$PATH\" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 && export AUDIOLAB_TARGET_APP=\"apps/$(basename \"$(audiolab_app_root \"{{repo}}\")\")\" && cd \"{{repo}}/$AUDIOLAB_TARGET_APP\" && SDKROOT=\"$(xcrun --sdk macosx --show-sdk-path)\" nice -n 15 yarn expo prebuild --clean --platform ios && cd \"{{repo}}\" && REBUILD=1 SKIP_BUILD=0 USE_CCACHE=1 AGENTIC_LAUNCH_TIMEOUT=1500 nice -n 15 bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/runtime.sh\" launch \"{{repo}}\" \"{{metro_port}}\" \"{{cdp_port}}\" ios \"{{simulator}}\" \"{{adb_serial}}\" \"\" \"{{ios_device_udid}}\" \"{{ios_inspector_id}}\""
         }
       },
       "native-toolchain-android": {
@@ -309,7 +322,7 @@
           "preflight"
         ],
         "hooks": {
-          "preflight": "source \"{{farmslot_dir}}/projects/audiolab-farm/scripts/env.sh\" && export ANDROID_DEVICE=\"{{avd}}\" ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a GRADLE_OPTS=\"-Dorg.gradle.project.reactNativeArchitectures=arm64-v8a\" && export PATH=\"$AUDIOLAB_NODE_BIN:$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH\" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 && if ! command -v patchelf >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 nice -n 15 brew install patchelf; fi && cd \"{{repo}}\" && nice -n 15 bash packages/moonshine.rn/scripts/build-isolated-android-aar.sh && cd \"{{repo}}/apps/playground\" && if [ ! -x android/gradlew ]; then nice -n 15 yarn expo prebuild --clean --platform android; fi && cd \"{{repo}}\" && REBUILD=1 SKIP_BUILD=0 AGENTIC_LAUNCH_TIMEOUT=1500 nice -n 15 bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/runtime.sh\" launch \"{{repo}}\" \"{{metro_port}}\" \"{{cdp_port}}\" android \"{{simulator}}\" \"{{adb_serial}}\" \"\" \"\" \"\""
+          "preflight": "source \"{{farmslot_dir}}/projects/audiolab-farm/scripts/env.sh\" && export ANDROID_DEVICE=\"{{avd}}\" ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a GRADLE_OPTS=\"-Dorg.gradle.project.reactNativeArchitectures=arm64-v8a\" && export PATH=\"$AUDIOLAB_NODE_BIN:$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH\" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 && if ! command -v patchelf >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 nice -n 15 brew install patchelf; fi && cd \"{{repo}}\" && nice -n 15 bash packages/moonshine.rn/scripts/build-isolated-android-aar.sh && export AUDIOLAB_TARGET_APP=\"apps/$(basename \"$(audiolab_app_root \"{{repo}}\")\")\" && cd \"{{repo}}/$AUDIOLAB_TARGET_APP\" && if [ ! -x android/gradlew ]; then nice -n 15 yarn expo prebuild --clean --platform android; fi && cd \"{{repo}}\" && REBUILD=1 SKIP_BUILD=0 AGENTIC_LAUNCH_TIMEOUT=1500 nice -n 15 bash \"{{repo}}/scripts/agentic/lib/run-farm-hook.sh\" \"{{farmslot_dir}}/projects/audiolab-farm/scripts/runtime.sh\" launch \"{{repo}}\" \"{{metro_port}}\" \"{{cdp_port}}\" android \"{{simulator}}\" \"{{adb_serial}}\" \"\" \"\" \"\""
         }
       }
     }
@@ -624,6 +637,41 @@
   "artifacts_repo": "deeeed/farmslot-artifacts",
   "timeouts": {
     "prepare_preflight_s": 1800
+  },
+  "monitoring": {
+    "flows": {
+      "dev": {
+        "total_timeout_min": 180
+      },
+      "pr-complete": {
+        "total_timeout_min": 150
+      }
+    }
+  },
+  "auto_recovery": {
+    "enabled": true,
+    "maxAttempts": 1,
+    "allowedSteps": [
+      "prepare",
+      "monitor",
+      "ci-watch"
+    ],
+    "allowedCategories": [
+      "infra",
+      "timeout",
+      "env-drift",
+      "flake"
+    ],
+    "disabled_patterns": [],
+    "llm": {
+      "enabled": true,
+      "dailyUsdCap": 0.25,
+      "timeoutMs": 20000
+    }
+  },
+  "evidence_prefilter": {
+    "mode": "suggest",
+    "min_runs_for_autonomous": 20
   },
   "worker_terminal": {
     "requireSignal": true,

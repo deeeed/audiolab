@@ -25,7 +25,7 @@ const ANDROID_PACKAGE_NAME =
     APP_VARIANT === 'production'
         ? 'net.siteed.audioplayground'
         : `net.siteed.audioplayground.${APP_VARIANT}`
-const ANDROID_STAGED_FIXTURE = `/data/user/0/${ANDROID_PACKAGE_NAME}/files/agent-fixtures/perps_controller_refactor_100m.opus`
+const ANDROID_STAGED_FIXTURE = `/data/user/0/${ANDROID_PACKAGE_NAME}/files/agent-fixtures/private_meeting_100m.opus`
 const WEB_SAFE_RANGE_LIMIT_MS = 5 * 60 * 1000
 
 const DEFAULT_FIXTURE_URI = Platform.select({

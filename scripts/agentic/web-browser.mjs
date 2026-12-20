@@ -288,6 +288,8 @@ async function cmdLaunch() {
     '--force-device-scale-factor=1',
     '--use-fake-ui-for-media-stream',
     '--autoplay-policy=no-user-gesture-required',
+    // Skia needs WebGL; without a GPU, Chrome only offers it in software.
+    '--enable-unsafe-swiftshader',
   ];
   if (fakeAudio) {
     launchArgs.push(

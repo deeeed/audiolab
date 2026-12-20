@@ -222,10 +222,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
                         : [
                             '10.0.2.2',
                             'localhost',
-                            '192.168.50.10',
-                            '192.168.50.11',
-                            '192.168.11.1',
-                            '192.168.1.39',
                         ],
                 },
             ],

@@ -2,6 +2,8 @@
 
 Use the task's active checklist marker for progress. Fix only the reported cause; leave unrelated changes alone.
 
+## Checklist
+
 - [ ] Read TASK.md, the named review feedback and relevant source. Explain any rejected finding with evidence.
 - [ ] Apply the smallest accepted fixes and write regression tests for changed behavior.
 - [ ] Changed-file CI [DETERMINISTIC: ci.local_check]. Call this step through `{{TASK_DIR}}/mark 3`; the engine runs the frozen command and retains a receipt. Read failures, fix them and repeat the mark. Do not launch validation commands yourself.
