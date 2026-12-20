@@ -141,6 +141,9 @@ for ARCH in ios-arm64 ios-arm64_x86_64-simulator; do
   cp "$CORE_DIR/module.modulemap" "$HEADERS_PATH/module.modulemap"
 done
 
+# Lets scripts/build-isolated-ios-xcframework.sh refuse a build of older sources.
+printf '%s' "$MOONSHINE_BUILD" > "$CORE_BUILD_DIR/moonshine-build.txt"
+
 rm -rf "$OUTPUT_XCFRAMEWORK"
 cp -R "$TMP_XCFRAMEWORK" "$OUTPUT_XCFRAMEWORK"
 printf 'local-%s' "$MOONSHINE_BUILD" > "$OUTPUT_XCFRAMEWORK/.installed-artifact"
