@@ -378,6 +378,8 @@ function getInspectorOrigin(wsUrl) {
   return getInspectorOriginCandidates(wsUrl)[0];
 }
 
+const WEB_PROBE_BUDGET_MS = 60000;
+
 /**
  * Discover web Chrome targets by reading .agent/web-browser.json and
  * querying Chrome's /json/list on the CDP port.
@@ -460,18 +462,24 @@ async function discoverWebTargets(metroPort, WebSocketImpl) {
 
   if (pageTargets.length === 0) return [];
 
-  // Probe the first matching page for __AGENTIC__
-  for (const target of pageTargets) {
-    const hasAgentic = await probeTarget(target.webSocketDebuggerUrl, WebSocketImpl);
-    if (hasAgentic) {
-      return [
-        {
-          wsUrl: target.webSocketDebuggerUrl,
-          deviceName: 'web (Chrome)',
-        },
-      ];
+  // Probe the matching pages for __AGENTIC__. The connection file only exists
+  // after the bridge answered once, so a silent page is busy: WASM model loading
+  // and inference block its main thread for longer than one probe.
+  const deadline = Date.now() + WEB_PROBE_BUDGET_MS;
+  do {
+    for (const target of pageTargets) {
+      const hasAgentic = await probeTarget(target.webSocketDebuggerUrl, WebSocketImpl);
+      if (hasAgentic) {
+        return [
+          {
+            wsUrl: target.webSocketDebuggerUrl,
+            deviceName: 'web (Chrome)',
+          },
+        ];
+      }
     }
-  }
+    await sleep(500);
+  } while (Date.now() < deadline);
 
   return [];
 }

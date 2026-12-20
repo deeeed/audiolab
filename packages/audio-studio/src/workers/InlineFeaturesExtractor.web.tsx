@@ -11,6 +11,8 @@ export const InlineFeaturesExtractor = `
 const N_FFT = 1024;
 const N_CHROMA = 12;
 const STRUCT_SIZE = 32; // CAudioFeaturesResult
+const MEL_FFT = 2048;
+const N_MELS = 128;
 
 // --- WASM module state ---
 let wasmModule = null;
@@ -18,6 +20,7 @@ let wasmInitPromise = null;
 let wasmFramePtr = 0;
 let wasmFrameCapacity = 0;
 let wasmResultPtr = 0;
+let wasmMelPtr = 0;
 
 function initWasm(sampleRate) {
     if (wasmInitPromise) return wasmInitPromise;
@@ -61,6 +64,28 @@ function readWasmResult(Module, ptr) {
     return { centroid: centroid, flatness: flatness, rolloff: rolloff, bandwidth: bandwidth, mfcc: mfcc, chromagram: chromagram };
 }
 
+// Copy a segment to the WASM heap, growing the input buffer when needed
+function copyFrameToHeap(Module, segment) {
+    if (segment.length > wasmFrameCapacity) {
+        if (wasmFramePtr) Module._free(wasmFramePtr);
+        wasmFramePtr = Module._malloc(segment.length * 4);
+        wasmFrameCapacity = segment.length;
+    }
+    Module.HEAPF32.set(segment, wasmFramePtr >> 2);
+}
+
+// One mel frame per segment, with the same parameters as iOS and Android
+function computeMelWasm(segment, sampleRate) {
+    if (!wasmModule) return [];
+    var Module = wasmModule;
+    var windowSize = Math.min(segment.length, MEL_FFT);
+    Module._mel_spectrogram_init(sampleRate, MEL_FFT, windowSize, windowSize, N_MELS, 0, sampleRate / 2, 0);
+    if (!wasmMelPtr) wasmMelPtr = Module._malloc(N_MELS * 4);
+    copyFrameToHeap(Module, segment);
+    if (!Module._mel_spectrogram_compute_frame(wasmFramePtr, segment.length, wasmMelPtr)) return [];
+    return Array.from(Module.HEAPF32.subarray(wasmMelPtr >> 2, (wasmMelPtr >> 2) + N_MELS));
+}
+
 // Compute spectral/MFCC/chroma features for a segment via WASM C++
 function computeFeaturesWasm(segment, sampleRate, featureOptions) {
     if (!wasmModule || !wasmResultPtr) {
@@ -79,13 +104,7 @@ function computeFeaturesWasm(segment, sampleRate, featureOptions) {
     // Re-init if needed (different feature flags)
     Module._audio_features_init(sampleRate, N_FFT, 13, 26, needMfcc ? 1 : 0, needChroma ? 1 : 0);
 
-    // Allocate/grow input buffer on WASM heap
-    if (segment.length > wasmFrameCapacity) {
-        if (wasmFramePtr) Module._free(wasmFramePtr);
-        wasmFramePtr = Module._malloc(segment.length * 4);
-        wasmFrameCapacity = segment.length;
-    }
-    Module.HEAPF32.set(segment, wasmFramePtr >> 2);
+    copyFrameToHeap(Module, segment);
 
     var ok = Module._audio_features_compute_frame(wasmFramePtr, segment.length, wasmResultPtr);
     if (!ok) {
@@ -162,6 +181,8 @@ self.onmessage = function (event) {
     var numberOfChannels = event.data.numberOfChannels;
     var _features = event.data.features;
     var features = _features || {};
+    // The live recorder computes its own mel frames, so only extraction asks for them here
+    var computeMel = !!event.data.computeMel;
     var bytesPerSample = bitDepth / 8;
 
     var subChunkStartTime = (typeof fullAudioDurationMs === 'number' && !isNaN(fullAudioDurationMs) && fullAudioDurationMs >= 0)
@@ -170,7 +191,7 @@ self.onmessage = function (event) {
     // Check if any C++-backed features are requested
     var needWasm = features.spectralCentroid || features.spectralFlatness ||
                    features.spectralRolloff || features.spectralBandwidth ||
-                   features.mfcc || features.chromagram;
+                   features.mfcc || features.chromagram || computeMel;
 
     function createFeaturesObject(maxAmp, rms, sumSquares, zeroCrossings, segLen, wasmResult, startIdx, endIdx) {
         if (!Object.values(features).some(function(v) { return v; })) return undefined;
@@ -186,6 +207,7 @@ self.onmessage = function (event) {
         if (features.spectralBandwidth) result.spectralBandwidth = wasmResult.bandwidth;
         if (features.mfcc) result.mfcc = wasmResult.mfcc;
         if (features.chromagram) result.chromagram = wasmResult.chromagram;
+        if (computeMel) result.melSpectrogram = computeMelWasm(channelData.slice(startIdx, endIdx), sampleRate);
         if (features.hnr) result.hnr = extractHNR(channelData.slice(startIdx, endIdx));
         if (features.pitch) result.pitch = estimatePitch(channelData.slice(startIdx, endIdx), sampleRate);
         return result;

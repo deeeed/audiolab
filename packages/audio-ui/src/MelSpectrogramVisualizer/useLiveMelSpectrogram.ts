@@ -17,11 +17,13 @@ export function useLiveMelSpectrogram(
     maxFrames: number = 50
 ): LiveMelSpectrogramData | null {
     const lastProcessedIdRef = useRef(-1)
+    const lastPointRef = useRef<WaveformBar | undefined>(undefined)
     const framesRef = useRef<number[][]>([])
 
     return useMemo(() => {
         if (!analysisData?.dataPoints?.length) {
             lastProcessedIdRef.current = -1
+            lastPointRef.current = undefined
             framesRef.current = []
             return null
         }
@@ -29,8 +31,12 @@ export function useLiveMelSpectrogram(
         const dataPoints = analysisData.dataPoints
         const lastDpId = getPointId(dataPoints.at(-1))
 
-        // Detect reset (new recording): ids jumped backwards
-        if (lastDpId < lastProcessedIdRef.current) {
+        // Start over when the data is not a continuation of what was processed:
+        // ids jumped backwards, or the last processed point is gone (another
+        // analysis can end on the same id)
+        const isContinuation =
+            !lastPointRef.current || dataPoints.includes(lastPointRef.current)
+        if (lastDpId < lastProcessedIdRef.current || !isContinuation) {
             framesRef.current = []
             lastProcessedIdRef.current = -1
         }
@@ -55,6 +61,7 @@ export function useLiveMelSpectrogram(
             }
         }
         lastProcessedIdRef.current = lastDpId
+        lastPointRef.current = dataPoints.at(-1)
 
         // Trim to sliding window
         if (framesRef.current.length > maxFrames) {
