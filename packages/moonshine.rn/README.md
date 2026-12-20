@@ -171,12 +171,20 @@ returning a partial success result.
 - `setIntentThreshold()` / `getIntentThreshold()`
 - `getIntentCount()`
 
+On Android and iOS, `modelPath` is a directory with `tokenizer.bin` and
+`model_q4.ort` (the default) or, with `modelVariant: 'q8'`,
+`model_quantized.ort`. Both come from
+`https://download.moonshine.ai/model/embeddinggemma-300m/`. Moonshine 0.1 no
+longer loads the `.onnx` and `.onnx_data` files, or the `fp32`, `fp16` and
+`q4f16` variants.
+
 ## Model options
 
 Typed transcriber options include:
 
 - `identifySpeakers`
-- `speakerIdClusterThreshold`
+- `diarizationModelDir` (Android and iOS, required with `identifySpeakers`)
+- `speakerIdClusterThreshold` (web only)
 - `vadThreshold`
 - `vadHopSize`
 - `vadWindowDurationMs`
@@ -206,7 +214,6 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
     wordTimestamps: true,
     vadThreshold: 0.5,
     identifySpeakers: false,
-    speakerIdClusterThreshold: 0.7,
   },
 });
 ```
@@ -216,7 +223,7 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
 | Enable word timings | `options.wordTimestamps` | Requires compatible model assets; see [Word timestamps](#word-timestamps). |
 | Tune voice activity detection | `vadThreshold`, `vadHopSize`, `vadWindowDurationMs`, `vadMaxSegmentDurationMs`, `vadLookBehindSampleCount` | Useful when input has long silence, noise, or unusual speech pacing. |
 | Debug model calls | `logApiCalls`, `logOrtRuns`, `logOutputText`, `saveInputWavPath` | Development-only; avoid verbose logging in production builds. |
-| Experimental speaker hints | `identifySpeakers`, `speakerIdClusterThreshold` | Not trusted diarization; see [Speaker metadata](#speaker-metadata). |
+| Experimental speaker hints | `identifySpeakers`, `diarizationModelDir` | Not trusted diarization; see [Speaker metadata](#speaker-metadata). |
 | Upstream option not typed yet | `transcriberOptions` | Low-level escape hatch; prefer typed options when available. |
 
 ### Native install overrides
@@ -237,7 +244,7 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
 
 The public npm package does not ship the Android AAR so installs stay small.
 Gradle downloads a checksum-pinned isolated AAR from the matching GitHub
-release. It uses upstream Moonshine 0.1.5 and gives its bundled ONNX Runtime the
+release. It uses upstream Moonshine 0.1.6 and gives its bundled ONNX Runtime the
 private `libmoonshine_onnxruntime.so` SONAME.
 
 Set `SITEED_MOONSHINE_ANDROID_USE_SOURCE=1` to use the repo-local
@@ -266,9 +273,8 @@ xcframework dynamically.
 By default, the script downloads
 `Moonshine.xcframework.zip` from the package release artifact URL for the
 current npm version, using the `@siteed/moonshine.rn@<version>` GitHub release
-tag. For the current native artifact line, the released archive is `91,320,003` bytes
-(about `87 MiB`) and expands to about `198 MiB` for the xcframework. The
-prepared `prebuilt/ios` directory is about `333 MiB` after the selected slice is
+tag. The archive is about `31 MiB` and expands to about `88 MiB`. The prepared
+`prebuilt/ios` directory is about `147 MiB` after the simulator slice is
 copied into `prebuilt/ios/current`, so CI and developer machines need network
 access the first time each version is prepared.
 
@@ -281,6 +287,10 @@ before npm publish. To override the expected checksum, set
 `SITEED_MOONSHINE_IOS_XCFRAMEWORK_SHA256`; this intentionally replaces the
 package-pinned checksum and should only be used for trusted mirrors or local
 development artifacts.
+
+The iOS installer keeps a custom archive or source build until the Moonshine
+version changes. To go back to the release archive, delete
+`prebuilt/ios/Moonshine.xcframework` in this package and run `pod install`.
 
 Downloaded archives are cached outside `node_modules` so reinstalling packages
 does not force another network fetch. On macOS the default cache is
@@ -377,6 +387,19 @@ Word timestamps depend on model assets, not just API flags.
 Speaker-turn / speaker-clustering hints are available, but they should be
 considered **experimental**. They are useful for tentative turn segmentation,
 not trusted diarization or speaker identity.
+
+On Android and iOS, `identifySpeakers` needs two models that are not bundled
+with the library. Download `segmentation.ort` and `embedding.ort` (about 8 MB
+together) from `https://download.moonshine.ai/model/diarization-community1/`
+and pass their directory as `diarizationModelDir`. Without them, creating the
+transcriber fails.
+
+Each line reports the speaker who talks longest in it. Moonshine can revise
+that speaker after the line is complete. When it does, the line has
+`haveSpeakersChanged: true` and arrives in another `lineUpdated` event.
+
+Moonshine 0.1 removed the clustering threshold, so `speakerIdClusterThreshold`
+only works on web. Android and iOS reject it with an error.
 
 ## Advanced / repo-local workflows
 

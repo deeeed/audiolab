@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Android and iOS now both use upstream Moonshine 0.1.6. iOS moves from a v0.0.59 source build to the xcframework upstream publishes, with its ONNX Runtime kept private as before. The iOS download drops from 86 MB to 32 MB. Web is unchanged.
+- **iOS, breaking:** intent recognition needs ORT-format models (`model_q4.ort` or `model_quantized.ort`, plus `tokenizer.bin`). The old `.onnx` and `.onnx_data` files no longer load, and the `fp32`, `fp16` and `q4f16` variants are gone. Android already worked this way.
+- **iOS, breaking:** `identifySpeakers` needs `segmentation.ort` and `embedding.ort`, passed through `diarizationModelDir`. They used to be compiled into the library. Android already worked this way.
+- iOS: `unregisterIntent` now succeeds for a phrase that isn't registered, as on Android.
+- iOS lines report `haveSpeakersChanged`, and a completed line whose speaker is revised arrives in another `lineUpdated` event, as on Android.
+
+### Removed
+
+- `speakerIdClusterThreshold` on Android and iOS. Moonshine 0.1 has no such option, so passing it now fails with an error that names it. It still works on web.
+
+### Fixed
+
+- iOS: an existing checkout now replaces the native library when the pinned version changes. It used to keep any library already there.
+- iOS: `identifySpeakers` with missing or damaged speaker models now fails before the speech model loads. It used to leak that model.
+- iOS: streaming word times stay correct with `wordTimestamps` or `identifySpeakers`. Moonshine 0.1 loses them when it reuses its previous draft, so that is off in these modes. Updates take a little longer.
+- iOS: transcribers created from memory keep their model data for as long as they live. Moonshine reads those buffers in place, and they were freed right after loading.
+
 ## [0.4.3] - 2026-11-27
 
 ### Fixed

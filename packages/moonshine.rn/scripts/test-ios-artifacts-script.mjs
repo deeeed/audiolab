@@ -131,6 +131,7 @@ try {
       {
         name: '@siteed/moonshine.rn-test',
         version: TEST_VERSION,
+        moonshineVersion: 'v1',
         moonshineArtifacts: { ios: { xcframeworkSha256: goodSha } },
       },
       null,
@@ -148,6 +149,48 @@ try {
   resetGeneratedArtifacts()
   runInstaller({ SITEED_MOONSHINE_IOS_XCFRAMEWORK_URL: 'file:///does/not/exist.zip' })
   assertGeneratedArtifacts()
+
+  const marker = path.join(packageDir, 'prebuilt/ios/Moonshine.xcframework/.installed-artifact')
+  const deviceLibrary = path.join(
+    packageDir,
+    'prebuilt/ios/Moonshine.xcframework/ios-arm64/libmoonshine.a'
+  )
+  const offline = { SITEED_MOONSHINE_IOS_XCFRAMEWORK_URL: 'file:///does/not/exist.zip' }
+  for (const [installed, expected] of [
+    [null, 'device'], // installed before the marker existed
+    ['0'.repeat(64), 'device'], // another version
+    [goodSha, 'kept'],
+    ['local-v1', 'kept'], // source build of the pinned version
+    ['local-v0', 'device'], // source build of an older version
+    ['local-v1-custom', 'kept'], // custom archive for the pinned version
+    ['local-v0-custom', 'device'], // custom archive for an older version
+  ]) {
+    fs.writeFileSync(deviceLibrary, 'kept')
+    if (installed === null) fs.rmSync(marker)
+    else fs.writeFileSync(marker, installed)
+    runInstaller(offline)
+    const actual = fs.readFileSync(deviceLibrary, 'utf8')
+    if (actual !== expected) {
+      throw new Error(`Marker ${installed}: expected ${expected}, got ${actual}`)
+    }
+  }
+
+  // A custom archive must survive a later build that runs without the override.
+  const customZip = path.join(tempRoot, 'custom.zip')
+  fs.writeFileSync(path.join(deviceSlice, 'libmoonshine.a'), 'custom')
+  run('/usr/bin/zip', ['-qry', customZip, 'Moonshine.xcframework'], { cwd: artifactRoot })
+  const custom = {
+    SITEED_MOONSHINE_IOS_XCFRAMEWORK_URL: pathToFileURL(customZip).href,
+    SITEED_MOONSHINE_IOS_XCFRAMEWORK_SHA256: sha256(customZip),
+  }
+  for (const [env, expected] of [
+    [custom, 'custom'],
+    [offline, 'custom'],
+  ]) {
+    runInstaller(env)
+    const actual = fs.readFileSync(deviceLibrary, 'utf8')
+    if (actual !== expected) throw new Error(`Custom archive: got ${actual}`)
+  }
 
   resetGeneratedArtifacts()
   fs.writeFileSync(cacheZipPath(goodSha), 'corrupt cache')

@@ -219,7 +219,7 @@ export async function prepareMoonshineDiarizationModels(
     onStatus?: (message: string) => void,
 ): Promise<string> {
     if (!supportsExternalMoonshineDiarizationModels(Platform.OS)) {
-        throw new Error('External Moonshine diarization models require Android 0.1.5')
+        throw new Error('External Moonshine diarization models require Android or iOS')
     }
 
     await FileSystem.makeDirectoryAsync(moonshineDiarizationRoot, {

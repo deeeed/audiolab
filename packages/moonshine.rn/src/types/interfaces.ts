@@ -21,7 +21,10 @@ export const MOONSHINE_TRANSCRIPTION_CANCELLED_CODE =
   'MOONSHINE_TRANSCRIPTION_CANCELLED';
 
 export interface MoonshineModelOptions {
-  /** Android 0.1.5-only override for external segmentation and embedding models. */
+  /**
+   * Directory with `segmentation.ort` and `embedding.ort`. Android and iOS need it
+   * when `identifySpeakers` is true. Web ignores it.
+   */
   diarizationModelDir?: string;
   identifySpeakers?: boolean;
   logApiCalls?: boolean;
@@ -29,6 +32,7 @@ export interface MoonshineModelOptions {
   logOutputText?: boolean;
   maxTokensPerSecond?: number;
   saveInputWavPath?: string;
+  /** Web only. Moonshine 0.1 removed it, so Android and iOS reject it. */
   speakerIdClusterThreshold?: number;
   vadHopSize?: number;
   vadLookBehindSampleCount?: number;

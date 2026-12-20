@@ -63,11 +63,11 @@ function main() {
     )
     assert(
         moonshineAndroid.includes('TranscriberOption("diarization_model_dir"'),
-        'Android 0.1.5 must forward the external diarization model directory'
+        'Android must forward the external diarization model directory'
     )
     assert(
-        !moonshineIos.includes('addOption(@"diarization_model_dir"'),
-        'Pinned iOS v0.0.59 must not receive the unsupported diarization_model_dir option'
+        moonshineIos.includes('addOption(@"diarization_model_dir"'),
+        'iOS must forward the external diarization model directory'
     )
     assert(
         result.benchmarkVersion === manifest.benchmarkVersion,

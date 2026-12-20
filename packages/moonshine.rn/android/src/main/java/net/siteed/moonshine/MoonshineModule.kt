@@ -773,11 +773,9 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
           it.hasKey("speakerIdClusterThreshold") &&
           !it.isNull("speakerIdClusterThreshold")
         ) {
-          options.add(
-            TranscriberOption(
-              "speaker_id_cluster_threshold",
-              it.getDouble("speakerIdClusterThreshold").toString()
-            )
+          throw IllegalArgumentException(
+            "speakerIdClusterThreshold is not supported since Moonshine 0.1. " +
+              "Remove it from the transcriber options."
           )
         }
         if (it.hasKey("vadThreshold") && !it.isNull("vadThreshold")) {

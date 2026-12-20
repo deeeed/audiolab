@@ -188,8 +188,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
                         }
                     },
                     android: {
-                        // Moonshine Maven AAR 0.1.5 declares minSdk 26. Source-built AARs pinned
-                        // to v0.0.59 still declare 35 and will raise the merged floor.
+                        // Moonshine 0.1.6 AARs declare minSdk 26.
                         minSdkVersion: 26,
                         // Keep .so files uncompressed so AGP 8.5+ can zipalign them at 16KB boundaries
                         // Required for Google Play's 16KB page size alignment check (Android 15+)

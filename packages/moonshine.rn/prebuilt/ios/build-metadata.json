@@ -1,5 +1,4 @@
 {
-  "moonshineVersion": "v0.0.59",
-  "iosFrameworkPath": "prebuilt/ios/Moonshine.xcframework",
-  "speakerEmbeddingDataOverride": ""
+  "moonshineVersion": "v0.1.6",
+  "iosFrameworkPath": "prebuilt/ios/Moonshine.xcframework"
 }

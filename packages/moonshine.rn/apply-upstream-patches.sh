@@ -6,7 +6,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UPSTREAM_DIR="$SCRIPT_DIR/third_party/moonshine"
 PATCHES=(
   "patches/OrtAndroidOverrides.patch"
-  "patches/LongStreamingMemory.patch"
 )
 
 if [ ! -d "$UPSTREAM_DIR/.git" ]; then
