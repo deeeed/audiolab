@@ -131,7 +131,7 @@ try {
       {
         name: '@siteed/moonshine.rn-test',
         version: TEST_VERSION,
-        moonshineVersion: 'v1',
+        moonshineBuild: 'v1-siteed.1',
         moonshineArtifacts: { ios: { xcframeworkSha256: goodSha } },
       },
       null,
@@ -160,10 +160,11 @@ try {
     [null, 'device'], // installed before the marker existed
     ['0'.repeat(64), 'device'], // another version
     [goodSha, 'kept'],
-    ['local-v1', 'kept'], // source build of the pinned version
-    ['local-v0', 'device'], // source build of an older version
-    ['local-v1-custom', 'kept'], // custom archive for the pinned version
-    ['local-v0-custom', 'device'], // custom archive for an older version
+    ['local-v1-siteed.1', 'kept'], // source build of the pinned build
+    ['local-v1', 'device'], // source build from before our patches
+    ['local-v0-siteed.1', 'device'], // source build of an older version
+    ['local-v1-siteed.1-custom', 'kept'], // custom archive for the pinned build
+    ['local-v1-custom', 'device'], // custom archive for an older build
   ]) {
     fs.writeFileSync(deviceLibrary, 'kept')
     if (installed === null) fs.rmSync(marker)

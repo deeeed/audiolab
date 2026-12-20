@@ -1,0 +1,53 @@
+diff --git a/core/moonshine-streaming-model.cpp b/core/moonshine-streaming-model.cpp
+index b223077..52afaf4 100644
+--- a/core/moonshine-streaming-model.cpp
++++ b/core/moonshine-streaming-model.cpp
+@@ -1439,8 +1439,9 @@ int MoonshineStreamingModel::decode_full(MoonshineStreamingState *state,
+ 
+   // Compute max tokens based on memory length (similar to new decoder)
+   float duration_sec = state->memory_len * 0.020f;
+-  int max_tokens = std::min(static_cast<int>(std::ceil(duration_sec * 6.5)),
+-                            config.max_seq_len);
++  int max_tokens = std::min(
++      static_cast<int>(std::ceil(duration_sec * max_tokens_per_second)),
++      config.max_seq_len);
+ 
+   // Helper lambda for argmax
+   auto argmax = [this](const float *logits) -> int {
+diff --git a/core/moonshine-streaming-model.h b/core/moonshine-streaming-model.h
+index c31d40d..ac9bdb2 100644
+--- a/core/moonshine-streaming-model.h
++++ b/core/moonshine-streaming-model.h
+@@ -125,6 +125,10 @@ struct MoonshineStreamingModel {
+   int cross_attn_enc_len = 0;
+   int cross_attn_steps = 0;  // total layer*step entries collected
+ 
++  // Upper bound on decoded tokens per second of audio in decode_full(); the
++  // Transcriber overwrites it with TranscriberOptions::max_tokens_per_second.
++  float max_tokens_per_second = 6.5f;
++
+   MoonshineStreamingModel(
+       bool log_ort_run = false,
+       const std::vector<std::string> &ort_provider_names = {},
+diff --git a/core/transcriber.cpp b/core/transcriber.cpp
+index 78074fd..a5072ca 100644
+--- a/core/transcriber.cpp
++++ b/core/transcriber.cpp
+@@ -313,6 +313,8 @@ void Transcriber::load_from_files(const char *model_path, uint32_t model_arch) {
+     this->streaming_model = new MoonshineStreamingModel(
+         this->options.log_ort_run, this->options.ort_provider_names,
+         this->options.coreml_cache_dir);
++    this->streaming_model->max_tokens_per_second =
++        this->options.max_tokens_per_second;
+ 
+     int32_t load_error = this->streaming_model->load(
+         model_path, tokenizer_path.c_str(), model_arch);
+@@ -543,6 +545,8 @@ void Transcriber::load_from_memory_files(uint32_t model_arch) {
+     this->streaming_model = new MoonshineStreamingModel(
+         this->options.log_ort_run, this->options.ort_provider_names,
+         this->options.coreml_cache_dir);
++    this->streaming_model->max_tokens_per_second =
++        this->options.max_tokens_per_second;
+ 
+     const std::string config_json(config_data, config_data + config_size);
+     int32_t config_error =

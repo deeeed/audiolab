@@ -13,6 +13,7 @@ UPSTREAM_DIR="$SCRIPT_DIR/third_party/moonshine"
 PREBUILT_DIR="$SCRIPT_DIR/prebuilt/ios"
 OUTPUT_XCFRAMEWORK="$PREBUILT_DIR/Moonshine.xcframework"
 METADATA_PATH="$PREBUILT_DIR/build-metadata.json"
+MOONSHINE_BUILD="$(node -p "require('$SCRIPT_DIR/package.json').moonshineBuild")"
 MOONSHINE_VERSION="$(node -p "require('$SCRIPT_DIR/package.json').moonshineVersion")"
 LFS_SOURCE_PATHS=(
   core/cpp-annote/src/community1_cpp_annote_embedded.cpp
@@ -142,7 +143,7 @@ done
 
 rm -rf "$OUTPUT_XCFRAMEWORK"
 cp -R "$TMP_XCFRAMEWORK" "$OUTPUT_XCFRAMEWORK"
-printf 'local-%s' "$MOONSHINE_VERSION" > "$OUTPUT_XCFRAMEWORK/.installed-artifact"
+printf 'local-%s' "$MOONSHINE_BUILD" > "$OUTPUT_XCFRAMEWORK/.installed-artifact"
 
 cat > "$METADATA_PATH" <<EOF
 {

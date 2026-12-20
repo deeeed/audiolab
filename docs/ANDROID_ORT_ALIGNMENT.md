@@ -13,8 +13,8 @@ combination:
 | Sherpa | `libonnxruntime.so` | `libsherpa-onnx-jni.so` needs `libonnxruntime.so` |
 | Moonshine | `libmoonshine_onnxruntime.so` | `libmoonshine.so` and `libmoonshine-jni.so` need `libmoonshine_onnxruntime.so` |
 
-Moonshine's Android artifact starts from the checksum-pinned upstream
-`ai.moonshine:moonshine-voice:0.1.6` AAR. The release build renames its bundled
+Moonshine's Android artifact is built from the pinned Moonshine 0.1.6 source with
+the patches in `packages/moonshine.rn/patches`. The release build renames its bundled
 runtime, changes that runtime's SONAME, and rewrites both Moonshine consumers'
 `DT_NEEDED` entries. Consumers download the resulting AAR from the matching
 GitHub release and verify its SHA-256 checksum. `patchelf` runs only when the

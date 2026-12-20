@@ -7,7 +7,7 @@ PREBUILT_IOS_DIR="$PACKAGE_DIR/prebuilt/ios"
 XCFRAMEWORK_DIR="$PREBUILT_IOS_DIR/Moonshine.xcframework"
 DEVICE_SLICE="$XCFRAMEWORK_DIR/ios-arm64"
 SIMULATOR_SLICE="$XCFRAMEWORK_DIR/ios-arm64_x86_64-simulator"
-# Names the installed archive. Source builds and custom archives start with "local-<moonshineVersion>".
+# Names the installed archive. Source builds and custom archives start with "local-<moonshineBuild>".
 # It lives inside the xcframework so that anything replacing the xcframework also drops it.
 INSTALLED_MARKER="$XCFRAMEWORK_DIR/.installed-artifact"
 NODE_BINARY="${NODE_BINARY:-node}"
@@ -77,7 +77,7 @@ else
 fi
 LOCAL_ID="local-$(
   cd "$PACKAGE_DIR"
-  "$NODE_BINARY" -e "process.stdout.write(require('./package.json').moonshineVersion || '')"
+  "$NODE_BINARY" -e "process.stdout.write(require('./package.json').moonshineBuild || '')"
 )"
 INSTALLED_ID="$(cat "$INSTALLED_MARKER" 2>/dev/null || true)"
 KEEP_INSTALLED=0
