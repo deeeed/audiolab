@@ -7,9 +7,10 @@ Pod::Spec.new do |s|
   xcframework_dir = 'prebuilt/ios/Moonshine.xcframework'
   simulator_slice = "#{xcframework_dir}/ios-arm64_x86_64-simulator"
   device_slice = "#{xcframework_dir}/ios-arm64"
-  # Lets the build skip the installer, which needs node, when the pinned archive is already in place.
+  # Lets the build skip the installer, which needs node, when the pinned archive or a matching source build is in place.
   artifact_sha256 = package['moonshineArtifacts']['ios']['xcframeworkSha256']
-  installed_marker = 'prebuilt/ios/.installed-artifact'
+  local_build = "local-#{package['moonshineVersion']}"
+  installed_marker = "#{xcframework_dir}/.installed-artifact"
 
   s.name         = 'Moonshine'
   s.version      = package['version']
@@ -77,9 +78,11 @@ Pod::Spec.new do |s|
       esac
 
       INSTALLED_ID="$(cat "${PODS_TARGET_SRCROOT}/#{installed_marker}" 2>/dev/null || true)"
-      if [ ! -f "$SELECTED_SLICE/libmoonshine.a" ] || [ "$INSTALLED_ID" != "#{artifact_sha256}" ]; then
-        bash "${PODS_TARGET_SRCROOT}/scripts/ensure-ios-artifacts.sh"
-      fi
+      [ -f "$SELECTED_SLICE/libmoonshine.a" ] || INSTALLED_ID=""
+      case "$INSTALLED_ID" in
+        "#{artifact_sha256}"|"#{local_build}") ;;
+        *) bash "${PODS_TARGET_SRCROOT}/scripts/ensure-ios-artifacts.sh" ;;
+      esac
 
       if [ ! -f "$SELECTED_SLICE/libmoonshine.a" ]; then
         echo "Moonshine iOS static library missing: $SELECTED_SLICE/libmoonshine.a" >&2

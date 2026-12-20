@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - iOS: an existing checkout now replaces the native library when the pinned version changes. It used to keep any library already there.
-- iOS: creating a transcriber with `identifySpeakers` but without the speaker models now fails before the speech model loads. It used to leak that model.
+- iOS: `identifySpeakers` with missing or damaged speaker models now fails before the speech model loads. It used to leak that model.
 - iOS: streaming word times stay correct with `wordTimestamps` or `identifySpeakers`. Moonshine 0.1 loses them when it reuses its previous draft, so that is off in these modes. Updates take a little longer.
 - iOS: transcribers created from memory keep their model data for as long as they live. Moonshine reads those buffers in place, and they were freed right after loading.
 

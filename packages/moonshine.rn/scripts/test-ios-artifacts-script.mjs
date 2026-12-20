@@ -131,6 +131,7 @@ try {
       {
         name: '@siteed/moonshine.rn-test',
         version: TEST_VERSION,
+        moonshineVersion: 'v1',
         moonshineArtifacts: { ios: { xcframeworkSha256: goodSha } },
       },
       null,
@@ -149,7 +150,7 @@ try {
   runInstaller({ SITEED_MOONSHINE_IOS_XCFRAMEWORK_URL: 'file:///does/not/exist.zip' })
   assertGeneratedArtifacts()
 
-  const marker = path.join(packageDir, 'prebuilt/ios/.installed-artifact')
+  const marker = path.join(packageDir, 'prebuilt/ios/Moonshine.xcframework/.installed-artifact')
   const deviceLibrary = path.join(
     packageDir,
     'prebuilt/ios/Moonshine.xcframework/ios-arm64/libmoonshine.a'
@@ -159,7 +160,8 @@ try {
     [null, 'device'], // installed before the marker existed
     ['0'.repeat(64), 'device'], // another version
     [goodSha, 'kept'],
-    ['local', 'kept'],
+    ['local-v1', 'kept'], // source build of the pinned version
+    ['local-v0', 'device'], // source build of an older version
   ]) {
     fs.writeFileSync(deviceLibrary, 'kept')
     if (installed === null) fs.rmSync(marker)

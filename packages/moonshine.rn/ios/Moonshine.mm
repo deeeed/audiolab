@@ -287,28 +287,37 @@ NSData *EmbeddingForText(int32_t modelHandle, NSString *text, NSString *operatio
   return result;
 }
 
-// Moonshine loads the speech model before it looks for these two, and leaks it if they are missing.
-void RequireSpeakerModels(const TranscriberOptionBuffer &buffer) {
-  bool identifySpeakers = false;
-  NSString *directory = @"";
-  for (const moonshine_option_t &option : buffer.options) {
-    NSString *name = StringFromCString(option.name);
-    if ([name isEqualToString:@"identify_speakers"]) {
-      NSString *value = StringFromCString(option.value).lowercaseString;
-      identifySpeakers = [value isEqualToString:@"true"] || [value isEqualToString:@"1"];
-    } else if ([name isEqualToString:@"diarization_model_dir"]) {
-      directory = StringFromCString(option.value);
+// The last value wins, as in Moonshine's own parser. Returns nil when the option is absent.
+NSString *OptionValue(const TranscriberOptionBuffer &buffer, NSString *name) {
+  for (auto option = buffer.options.rbegin(); option != buffer.options.rend(); ++option) {
+    if ([StringFromCString(option->name) isEqualToString:name]) {
+      return StringFromCString(option->value);
     }
   }
-  if (!identifySpeakers) {
-    return;
-  }
+  return nil;
+}
+
+// Moonshine loads the speech model before the speaker models, and leaks it if they fail.
+// Load the speaker models on their own first, so a missing or damaged file leaks nothing.
+void CheckSpeakerModels(const TranscriberOptionBuffer &buffer) {
+  NSString *directory = OptionValue(buffer, @"diarization_model_dir") ?: @"";
   for (NSString *file in @[@"segmentation.ort", @"embedding.ort"]) {
     if (directory.length == 0 ||
         ![NSFileManager.defaultManager fileExistsAtPath:[directory stringByAppendingPathComponent:file]]) {
       ThrowNSError([NSString stringWithFormat:@"identifySpeakers needs %@ in diarizationModelDir", file]);
     }
   }
+  const moonshine_option_t options[] = {
+    {"skip_transcription", "true"},
+    {"identify_speakers", "true"},
+    {"diarization_model_dir", directory.UTF8String},
+  };
+  int32_t handle = moonshine_load_transcriber_from_files(
+      directory.UTF8String, 0, options, 3, MOONSHINE_HEADER_VERSION);
+  if (handle < 0) {
+    ThrowNSError([NSString stringWithFormat:@"Could not load the speaker models in %@. Download them again.", directory]);
+  }
+  moonshine_free_transcriber(handle);
 }
 
 // Moonshine reads in-memory models in place, so these must outlive the transcriber.
@@ -1400,11 +1409,6 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     if (nativeOptions[@"wordTimestamps"] != nil && nativeOptions[@"wordTimestamps"] != (id)kCFNull) {
       addOption(@"word_timestamps", BoolFromValue(nativeOptions[@"wordTimestamps"]) ? @"true" : @"false");
     }
-    // Moonshine 0.1 reuses its previous draft while streaming and keeps no timings for the reused words.
-    // `identifySpeakers` needs those timings too. `transcriberOptions` is added later, so it can override this.
-    if (BoolFromValue(nativeOptions[@"wordTimestamps"]) || BoolFromValue(nativeOptions[@"identifySpeakers"])) {
-      addOption(@"use_speculative_decoding", @"false");
-    }
   }
 
   if (NumberFromValue(config[@"updateIntervalMs"]) != nil) {
@@ -1429,7 +1433,17 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
   }
 
   addOption(@"return_audio_data", includeAudioData ? @"true" : @"false");
-  RequireSpeakerModels(buffer);
+
+  BOOL identifySpeakers = BoolFromValue(OptionValue(buffer, @"identify_speakers"));
+  if (identifySpeakers) {
+    CheckSpeakerModels(buffer);
+  }
+  // Moonshine 0.1 reuses its previous draft while streaming and keeps no timings for the reused words.
+  // `identifySpeakers` needs those timings too. An explicit `transcriberOptions` value wins.
+  if ((identifySpeakers || BoolFromValue(OptionValue(buffer, @"word_timestamps"))) &&
+      OptionValue(buffer, @"use_speculative_decoding") == nil) {
+    addOption(@"use_speculative_decoding", @"false");
+  }
   return buffer;
 }
 

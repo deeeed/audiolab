@@ -142,7 +142,7 @@ done
 
 rm -rf "$OUTPUT_XCFRAMEWORK"
 cp -R "$TMP_XCFRAMEWORK" "$OUTPUT_XCFRAMEWORK"
-printf 'local' > "$PREBUILT_DIR/.installed-artifact"
+printf 'local-%s' "$MOONSHINE_VERSION" > "$OUTPUT_XCFRAMEWORK/.installed-artifact"
 
 cat > "$METADATA_PATH" <<EOF
 {
