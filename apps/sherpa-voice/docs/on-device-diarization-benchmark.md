@@ -1,7 +1,7 @@
 # On-device diarization benchmark
 
 Last updated: 2026-08-25, with Sherpa ONNX 1.13.0. The Sherpa cases were rerun on
-2.0.2 on 2026-12-19; see the
+2.0.4 on 2026-12-20; see the
 [docs page](../../../documentation_site/docs/performance/speaker-diarization.md).
 The scores below are the August ones.
 

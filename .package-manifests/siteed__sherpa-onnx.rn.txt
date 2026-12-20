@@ -35,6 +35,7 @@ android/src/main/jniLibs/x86_64/libsherpa-onnx-jni.so
 android/src/main/kotlin/com/k2fsa/sherpa/onnx/AudioTagging.kt
 android/src/main/kotlin/com/k2fsa/sherpa/onnx/FeatureConfig.kt
 android/src/main/kotlin/com/k2fsa/sherpa/onnx/HomophoneReplacerConfig.kt
+android/src/main/kotlin/com/k2fsa/sherpa/onnx/KaldiModelConfig.kt
 android/src/main/kotlin/com/k2fsa/sherpa/onnx/KeywordSpotter.kt
 android/src/main/kotlin/com/k2fsa/sherpa/onnx/OfflinePunctuation.kt
 android/src/main/kotlin/com/k2fsa/sherpa/onnx/OfflineRecognizer.kt

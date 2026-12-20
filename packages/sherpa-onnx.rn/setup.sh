@@ -28,7 +28,7 @@ mkdir -p prebuilt
 
 # Use the official upstream k2-fsa/sherpa-onnx, pinned to a known stable release.
 
-SHERPA_VERSION="v2.0.2"
+SHERPA_VERSION="v2.0.4"
 
 # Clone sherpa-onnx repository if not already present
 # The submodule leaves an empty directory, where git would act on this repository instead.

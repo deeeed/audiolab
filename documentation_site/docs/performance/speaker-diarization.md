@@ -10,7 +10,7 @@ sidebar_label: Speaker diarization
 Diarization works out who spoke when. This page compares two ways to run it on the device, scored on recorded meetings from the AMI corpus.
 
 - **Apple devices:** use FluidAudio's offline pipeline. It finds the number of speakers itself and got it right in 13 of 16 meetings.
-- **Android, or one library for both platforms:** use Sherpa ONNX only if your app can tell it how many people are speaking. When it had to count them itself, it found 68 and 37 speakers in a meeting of 4.
+- **Android, or one library for both platforms:** use Sherpa ONNX only if your app can tell it how many people are speaking. When it had to count them itself, it found 32 and 7 speakers in a meeting of 4.
 
 ## Results
 
@@ -19,9 +19,9 @@ Diarization works out who spoke when. This page compares two ways to run it on t
 | System | Audio | DER | JER | Speaker count | Strict DER | Strict JER |
 | --- | --- | ---: | ---: | --- | ---: | ---: |
 | FluidAudio 0.15.6 offline | 16 meetings | 9.01% | 14.16% | automatic, exact in 13 of 16 | 23.35% | 29.70% |
-| Sherpa ONNX + TitaNet small | 1 meeting, 17.5 min | 9.38% | 12.23% | given as 4 | 19.99% | 25.13% |
-| Sherpa ONNX + ERes2Net English | 1 meeting, 17.5 min | 67.89% | 60.65% | automatic at threshold 0.5, found 68, not 4 | 75.71% | 69.81% |
-| Sherpa ONNX + ERes2Net English | 1 meeting, 17.5 min | 42.92% | 39.08% | automatic at threshold 0.8, found 37, not 4 | 50.08% | 49.28% |
+| Sherpa ONNX + TitaNet small | 1 meeting, 17.5 min | 8.76% | 10.97% | given as 4 | 19.47% | 23.76% |
+| Sherpa ONNX + ERes2Net English | 1 meeting, 17.5 min | 54.59% | 44.48% | automatic at threshold 0.5, found 32, not 4 | 62.41% | 55.53% |
+| Sherpa ONNX + ERes2Net English | 1 meeting, 17.5 min | 28.24% | 20.29% | automatic at threshold 0.8, found 7, not 4 | 34.15% | 31.28% |
 
 Lower is better. DER is the share of speech time given to the wrong speaker, missed or invented. JER weighs every speaker equally, so it punishes losing a quiet one.
 
@@ -58,15 +58,15 @@ Each bar shows the meeting's DER.
 
 - **Audio:** the 16 meetings of the AMI test split, `Mix-Headset` recordings, with the [only-words reference labels](https://github.com/BUTSpeechFIT/AMI-diarization-setup/tree/2509d8933721023fab4def2618aabd5c28eb82e9).
 - **Scoring:** `pyannote.metrics 4.0.0`. DER and JER allow 0.25 s of slack around each speaker change and skip overlapped speech. The strict columns allow 0 s and include overlap.
-- **Sherpa ONNX:** version 2.0.2, the one `@siteed/sherpa-onnx.rn` ships, run through its Python package on an Apple M5 Max. Result from 2026-12-19.
+- **Sherpa ONNX:** version 2.0.4, the one `@siteed/sherpa-onnx.rn` ships, run through its Python package on an Apple M5 Max. Result from 2026-12-19.
 - **FluidAudio:** version 0.15.6 on an Apple M5 Max. Scores carried over from the 2026-08-25 run.
 
-The [result file](https://github.com/deeeed/audiolab/blob/main/apps/sherpa-voice/benchmarks/results/2026-12-19-ami-diarization.json) holds the unrounded numbers, and the [benchmark guide](https://github.com/deeeed/audiolab/blob/main/benchmarks/on-device-diarization/README.md) explains how to rerun it. CI fails if this page differs from the result file, or if the package moves to another Sherpa version without a new run.
+The [result file](https://github.com/deeeed/audiolab/blob/main/apps/sherpa-voice/benchmarks/results/2026-12-20-ami-diarization.json) holds the unrounded numbers, and the [benchmark guide](https://github.com/deeeed/audiolab/blob/main/benchmarks/on-device-diarization/README.md) explains how to rerun it. CI fails if this page differs from the result file, or if the package moves to another Sherpa version without a new run.
 
 ## Limits
 
 - One meeting is a small sample. The Sherpa ONNX rows could move either way on the full set.
-- Sherpa ONNX 2.0.2 was not run on a phone for this result. With 1.13.0, the Python package and a Pixel 6a gave the same scores. The known-count result has changed since then, so 2.0.2 still needs a phone run.
+- Sherpa ONNX 2.0.4 was not run on a phone for this result. With 1.13.0, the Python package and a Pixel 6a gave the same scores. The known-count result has changed since then, so 2.0.4 still needs a phone run.
 - These are meetings in English. Interviews, phone calls and broadcast audio may score differently.
 - This page makes no speed claims.
 

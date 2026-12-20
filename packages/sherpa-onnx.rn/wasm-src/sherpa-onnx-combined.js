@@ -58,6 +58,7 @@
   // Keep track of loaded modules
   let loadedModules = {};
   let modulesLoading = false;
+  let modulesLoaded = false;
   
   // Keep track of active resources to clean up
   let activeResources = {
@@ -106,9 +107,27 @@
     return true;
   };
   
+  // Call ready callback if defined
+  const notifyReady = function() {
+    if (global.onSherpaOnnxReady) {
+      console.log("Calling onSherpaOnnxReady callback");
+      console.log("Sherpa-ONNX modules loaded, checking FS availability:",
+                  modulesLoaded, "FS available:", !!global.Module?.FS);
+      global.onSherpaOnnxReady(modulesLoaded && !!global.Module?.FS);
+    }
+  };
+
   // Load modules in sequence to ensure proper initialization
   const loadModulesSequentially = async function() {
     if (modulesLoading) return;
+
+    // Both the runtime callback and the startup timer call this. Running the
+    // scripts twice replaces SherpaOnnx and loses SherpaOnnx.ASR, because its
+    // top-level classes cannot be declared again.
+    if (modulesLoaded) {
+      notifyReady();
+      return;
+    }
     
     modulesLoading = true;
     
@@ -190,13 +209,8 @@
         global.SherpaOnnx.cleanupKWS = function() { this.cleanup('kws'); };
       }
       
-      // Call ready callback if defined
-      if (global.onSherpaOnnxReady) {
-        console.log("Calling onSherpaOnnxReady callback");
-        console.log("Sherpa-ONNX modules loaded, checking FS availability:", 
-                    allLoaded, "FS available:", !!global.Module?.FS);
-        global.onSherpaOnnxReady(allLoaded && !!global.Module?.FS);
-      }
+      modulesLoaded = allLoaded;
+      notifyReady();
     } catch (error) {
       console.error("Error during module loading:", error);
       
