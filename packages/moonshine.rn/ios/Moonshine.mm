@@ -1400,6 +1400,11 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     if (nativeOptions[@"wordTimestamps"] != nil && nativeOptions[@"wordTimestamps"] != (id)kCFNull) {
       addOption(@"word_timestamps", BoolFromValue(nativeOptions[@"wordTimestamps"]) ? @"true" : @"false");
     }
+    // Moonshine 0.1 reuses its previous draft while streaming and keeps no timings for the reused words.
+    // `identifySpeakers` needs those timings too. `transcriberOptions` is added later, so it can override this.
+    if (BoolFromValue(nativeOptions[@"wordTimestamps"]) || BoolFromValue(nativeOptions[@"identifySpeakers"])) {
+      addOption(@"use_speculative_decoding", @"false");
+    }
   }
 
   if (NumberFromValue(config[@"updateIntervalMs"]) != nil) {
