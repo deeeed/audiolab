@@ -48,7 +48,7 @@ function recipeArtifactsDir() {
     if (!value) return []
     const resolved = path.resolve(value)
     // Check this before resolving symlinks: node_modules links to our packages.
-    if (/[\\/]node_modules([\\/]|$)/.test(resolved)) return []
+    if (/[\\/]node_modules([\\/]|$)/i.test(resolved)) return []
     // Resolve symlinks and letter case, so the path matches the one Metro reports.
     // The folder may not exist yet, so resolve its nearest existing parent.
     let existing = resolved
