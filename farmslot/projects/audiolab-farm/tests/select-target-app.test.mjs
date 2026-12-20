@@ -11,6 +11,14 @@ import { selectTargetApp } from '../scripts/select-target-app.mjs';
 
 const runtimeScript = fileURLToPath(new URL('../scripts/runtime.sh', import.meta.url));
 const envScript = fileURLToPath(new URL('../scripts/env.sh', import.meta.url));
+// env.sh looks up missing credentials in launchctl, tmux and the Keychain. Set all three so it never does.
+const hookEnv = {
+  ...process.env,
+  AUDIOLAB_NODE_BIN: path.dirname(process.execPath),
+  AUDIOLAB_NPM_TOKEN: 'fixture',
+  EAS_PROJECT_ID: 'fixture',
+  APPLE_TEAM_ID: 'fixture',
+};
 
 function git(repo, args) {
   const result = spawnSync('git', ['-C', repo, ...args], {
@@ -177,10 +185,7 @@ test('runtime.sh metro stops a prior sherpa-voice Metro on the slot port and sta
 
   const result = spawnSync('bash', [runtimeScript, 'metro', repo, String(port)], {
     encoding: 'utf8',
-    env: {
-      ...process.env,
-      AUDIOLAB_NODE_BIN: path.dirname(process.execPath),
-    },
+    env: hookEnv,
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(existsSync(stopLog), true, 'prior sherpa-voice Metro stop hook must run');
@@ -198,7 +203,7 @@ test('runtime.sh metro stops a prior sherpa-voice Metro on the slot port and sta
     ['-c', 'set -eu; source "$1"; audiolab_app_root "$2"', '_', envScript, repo],
     {
       encoding: 'utf8',
-      env: { ...process.env, AUDIOLAB_NODE_BIN: path.dirname(process.execPath) },
+      env: hookEnv,
     },
   );
   assert.equal(envCheck.status, 0, envCheck.stderr);
