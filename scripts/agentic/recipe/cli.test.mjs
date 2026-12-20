@@ -52,14 +52,15 @@ test('recipe doctor checks the selected checkout and installed bridge wiring', a
 
 test('farm bootstrap permits public installs without a token and preserves a supplied token', async () => {
   const script = path.join(repoRoot, 'farmslot/projects/audiolab-farm/scripts/env.sh');
+  // env.sh falls back to launchctl, tmux and the Keychain, so stub all three and pass no host
+  // environment. Compare inside the shell: a failure must never print the token.
+  const check = 'launchctl() { :; }; tmux() { :; }; security() { :; }; source "$1"; '
+    + '[ "${AUDIOLAB_NPM_TOKEN+x}" = x ] && [ "$AUDIOLAB_NPM_TOKEN" = "$2" ] && echo match || echo mismatch';
   for (const token of [undefined, 'fixture']) {
-    const env = { ...process.env, AUDIOLAB_NODE_BIN: path.dirname(process.execPath), EAS_PROJECT_ID: 'fixture', APPLE_TEAM_ID: 'fixture' };
-    if (token === undefined) delete env.AUDIOLAB_NPM_TOKEN;
-    else env.AUDIOLAB_NPM_TOKEN = token;
-    const { stdout } = await execute('bash', ['-c',
-      'launchctl() { :; }; tmux() { :; }; source "$1"; printf "%s|%s" "${AUDIOLAB_NPM_TOKEN+x}" "$AUDIOLAB_NPM_TOKEN"',
-      'bash', script], { env });
-    assert.equal(stdout, `x|${token ?? ''}`);
+    const env = { PATH: '/usr/bin:/bin', AUDIOLAB_NODE_BIN: path.dirname(process.execPath), EAS_PROJECT_ID: 'fixture', APPLE_TEAM_ID: 'fixture' };
+    if (token !== undefined) env.AUDIOLAB_NPM_TOKEN = token;
+    const { stdout } = await execute('bash', ['-c', check, 'bash', script, token ?? ''], { env });
+    assert.equal(stdout, 'match\n');
   }
 });
 
