@@ -302,6 +302,8 @@ export function useMoonshineSherpaLiveDiarization(
     }, [])
 
     useEffect(() => {
+        // Fast Refresh runs this again without a new ref.
+        mountedRef.current = true
         return () => {
             mountedRef.current = false
             void releaseSherpa()
@@ -454,9 +456,14 @@ export function useMoonshineSherpaLiveDiarization(
         speakerQueueDepthRef.current = 0
         speakerChainRef.current = Promise.resolve()
         await prepareSherpa()
+        // The page can be closed while a model downloads. Don't turn on the microphone then.
+        if (!mountedRef.current) {
+            await releaseSherpa()
+            return
+        }
         speakerSessionRef.current?.reset()
         await moonshine.startSession(options)
-    }, [moonshine, prepareSherpa])
+    }, [moonshine, prepareSherpa, releaseSherpa])
 
     const stopSession = useCallback(async (options?: MoonshineLiveStopOptions) => {
         await moonshine.stopSession(options)
