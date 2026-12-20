@@ -26,6 +26,13 @@ if [[ ! -d "$SOURCE_XCFRAMEWORK" ]]; then
   exit 1
 fi
 
+# An earlier build can still be there after an upgrade, so check that this one is the pinned build.
+BUILT="$(cat "$(dirname "$SOURCE_XCFRAMEWORK")/moonshine-build.txt" 2>/dev/null || true)"
+if [[ -z "${SITEED_MOONSHINE_IOS_SOURCE_XCFRAMEWORK:-}" && "$BUILT" != "$MOONSHINE_BUILD" ]]; then
+  echo "$SOURCE_XCFRAMEWORK isn't the pinned Moonshine build. Run build-moonshine-ios.sh first." >&2
+  exit 1
+fi
+
 hash_file() {
   shasum -a 256 "$1" | awk '{print $1}'
 }
