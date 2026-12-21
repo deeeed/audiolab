@@ -304,6 +304,18 @@ Artifacts:
 - `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-reverb1-int8-top-fixed2.json`
 - `.agent/validation-logs/diarization/meeting-5m-python-sherpa-model-sweep-reverb1-fp32-top-fixed2.json`
 
+### CAM++ rows used files that upstream has replaced
+
+On 2026-11-19 sherpa-onnx replaced its three CAM++ files under the same URLs. The weights are identical. The old files count padding in 52 average-pooling layers (`count_include_pad` was 1, now 0), which changes the embedding unless the clip length is close to a multiple of 2 s. The CAM++ rows in this document used the old files and need a rerun. Rows for other models are not affected.
+
+Average similarity of the old and new embedding of the same clip, Sherpa 2.0.4, clips of 1, 2.5, 3, 5, 7, 11 and 19 s (1.00 means identical). A 6 s clip gave 1.00 with every file:
+
+| File | Lowest and highest average | Old SHA-256 | New SHA-256 |
+| --- | --- | --- | --- |
+| `3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx` | -0.01 to 0.56 | `357a834f…4129b` | `98daf9bc…88bb5` |
+| `3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx` | 0.81 to 1.00 | `aa3cfc16…ceba2` | `53cab20b…4574b` |
+| `3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx` (1 and 3 s only) | 0.93 to 0.98 | `f682b514…1fd11` | `e6af4d4c…1ed25` |
+
 ### Best pyannote segmentation combinations
 
 | Rank | Segmentation file | Embedding model | DER | JER | Segments | Python time | Notes |
