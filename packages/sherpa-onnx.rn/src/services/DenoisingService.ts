@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { ApiInterface } from '../types/api';
 import type {
   DenoiserModelConfig,
@@ -25,13 +26,17 @@ export class DenoisingService {
 
   public async init(config: DenoiserModelConfig): Promise<DenoiserInitResult> {
     try {
-      const validateResult = await this.api.validateLibraryLoaded();
-      if (!validateResult.loaded) {
-        return {
-          success: false,
-          sampleRate: 0,
-          error: validateResult.status || 'Library not loaded',
-        };
+      // On web the worker loads its own copy, and initDenoiser reports a
+      // failed load.
+      if (Platform.OS !== 'web') {
+        const validateResult = await this.api.validateLibraryLoaded();
+        if (!validateResult.loaded) {
+          return {
+            success: false,
+            sampleRate: 0,
+            error: validateResult.status || 'Library not loaded',
+          };
+        }
       }
 
       const cleanedConfig = {

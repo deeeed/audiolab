@@ -1,6 +1,11 @@
 import llamaTokenizer from 'llama-tokenizer-js';
-import { detectMoonshineOnnxRuntimeWasmBasePath } from './config';
-import type { WebOrtRuntime, WebOrtSession, WebOrtTensor } from './ort-types';
+import type {
+  OrtFeed,
+  OrtInputTensor,
+  OrtOutputTensor,
+  OrtSession,
+} from './ort-types';
+import { createOrtSession } from './ortHost';
 import type { MoonshineLineWordTiming } from '../types/interfaces';
 import { alignWordsFromCrossAttention } from './wordAlignment';
 
@@ -11,14 +16,14 @@ type WebModelShape = {
 };
 
 type LoadedSessions = {
-  decoderSession: WebOrtSession;
-  encoderSession: WebOrtSession;
+  decoderSession: OrtSession;
+  encoderSession: OrtSession;
   wordTimestampsEnabled: boolean;
   wordTimestampsFailureReason?: string;
 };
 
 function decoderSupportsCrossAttention(
-  decoderSession: WebOrtSession
+  decoderSession: OrtSession
 ): boolean | null {
   if (!Array.isArray(decoderSession.outputNames)) {
     return null;
@@ -61,21 +66,6 @@ const MODEL_SHAPES: Record<'tiny' | 'base', WebModelShape> = {
   },
 };
 
-const SESSION_CACHE = new Map<string, Promise<LoadedSessions>>();
-const SESSION_OPTIONS = {
-  executionProviders: ['wasm'],
-};
-
-function requireOrtRuntime(): WebOrtRuntime {
-  const runtime = (globalThis as { ort?: WebOrtRuntime }).ort;
-  if (!runtime?.InferenceSession || !runtime?.Tensor || !runtime?.env?.wasm) {
-    throw new Error(
-      'Moonshine web requires window.ort to be loaded before use. Load ort.min.js and configure its wasm path before creating a transcriber.'
-    );
-  }
-  return runtime;
-}
-
 function argMax(values: Float32Array): number {
   let bestIndex = 0;
   let bestValue = values[0] ?? Number.NEGATIVE_INFINITY;
@@ -89,32 +79,23 @@ function argMax(values: Float32Array): number {
   return bestIndex;
 }
 
-function createBoolTensor(value: boolean): WebOrtTensor {
-  const runtime = requireOrtRuntime();
-  return new runtime.Tensor('bool', new Uint8Array([value ? 1 : 0]), [1]);
+function createInt64Tensor(values: number[]): OrtInputTensor {
+  return {
+    data: BigInt64Array.from(values.map(BigInt)),
+    dims: [1, values.length],
+    type: 'int64',
+  };
 }
 
-function createInt64Tensor(values: number[]): WebOrtTensor {
-  const runtime = requireOrtRuntime();
-  return new runtime.Tensor('int64', BigInt64Array.from(values.map(BigInt)), [
-    1,
-    values.length,
-  ]);
+function createAttentionMaskTensor(length: number): OrtInputTensor {
+  return {
+    data: new BigInt64Array(length).fill(1n),
+    dims: [1, length],
+    type: 'int64',
+  };
 }
 
-function createAttentionMaskTensor(length: number): WebOrtTensor {
-  const runtime = requireOrtRuntime();
-  const data = new BigInt64Array(length);
-  data.fill(1n);
-  return new runtime.Tensor('int64', data, [1, length]);
-}
-
-async function readTensorData(tensor: WebOrtTensor): Promise<Float32Array> {
-  if (tensor.getData) {
-    return (await tensor.getData()) as Float32Array;
-  }
-  return tensor.data as Float32Array;
-}
+const MOONSHINE_CDN = 'https://download.moonshine.ai/model/';
 
 function getQuantizedBasePath(modelBasePath: string): string {
   return modelBasePath.endsWith('/quantized')
@@ -127,28 +108,27 @@ function resolveAttentionDecoderCandidates(
   modelBasePath: string
 ): string[] {
   const quantizedBasePath = getQuantizedBasePath(modelBasePath);
-  const candidates = [
-    `${quantizedBasePath}/decoder_with_attention.ort`,
-    `${quantizedBasePath}/decoder_with_attention.onnx`,
-  ];
-
+  const candidates = quantizedBasePath.startsWith(MOONSHINE_CDN)
+    ? [] // The CDN has only the tiny-en one.
+    : [
+        `${quantizedBasePath}/decoder_with_attention.ort`,
+        `${quantizedBasePath}/decoder_with_attention.onnx`,
+      ];
   if (modelArch === 'tiny') {
     candidates.push(
-      'https://download.moonshine.ai/model/tiny-en/quantized/decoder_with_attention.ort'
+      `${MOONSHINE_CDN}tiny-en/quantized/decoder_with_attention.ort`
     );
   }
-
-  return Array.from(new Set(candidates));
+  return candidates;
 }
 
 async function createSessionFromCandidates(
-  runtime: WebOrtRuntime,
   candidates: string[],
   errorsOut: string[]
-): Promise<WebOrtSession | null> {
+): Promise<OrtSession | null> {
   for (const candidate of candidates) {
     try {
-      return await runtime.InferenceSession.create(candidate, SESSION_OPTIONS);
+      return await createOrtSession(candidate);
     } catch (error) {
       errorsOut.push(
         `${candidate}: ${error instanceof Error ? error.message : String(error)}`
@@ -159,8 +139,7 @@ async function createSessionFromCandidates(
 }
 
 export class MoonshineWebModel {
-  private decoderSession: WebOrtSession | null = null;
-  private encoderSession: WebOrtSession | null = null;
+  private loading: Promise<LoadedSessions> | null = null;
   private lastLatencyMs: number | undefined;
   private readonly wordTimestampsRequested: boolean;
   private wordTimestampsEnabled = false;
@@ -186,26 +165,47 @@ export class MoonshineWebModel {
     return this.wordTimestampsEnabled;
   }
 
-  public async load(): Promise<void> {
-    if (this.encoderSession && this.decoderSession) {
-      return;
+  public async load(): Promise<LoadedSessions> {
+    const previous = this.loading;
+    const current = await previous;
+    if (current?.decoderSession.isUsable()) return current;
+    // Another caller may have started the load while this one waited.
+    if (!this.loading || this.loading === previous) {
+      this.loading = this.loadSessions();
     }
+    const loading = this.loading;
+    try {
+      const loaded = await loading;
+      this.wordTimestampsEnabled = loaded.wordTimestampsEnabled;
+      this.wordTimestampsFailureReason = loaded.wordTimestampsFailureReason;
+      return loaded;
+    } catch (error) {
+      if (this.loading === loading) this.loading = null;
+      throw error;
+    }
+  }
 
-    const runtime = requireOrtRuntime();
-    runtime.env.wasm.wasmPaths = detectMoonshineOnnxRuntimeWasmBasePath();
+  public release(): void {
+    this.loading
+      ?.then(({ decoderSession, encoderSession }) => {
+        decoderSession.release();
+        encoderSession.release();
+      })
+      .catch(() => {});
+    this.loading = null;
+  }
 
-    let loadedSessions: LoadedSessions;
+  private async loadSessions(): Promise<LoadedSessions> {
     if (this.source.kind === 'urls') {
-      const decoderSession = await runtime.InferenceSession.create(
-        this.source.decoderUrl,
-        SESSION_OPTIONS
-      );
-      const encoderSession = await runtime.InferenceSession.create(
-        this.source.encoderUrl,
-        SESSION_OPTIONS
-      );
+      const decoderSession = await createOrtSession(this.source.decoderUrl);
+      const encoderSession = await createOrtSession(
+        this.source.encoderUrl
+      ).catch((error) => {
+        decoderSession.release();
+        throw error;
+      });
       const attentionSupport = decoderSupportsCrossAttention(decoderSession);
-      loadedSessions = {
+      return {
         decoderSession,
         encoderSession,
         // Older ORT-Web builds may not expose outputNames. In that case keep
@@ -213,64 +213,46 @@ export class MoonshineWebModel {
         // cross-attention tensors at runtime instead of rejecting a potentially
         // valid decoder up front.
         wordTimestampsEnabled:
-          this.wordTimestampsRequested &&
-          (attentionSupport == null ? true : attentionSupport),
+          this.wordTimestampsRequested && attentionSupport !== false,
         wordTimestampsFailureReason:
           this.wordTimestampsRequested && attentionSupport === false
             ? 'Word timestamps were requested, but the loaded decoder does not expose cross-attention outputs.'
             : undefined,
       };
-    } else {
-      const quantizedBasePath = getQuantizedBasePath(this.source.modelBasePath);
-      const modelBasePath = this.source.modelBasePath;
-      const cacheKey = `${this.modelArch}::${quantizedBasePath}::wordTimestamps=${this.wordTimestampsRequested ? '1' : '0'}`;
-
-      let sessionsPromise = SESSION_CACHE.get(cacheKey);
-      if (!sessionsPromise) {
-        sessionsPromise = (async () => {
-          const encoderSession = await runtime.InferenceSession.create(
-            `${quantizedBasePath}/encoder_model.onnx`,
-            SESSION_OPTIONS
-          );
-          const decoderErrors: string[] = [];
-          const attentionDecoderSession = this.wordTimestampsRequested
-            ? await createSessionFromCandidates(
-                runtime,
-                resolveAttentionDecoderCandidates(
-                  this.modelArch,
-                  modelBasePath
-                ),
-                decoderErrors
-              )
-            : null;
-          const decoderSession =
-            attentionDecoderSession ??
-            (await runtime.InferenceSession.create(
-              `${quantizedBasePath}/decoder_model_merged.onnx`,
-              SESSION_OPTIONS
-            ));
-          return {
-            decoderSession,
-            encoderSession,
-            wordTimestampsEnabled: attentionDecoderSession != null,
-            wordTimestampsFailureReason:
-              this.wordTimestampsRequested && attentionDecoderSession == null
-                ? decoderErrors.join(' | ') ||
-                  'No attention-enabled web decoder was available.'
-                : undefined,
-          };
-        })();
-        SESSION_CACHE.set(cacheKey, sessionsPromise);
-      }
-
-      loadedSessions = await sessionsPromise;
     }
 
-    this.encoderSession = loadedSessions.encoderSession;
-    this.decoderSession = loadedSessions.decoderSession;
-    this.wordTimestampsEnabled = loadedSessions.wordTimestampsEnabled;
-    this.wordTimestampsFailureReason =
-      loadedSessions.wordTimestampsFailureReason;
+    const quantizedBasePath = getQuantizedBasePath(this.source.modelBasePath);
+    const encoderSession = await createOrtSession(
+      `${quantizedBasePath}/encoder_model.onnx`
+    );
+    const decoderErrors: string[] = [];
+    const attentionDecoderSession = this.wordTimestampsRequested
+      ? await createSessionFromCandidates(
+          resolveAttentionDecoderCandidates(
+            this.modelArch,
+            this.source.modelBasePath
+          ),
+          decoderErrors
+        )
+      : null;
+    const decoderSession =
+      attentionDecoderSession ??
+      (await createOrtSession(
+        `${quantizedBasePath}/decoder_model_merged.onnx`
+      ).catch((error) => {
+        encoderSession.release();
+        throw error;
+      }));
+    return {
+      decoderSession,
+      encoderSession,
+      wordTimestampsEnabled: attentionDecoderSession != null,
+      wordTimestampsFailureReason:
+        this.wordTimestampsRequested && attentionDecoderSession == null
+          ? decoderErrors.join(' | ') ||
+            'No attention-enabled web decoder was available.'
+          : undefined,
+    };
   }
 
   public async transcribe(audio: Float32Array): Promise<string> {
@@ -282,71 +264,92 @@ export class MoonshineWebModel {
     audio: Float32Array,
     options: { wordTimestamps?: boolean } = {}
   ): Promise<MoonshineWebTranscription> {
-    await this.load();
-
-    if (!this.encoderSession || !this.decoderSession) {
-      throw new Error('Moonshine web model is not loaded');
+    const heldTensors = new Set<OrtOutputTensor>();
+    try {
+      return await this.runModel(audio, options, heldTensors);
+    } finally {
+      heldTensors.forEach((tensor) => tensor.dispose());
     }
+  }
 
-    const runtime = requireOrtRuntime();
+  /** `heldTensors` collects the outputs that still have to be disposed. */
+  private async runModel(
+    audio: Float32Array,
+    options: { wordTimestamps?: boolean },
+    heldTensors: Set<OrtOutputTensor>
+  ): Promise<MoonshineWebTranscription> {
+    const { decoderSession, encoderSession } = await this.load();
     const shape = MODEL_SHAPES[this.modelArch];
     const startedAt = performance.now();
     const maxLength = Math.max(1, Math.trunc((audio.length / 16000) * 6));
 
-    const encoderFeeds: Record<string, WebOrtTensor> = {
-      input_values: new runtime.Tensor('float32', audio, [1, audio.length]),
+    const encoderFeeds: Record<string, OrtFeed> = {
+      input_values: { data: audio, dims: [1, audio.length], type: 'float32' },
     };
-    if (this.encoderSession.inputNames?.includes('attention_mask')) {
+    if (encoderSession.inputNames?.includes('attention_mask')) {
       encoderFeeds.attention_mask = createAttentionMaskTensor(audio.length);
     }
 
-    const encoderOutput = await this.encoderSession.run(encoderFeeds);
-    const encoderHiddenStates = encoderOutput.last_hidden_state as WebOrtTensor;
+    const encoderOutput = await encoderSession.run(encoderFeeds, []);
+    Object.values(encoderOutput).forEach((tensor) => heldTensors.add(tensor));
+    const encoderHiddenStates = encoderOutput.last_hidden_state!;
     const encoderFrameCount = encoderHiddenStates.dims[1] ?? 0;
 
-    const emptyPastKeyValues = Object.fromEntries(
+    const pastKeyValues: Record<string, OrtFeed> = Object.fromEntries(
       Array.from({ length: shape.numLayers }, (_, layerIndex) =>
         ['decoder', 'encoder'].flatMap((branch) =>
           ['key', 'value'].map((kind) => [
             `past_key_values.${layerIndex}.${branch}.${kind}`,
-            new runtime.Tensor('float32', new Float32Array(0), [
-              0,
-              shape.numKVHeads,
-              1,
-              shape.headDim,
-            ]),
+            {
+              data: new Float32Array(0),
+              dims: [0, shape.numKVHeads, 1, shape.headDim],
+              type: 'float32' as const,
+            },
           ])
         )
       ).flat()
-    ) as Record<string, WebOrtTensor>;
+    );
 
     const tokens = [1];
     let nextInputIds = [1];
-    let pastKeyValues = emptyPastKeyValues;
     const crossAttentionTensors: Float32Array[] = [];
     let crossAttentionHeads = 0;
     let crossAttentionEncoderFrames = 0;
     let collectCrossAttention =
       options.wordTimestamps && this.wordTimestampsEnabled;
 
+    const crossAttentionNames = Array.from(
+      { length: shape.numLayers },
+      (_, layerIndex) => `cross_attentions.${layerIndex}`
+    );
+
     for (let index = 0; index < maxLength; index += 1) {
-      const decoderInput: Record<string, WebOrtTensor> = {
+      const decoderInput: Record<string, OrtFeed> = {
         input_ids: createInt64Tensor(nextInputIds),
         encoder_hidden_states: encoderHiddenStates,
-        use_cache_branch: createBoolTensor(index > 0),
+        use_cache_branch: {
+          data: new Uint8Array([index > 0 ? 1 : 0]),
+          dims: [1],
+          type: 'bool',
+        },
         ...pastKeyValues,
       };
       if (
         encoderFrameCount > 0 &&
-        this.decoderSession.inputNames?.includes('encoder_attention_mask')
+        decoderSession.inputNames?.includes('encoder_attention_mask')
       ) {
         decoderInput.encoder_attention_mask =
           createAttentionMaskTensor(encoderFrameCount);
       }
 
-      const decoderOutput = await this.decoderSession.run(decoderInput);
-      const logitsTensor = decoderOutput.logits as WebOrtTensor;
-      const logits = await readTensorData(logitsTensor);
+      const decoderOutput = await decoderSession.run(
+        decoderInput,
+        collectCrossAttention
+          ? ['logits', ...crossAttentionNames]
+          : ['logits']
+      );
+      Object.values(decoderOutput).forEach((tensor) => heldTensors.add(tensor));
+      const logits = await decoderOutput.logits!.getData();
       const nextToken = argMax(logits);
       tokens.push(nextToken);
 
@@ -402,7 +405,7 @@ export class MoonshineWebModel {
             break;
           }
 
-          const attentionData = await readTensorData(attentionTensor);
+          const attentionData = await attentionTensor.getData();
           stepAttentionTensors.push(attentionData);
         }
 
@@ -413,7 +416,7 @@ export class MoonshineWebModel {
 
       const presentKeyValues = Object.entries(decoderOutput)
         .filter(([key]) => key.includes('present'))
-        .map(([, value]) => value as WebOrtTensor);
+        .map(([, value]) => value);
 
       Object.keys(pastKeyValues).forEach((key, presentIndex) => {
         const tensor = presentKeyValues[presentIndex];
@@ -424,6 +427,15 @@ export class MoonshineWebModel {
           pastKeyValues[key] = tensor;
         }
       });
+
+      const nextFeeds = new Set<OrtFeed>(Object.values(pastKeyValues));
+      nextFeeds.add(encoderHiddenStates);
+      for (const tensor of heldTensors) {
+        if (!nextFeeds.has(tensor)) {
+          tensor.dispose();
+          heldTensors.delete(tensor);
+        }
+      }
     }
 
     this.lastLatencyMs = performance.now() - startedAt;

@@ -168,6 +168,8 @@ lib/commonjs/types/expo-modules-core-shim.d.js
 lib/commonjs/types/expo-modules-core-shim.d.js.map
 lib/commonjs/types/interfaces.js
 lib/commonjs/types/interfaces.js.map
+lib/commonjs/utils/clustering.js
+lib/commonjs/utils/clustering.js.map
 lib/commonjs/utils/fileUtils.js
 lib/commonjs/utils/fileUtils.js.map
 lib/commonjs/utils/tensorUtils.js
@@ -250,6 +252,8 @@ lib/module/types/expo-modules-core-shim.d.js
 lib/module/types/expo-modules-core-shim.d.js.map
 lib/module/types/interfaces.js
 lib/module/types/interfaces.js.map
+lib/module/utils/clustering.js
+lib/module/utils/clustering.js.map
 lib/module/utils/fileUtils.js
 lib/module/utils/fileUtils.js.map
 lib/module/utils/tensorUtils.js
@@ -331,6 +335,8 @@ lib/typescript/commonjs/types/api.d.ts
 lib/typescript/commonjs/types/api.d.ts.map
 lib/typescript/commonjs/types/interfaces.d.ts
 lib/typescript/commonjs/types/interfaces.d.ts.map
+lib/typescript/commonjs/utils/clustering.d.ts
+lib/typescript/commonjs/utils/clustering.d.ts.map
 lib/typescript/commonjs/utils/fileUtils.d.ts
 lib/typescript/commonjs/utils/fileUtils.d.ts.map
 lib/typescript/commonjs/utils/tensorUtils.d.ts
@@ -412,6 +418,8 @@ lib/typescript/module/types/api.d.ts
 lib/typescript/module/types/api.d.ts.map
 lib/typescript/module/types/interfaces.d.ts
 lib/typescript/module/types/interfaces.d.ts.map
+lib/typescript/module/utils/clustering.d.ts
+lib/typescript/module/utils/clustering.d.ts.map
 lib/typescript/module/utils/fileUtils.d.ts
 lib/typescript/module/utils/fileUtils.d.ts.map
 lib/typescript/module/utils/tensorUtils.d.ts
@@ -478,6 +486,7 @@ src/services/VadService.ts
 src/types/api.ts
 src/types/expo-modules-core-shim.d.ts
 src/types/interfaces.ts
+src/utils/clustering.ts
 src/utils/fileUtils.ts
 src/utils/tensorUtils.ts
 src/web/audioUtils.ts

@@ -300,6 +300,27 @@ All services are accessed via the `SherpaOnnx` default export:
 - `SherpaOnnx.Archive` — Model archive extraction (`extractTarBz2`)
 - `SherpaOnnx.validateLibraryLoaded()` — Check native library status
 
+### Speaker diarization
+
+```typescript
+await SherpaOnnx.Diarization.init({ segmentationModelDir, embeddingModelFile });
+
+const auto = await SherpaOnnx.Diarization.processFile(filePath);        // detect the count
+const known = await SherpaOnnx.Diarization.processFile(filePath, 2);    // two speakers
+const tuned = await SherpaOnnx.Diarization.processFile(filePath, -1, 0.8); // your threshold
+```
+
+Give the speaker count when you know it; detection is an estimate. A higher threshold finds fewer speakers, and yours is used as given. Without one, it depends on the speaker model:
+
+| Speaker model | Threshold when you pass none |
+|---|---|
+| 3D-Speaker CAM++ English VoxCeleb (`3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx`) | By length of the processed audio: 0.70 up to 5 min, rising to 0.92 at 10 min and 0.98 at 15 min and above |
+| Any other, including the Chinese and multilingual CAM++, ERes2Net, TitaNet and WeSpeaker | 0.5. The length rule has not been measured with these |
+
+Use the CAM++ file published on 19 November 2026 or later (29,596,979 bytes). The earlier export (29,596,978 bytes) confuses speakers far more often: on eight two-speaker clips it never found the right count, where the current one does on six. If your app keeps a copy from before that date, download it again.
+
+The model is recognised by the name in its ONNX metadata, not by its file name. `processFileWindow` uses the length of the window.
+
 ### TtsModelConfig
 
 ```typescript

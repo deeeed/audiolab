@@ -3,7 +3,7 @@ import React, { useEffect, useMemo } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 
 import type { AppTheme } from '@siteed/design-system'
-import { Notice, ScreenWrapper, Text, useTheme } from '@siteed/design-system'
+import { Button, Notice, ScreenWrapper, Text, useTheme } from '@siteed/design-system'
 
 import { setAgenticPageState } from '../agentic-bridge'
 import { useAsrBenchmark, type AsrBenchmarkResult } from '../hooks/useAsrBenchmark'
@@ -178,6 +178,8 @@ export default function AsrBenchmarkScreen() {
     const styles = useMemo(() => getStyles(theme), [theme])
     const {
         benchmarkModels,
+        canCancel,
+        cancelSampleBenchmark,
         clearResults,
         error,
         mobileRecommendationModels,
@@ -626,6 +628,11 @@ export default function AsrBenchmarkScreen() {
             </View>
 
             {statusMessage ? <Notice type="info" title="Status" message={statusMessage} /> : null}
+            {canCancel ? (
+                <Button testID="asr-benchmark-cancel" mode="outlined" onPress={cancelSampleBenchmark}>
+                    Cancel
+                </Button>
+            ) : null}
 
             {error ? <Notice type="error" title="Error" message={error} /> : null}
 

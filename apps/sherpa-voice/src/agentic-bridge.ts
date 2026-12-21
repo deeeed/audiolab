@@ -35,7 +35,11 @@ import {
     type AgenticHudCallback,
     type AgenticHudStep,
 } from '@siteed/agentic-dev'
-import { getWasmBasePath, getWebAsrBackend } from './config/webFeatures'
+import {
+    getWasmBasePath,
+    getWebAsrBackend,
+    WEB_DIARIZATION_EMBEDDING_MODEL,
+} from './config/webFeatures'
 import { getWebModelBaseUrl } from './utils/webModelUtils'
 import {
     DEFAULT_LIVE_SAMPLE_RATE,
@@ -645,7 +649,7 @@ async function runNativeDiarizationBenchmarkCase(
         benchmarkCase.embeddingModelId ?? 'speaker-id-en-voxceleb'
     const segmentationModelFile = benchmarkCase.segmentationModelFile ?? 'model.onnx'
     const numClusters = benchmarkCase.numClusters ?? -1
-    const threshold = benchmarkCase.threshold ?? 0.5
+    const threshold = benchmarkCase.threshold
     const numThreads = benchmarkCase.numThreads ?? 2
 
     const statuses = getDownloadedModelStatuses()
@@ -699,7 +703,7 @@ async function runNativeDiarizationBenchmarkCase(
     }
 
     return {
-        label: benchmarkCase.label ?? `${embeddingModelId}/k${numClusters}/t${threshold}`,
+        label: benchmarkCase.label ?? `${embeddingModelId}/k${numClusters}/t${threshold ?? 'auto'}`,
         platform: Platform.OS,
         filePath: audioUri,
         segmentationModelId,
@@ -740,7 +744,7 @@ async function runNativeDiarizationWindowedBenchmarkCase(
         benchmarkCase.embeddingModelId ?? 'speaker-id-en-voxceleb'
     const segmentationModelFile = benchmarkCase.segmentationModelFile ?? 'model.onnx'
     const numClusters = benchmarkCase.numClusters ?? -1
-    const threshold = benchmarkCase.threshold ?? 0.5
+    const threshold = benchmarkCase.threshold
     const numThreads = benchmarkCase.numThreads ?? 2
     const windowDurationMs = options.windowDurationMs ?? 5 * 60 * 1000
     const overlapDurationMs = options.overlapDurationMs ?? 0
@@ -862,7 +866,7 @@ async function runNativeDiarizationWindowedBenchmarkCase(
             result: {
                 label:
                     benchmarkCase.label ??
-                    `${embeddingModelId}/windowed/k${numClusters}/t${threshold}`,
+                    `${embeddingModelId}/windowed/k${numClusters}/t${threshold ?? 'auto'}`,
                 progress: {
                     completedWindows: windows.length,
                     plannedWindowCount,
@@ -908,7 +912,7 @@ async function runNativeDiarizationWindowedBenchmarkCase(
             iterations: options.reidSelfTrainingIterations ?? 5,
             label:
                 benchmarkCase.label ??
-                `${embeddingModelId}/windowed/k${numClusters}/t${threshold}`,
+                `${embeddingModelId}/windowed/k${numClusters}/t${threshold ?? 'auto'}`,
         })
         finalSegments = reid.segments
         globalSpeakerReid = reid.metadata
@@ -925,7 +929,7 @@ async function runNativeDiarizationWindowedBenchmarkCase(
     return {
         label:
             benchmarkCase.label ??
-            `${embeddingModelId}/windowed/k${numClusters}/t${threshold}`,
+            `${embeddingModelId}/windowed/k${numClusters}/t${threshold ?? 'auto'}`,
         platform: Platform.OS,
         filePath: audioUri,
         segmentationModelId,
@@ -1900,7 +1904,7 @@ if (__DEV__) {
             return { op, status: 'pending' }
         },
 
-        testDiarizationFile: (filePath?: string, numClusters = -1) => {
+        testDiarizationFile: (filePath?: string, numClusters = -1, threshold?: number) => {
             const op = 'diarizationFile'
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {
@@ -1912,14 +1916,12 @@ if (__DEV__) {
                         )
                     }
 
-                    const threshold = 0.5
-
                     if (Platform.OS === 'web') {
                         const wasmBase = getWasmBasePath()
                         const t0 = Date.now()
                         const initResult = await Diarization.init({
                             segmentationModelDir: `${wasmBase}speakers`,
-                            embeddingModelFile: `${wasmBase}speaker-id/model.onnx`,
+                            embeddingModelFile: WEB_DIARIZATION_EMBEDDING_MODEL,
                             modelBaseUrl: getWebModelBaseUrl('diarization'),
                             numThreads: 1,
                             numClusters,

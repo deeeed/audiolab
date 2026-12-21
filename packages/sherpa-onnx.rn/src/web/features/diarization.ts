@@ -1,55 +1,91 @@
-import { loadCombinedWasm, detectWasmBasePath } from '../wasmLoader';
-import { fetchAndDecodeAudio } from '../audioUtils';
+import {
+  loadCombinedWasm,
+  detectWasmBasePath,
+  toAbsoluteUrl,
+} from '../wasmLoader';
+import { fetchAndDecodeAudio, resampleAudio } from '../audioUtils';
 import type { OfflineSpeakerDiarizationInstance } from '../wasmTypes';
 import type {
   DiarizationFileInput,
   DiarizationFileWindowInput,
 } from '../../types/api';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
-import { WasmWorkerManager } from '../workers/WasmWorkerManager';
+import {
+  type Constructor,
+  withDownloadProgress,
+  freeModelFiles,
+} from './mixinUtils';
+import {
+  WasmWorkerManager,
+  WorkerCancelledError,
+  WorkerSlot,
+  warnWorkerFallback,
+} from '../workers/WasmWorkerManager';
+import {
+  resolveClustering,
+  type ClusteringConfig,
+} from '../../utils/clustering';
 
 export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
     public diarization: OfflineSpeakerDiarizationInstance | null = null;
-    public diarizationWorker: WasmWorkerManager | null = null;
-    public diarizationClustering = { numClusters: -1, threshold: 0.5 };
+    public diarizationWorkers = new WorkerSlot();
+    public diarizationSampleRate = 16000;
+    public diarizationClustering: ClusteringConfig = {};
+    public diarizationHasLengthRule = false;
 
     async initDiarization(config: any): Promise<{
       success: boolean;
       sampleRate: number;
       error?: string;
     }> {
+      const workers = this.diarizationWorkers;
+      const checkCurrent = workers.beginInit('Diarization');
       try {
         const debug = config?.debug ? 1 : 0;
         const modelDir =
           config?.modelDir || config?.segmentationModelDir || '/wasm/speakers';
         const fetchBase = config?.modelBaseUrl || modelDir;
+        const clustering = {
+          numClusters: config?.numClusters,
+          threshold: config?.threshold,
+        };
+        const embeddingFile = /^https?:/.test(config?.embeddingModelFile ?? '')
+          ? config.embeddingModelFile
+          : `${fetchBase}/embedding.onnx`;
+        const engineConfig = {
+          minDurationOn: config?.minDurationOn,
+          minDurationOff: config?.minDurationOff,
+          numThreads: 1, // sherpa-worker.js uses more if it can
+          debug,
+        };
 
         // Try worker path first for non-blocking inference
         if (WasmWorkerManager.shouldUse()) {
           try {
-            const mgr = new WasmWorkerManager('diarization');
-            const result = await mgr.init(detectWasmBasePath(), {
-              modelDir,
-              fetchBase,
-              debug,
-              segmentationFile: `${fetchBase}/segmentation.onnx`,
-              embeddingFile: `${fetchBase}/embedding.onnx`,
-              numClusters: config?.numClusters ?? -1,
-              threshold: config?.threshold ?? 0.5,
-              minDurationOn: config?.minDurationOn,
-              minDurationOff: config?.minDurationOff,
-            });
-            this.diarizationWorker = mgr;
+            const result = await workers.load(
+              'diarization',
+              detectWasmBasePath(),
+              {
+                ...engineConfig,
+                modelDir,
+                segmentationFile: toAbsoluteUrl(
+                  `${fetchBase}/segmentation.onnx`
+                ),
+                embeddingFile: toAbsoluteUrl(embeddingFile),
+              },
+              config?.onProgress
+            );
+            checkCurrent();
+            workers.useLoaded();
+            this.diarizationClustering = clustering;
+            this.diarizationSampleRate = result.sampleRate;
+            this.diarizationHasLengthRule = result.hasLengthRule;
             console.log(
               `[Diarization] Worker initialized: sampleRate=${result.sampleRate}`
             );
             return { success: true, sampleRate: result.sampleRate };
           } catch (e) {
-            console.warn(
-              '[Diarization] Worker init failed, falling back to main thread:',
-              e
-            );
+            warnWorkerFallback('Diarization', e);
           }
         }
 
@@ -63,34 +99,33 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
           };
         }
 
-        const numThreads = 1; // WASM is single-threaded
-
-        console.log(
-          `[Diarization] Loading models (threads=${numThreads}, debug=${debug})...`
-        );
+        console.log('[Diarization] Loading models...');
 
         const loadedModel = await withDownloadProgress(config?.onProgress, () =>
           window.SherpaOnnx.SpeakerDiarization!.loadModel({
             segmentation: `${fetchBase}/segmentation.onnx`,
-            embedding: `${fetchBase}/embedding.onnx`,
+            embedding: embeddingFile,
             modelDir,
             debug,
           })
         );
 
-        this.diarizationClustering = {
-          numClusters: config?.numClusters ?? -1,
-          threshold: config?.threshold ?? 0.5,
-        };
-        this.diarization =
-          window.SherpaOnnx.SpeakerDiarization.createDiarization(loadedModel, {
-            numClusters: this.diarizationClustering.numClusters,
-            threshold: this.diarizationClustering.threshold,
-            minDurationOn: config?.minDurationOn,
-            minDurationOff: config?.minDurationOff,
-            numThreads,
-            debug,
-          });
+        try {
+          checkCurrent();
+          this.diarization?.free();
+          this.diarization = null;
+          this.diarization =
+            window.SherpaOnnx.SpeakerDiarization.createDiarization(
+              loadedModel,
+              engineConfig
+            );
+        } finally {
+          freeModelFiles(loadedModel.modelDir);
+        }
+        workers.useMainThread();
+        this.diarizationClustering = clustering;
+        this.diarizationSampleRate = this.diarization.sampleRate;
+        this.diarizationHasLengthRule = loadedModel.hasLengthRule;
 
         console.log(
           `[Diarization] Initialized: sampleRate=${this.diarization.sampleRate}`
@@ -110,18 +145,45 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
       }
     }
 
-    async processDiarizationFile({
-      filePath,
-      numClusters,
-      threshold,
-    }: DiarizationFileInput): Promise<{
+    /** `sampleRate` is the engine's. */
+    async _runDiarization(
+      samples: Float32Array,
+      sampleRate: number,
+      { numClusters, threshold, signal, onProgress }: DiarizationFileInput
+    ): Promise<Array<{ start: number; end: number; speaker: number }>> {
+      if (sampleRate !== this.diarizationSampleRate) {
+        throw new Error('Diarization was initialized again during this call');
+      }
+      const clustering = resolveClustering(
+        this.diarizationClustering,
+        { numClusters, threshold },
+        {
+          minutes: samples.length / sampleRate / 60,
+          hasLengthRule: this.diarizationHasLengthRule,
+        }
+      );
+      const worker = this.diarizationWorkers.current;
+      if (worker) {
+        const result = await worker.process(
+          { samples, clustering },
+          { transfer: [samples.buffer], signal, onProgress }
+        );
+        return result.segments;
+      }
+      // On the main thread this blocks the page and cannot be cancelled.
+      if (signal?.aborted) throw new WorkerCancelledError('diarization');
+      this.diarization!.setConfig({ clustering });
+      return this.diarization!.process(samples, onProgress);
+    }
+
+    async processDiarizationFile(input: DiarizationFileInput): Promise<{
       success: boolean;
       segments: Array<{ start: number; end: number; speaker: number }>;
       numSpeakers: number;
       durationMs: number;
       error?: string;
     }> {
-      if (!this.diarization && !this.diarizationWorker) {
+      if (!this.diarization && !this.diarizationWorkers.current) {
         return {
           success: false,
           segments: [],
@@ -134,36 +196,15 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
         const startMs = performance.now();
 
         // On web, filePath is a URL — fetch and decode
-        const { samples } = await fetchAndDecodeAudio(filePath);
+        const decoded = await fetchAndDecodeAudio(input.filePath, input.signal);
+        const sampleRate = this.diarizationSampleRate;
+        const samples = await resampleAudio(
+          decoded.samples,
+          decoded.sampleRate,
+          sampleRate
+        );
 
-        // Worker path — non-blocking inference
-        if (this.diarizationWorker) {
-          const result = await this.diarizationWorker.process(
-            { samples, numClusters, threshold },
-            [samples.buffer]
-          );
-          const durationMs = performance.now() - startMs;
-          const speakerSet = new Set(
-            result.segments.map((s: { speaker: number }) => s.speaker)
-          );
-          return {
-            success: true,
-            segments: result.segments,
-            numSpeakers: speakerSet.size,
-            durationMs,
-          };
-        }
-
-        // Main-thread fallback
-        // Update clustering config if params changed
-        if (numClusters !== -1 || threshold !== 0.5) {
-          this.diarization!.setConfig({
-            clustering: { numClusters, threshold },
-          });
-          this.diarizationClustering = { numClusters, threshold };
-        }
-
-        const segments = this.diarization!.process(samples);
+        const segments = await this._runDiarization(samples, sampleRate, input);
         const durationMs = performance.now() - startMs;
 
         // Count unique speakers
@@ -176,7 +217,9 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
           durationMs,
         };
       } catch (error) {
-        console.error('[Diarization] processDiarizationFile failed:', error);
+        if (!input.signal?.aborted) {
+          console.error('[Diarization] processDiarizationFile failed:', error);
+        }
         return {
           success: false,
           segments: [],
@@ -187,13 +230,9 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
       }
     }
 
-    async processDiarizationFileWindow({
-      filePath,
-      startTimeMs,
-      durationMs,
-      numClusters,
-      threshold,
-    }: DiarizationFileWindowInput): Promise<{
+    async processDiarizationFileWindow(
+      input: DiarizationFileWindowInput
+    ): Promise<{
       success: boolean;
       segments: Array<{ start: number; end: number; speaker: number }>;
       numSpeakers: number;
@@ -204,7 +243,7 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
       samples?: number;
       error?: string;
     }> {
-      if (!this.diarization && !this.diarizationWorker) {
+      if (!this.diarization && !this.diarizationWorkers.current) {
         return {
           success: false,
           segments: [],
@@ -215,46 +254,26 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
       }
       try {
         const startedAt = performance.now();
-        const decoded = await fetchAndDecodeAudio(filePath);
-        const sampleRate = this.diarization?.sampleRate ?? 16000;
+        const { filePath, startTimeMs, durationMs } = input;
+        const decoded = await fetchAndDecodeAudio(filePath, input.signal);
+        const sampleRate = this.diarizationSampleRate;
         const startSample = Math.max(
           0,
-          Math.floor((startTimeMs / 1000) * sampleRate)
+          Math.floor((startTimeMs / 1000) * decoded.sampleRate)
         );
         const sampleCount = Math.max(
           0,
-          Math.floor((durationMs / 1000) * sampleRate)
+          Math.floor((durationMs / 1000) * decoded.sampleRate)
         );
-        const samples = decoded.samples.subarray(
-          startSample,
-          startSample + sampleCount
+        const samples = await resampleAudio(
+          decoded.samples.slice(startSample, startSample + sampleCount),
+          decoded.sampleRate,
+          sampleRate
         );
         const offsetSeconds = startTimeMs / 1000;
 
-        let segments: Array<{ start: number; end: number; speaker: number }>;
-        if (this.diarizationWorker) {
-          const result = await this.diarizationWorker.process(
-            { samples, numClusters, threshold },
-            [samples.buffer]
-          );
-          segments = result.segments;
-        } else {
-          const previousClustering = this.diarizationClustering;
-          const shouldOverrideClustering =
-            numClusters !== -1 || threshold !== 0.5;
-          if (shouldOverrideClustering) {
-            this.diarization!.setConfig({
-              clustering: { numClusters, threshold },
-            });
-          }
-          try {
-            segments = this.diarization!.process(samples);
-          } finally {
-            if (shouldOverrideClustering) {
-              this.diarization!.setConfig({ clustering: previousClustering });
-            }
-          }
-        }
+        const sampleTotal = samples.length;
+        const segments = await this._runDiarization(samples, sampleRate, input);
 
         const offsetSegments = segments.map((segment) => ({
           ...segment,
@@ -271,13 +290,12 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
           startTimeMs,
           windowDurationMs: durationMs,
           sampleRate,
-          samples: samples.length,
+          samples: sampleTotal,
         };
       } catch (error) {
-        console.error(
-          '[Diarization] processDiarizationFileWindow failed:',
-          error
-        );
+        if (!input.signal?.aborted) {
+          console.error('[Diarization] processDiarizationFileWindow failed:', error);
+        }
         return {
           success: false,
           segments: [],
@@ -289,10 +307,7 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async releaseDiarization(): Promise<{ released: boolean }> {
-      if (this.diarizationWorker) {
-        await this.diarizationWorker.release();
-        this.diarizationWorker = null;
-      }
+      this.diarizationWorkers.release();
       if (this.diarization) {
         try {
           this.diarization.free();

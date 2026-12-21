@@ -12,13 +12,14 @@ jest.mock('../web/audioUtils', () => ({
 
 const BASE = 'https://models.example/tts';
 
-// MEMFS stand-in with the real removePath semantics: files are unlinked, and
-// a directory is only rmdir'd, which fails while it still has entries.
+// MEMFS stand-in with the real removePath semantics: a directory goes with
+// everything in it.
 function memfs(files: Record<string, string>) {
   const entries = new Set(['/m', ...Object.values(files)]);
   const removePath = jest.fn((path: string) => {
-    if ([...entries].some((entry) => entry.startsWith(`${path}/`))) return false;
-    entries.delete(path);
+    for (const entry of [...entries]) {
+      if (entry === path || entry.startsWith(`${path}/`)) entries.delete(entry);
+    }
     return true;
   });
   return { entries, removePath };
@@ -107,7 +108,8 @@ describe('web initTts', () => {
       expect.objectContaining({ lexicon: `${BASE}/lexicon-en-us.txt` })
     );
     expect(result).toEqual({ success: true, sampleRate: 22050, numSpeakers: 1 });
-    expect(FileSystem.removePath).not.toHaveBeenCalled();
+    // The engine has its own copy of the model, so the files are freed.
+    expect([...FileSystem.entries]).toEqual([]);
   });
 
   it('does not require a lexicon the config does not name', async () => {

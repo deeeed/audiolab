@@ -1,6 +1,6 @@
 import { loadCombinedWasm } from '../wasmLoader';
 import type { OnlinePunctuationInstance } from '../wasmTypes';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
+import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
 
 export function PunctuationMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -48,6 +48,7 @@ export function PunctuationMixin<TBase extends Constructor>(Base: TBase) {
           loadedModel,
           { numThreads, debug }
         );
+        freeModelFiles(loadedModel.modelDir);
         console.log('[Punctuation] Initialized successfully');
         return { success: true };
       } catch (error) {

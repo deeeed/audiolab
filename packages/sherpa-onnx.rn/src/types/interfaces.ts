@@ -1077,16 +1077,23 @@ export interface DiarizationModelConfig {
   segmentationModelDir: string;
   /** Optional segmentation ONNX filename inside segmentationModelDir, e.g. model.onnx or model.int8.onnx. Defaults to model.onnx for quality. */
   segmentationModelFile?: string;
-  /** Absolute path to the embedding model .onnx file */
+  /**
+   * Absolute path to the embedding model .onnx file. On web, its http(s) URL;
+   * anything else means embedding.onnx in modelBaseUrl.
+   */
   embeddingModelFile: string;
   numThreads?: number;
   debug?: boolean;
   provider?: string;
   minDurationOn?: number;
   minDurationOff?: number;
-  /** Number of speakers (-1 = auto-detect via threshold) */
+  /** Number of speakers. Leave it out, or pass -1, to detect it. */
   numClusters?: number;
-  /** Clustering threshold when numClusters=-1 */
+  /**
+   * Clustering threshold for automatic speaker count, used as given. Left out,
+   * it follows the length of the audio with the English VoxCeleb CAM++ model
+   * and is 0.5 with any other.
+   */
   threshold?: number;
 
   /** Base URL for fetching model files on web. When set, files are fetched
@@ -1819,15 +1826,15 @@ export interface NativeSherpaOnnxInterface {
   ): Promise<DiarizationInitResult>;
   processDiarizationFile(
     filePath: string,
-    numClusters: number,
-    threshold: number
+    numClusters?: number,
+    threshold?: number
   ): Promise<DiarizationResult>;
   processDiarizationFileWindow(
     filePath: string,
     startTimeMs: number,
     durationMs: number,
-    numClusters: number,
-    threshold: number
+    numClusters?: number,
+    threshold?: number
   ): Promise<DiarizationResult>;
   releaseDiarization(): Promise<{ released: boolean }>;
 

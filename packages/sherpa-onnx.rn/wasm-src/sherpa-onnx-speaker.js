@@ -119,7 +119,8 @@
     Module.setValue(ptr + offset, config.numClusters || -1, 'i32');
     offset += 4;
 
-    Module.setValue(ptr + offset, config.threshold || 0.5, 'float');
+    // The C API reads 0 as "not set" and would use 0.5.
+    Module.setValue(ptr + offset, (config.threshold ?? 0.5) || 1e-30, 'float');
     offset += 4;
 
     Module.setValue(ptr + offset, config.computeConfidence ? 1 : 0, 'i32');
@@ -226,14 +227,20 @@
 
     /**
      * @param {Float32Array} samples - Audio samples (mono, at this.sampleRate)
+     * @param {(progress: number) => void} [onProgress] - Completed fraction, 0 to 1
      * @returns {Array<{start: number, end: number, speaker: number}>}
      */
-    process(samples) {
+    process(samples, onProgress) {
       const pointer = this.Module._malloc(samples.length * samples.BYTES_PER_ELEMENT);
       this.Module.HEAPF32.set(samples, pointer / samples.BYTES_PER_ELEMENT);
 
-      const r = this.Module._SherpaOnnxOfflineSpeakerDiarizationProcess(
-        this.handle, pointer, samples.length);
+      const callback = this.Module.addFunction((done, total) => {
+        if (onProgress) onProgress(total > 0 ? done / total : 0);
+        return 0;
+      }, 'iiii');
+      const r = this.Module._SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback(
+        this.handle, pointer, samples.length, callback, 0);
+      this.Module.removeFunction(callback);
       this.Module._free(pointer);
 
       const numSegments =
@@ -257,6 +264,20 @@
 
       return ans;
     }
+  }
+
+  /**
+   * Whether automaticThreshold() in src/utils/clustering.ts was measured with
+   * this embedding model. Its name is in the metadata at the end of the file.
+   */
+  function hasLengthRule(embeddingPath) {
+    const FS = global.Module.FS;
+    const size = FS.stat(embeddingPath).size;
+    const tail = new Uint8Array(Math.min(size, 64 * 1024));
+    const file = FS.open(embeddingPath, 'r');
+    FS.read(file, tail, 0, tail.length, size - tail.length);
+    FS.close(file);
+    return new TextDecoder('latin1').decode(tail).includes('campplus_sv_en_voxceleb');
   }
 
   // --- Namespace API ---
@@ -289,10 +310,12 @@
       const segFile = result.files.find(f => f.success && f.original.filename === 'segmentation.onnx');
       const embFile = result.files.find(f => f.success && f.original.filename === 'embedding.onnx');
 
+      const embeddingPath = embFile ? embFile.path : `${result.modelDir}/embedding.onnx`;
       return {
         modelDir: result.modelDir,
         segmentationPath: segFile ? segFile.path : `${result.modelDir}/segmentation.onnx`,
-        embeddingPath: embFile ? embFile.path : `${result.modelDir}/embedding.onnx`,
+        embeddingPath,
+        hasLengthRule: hasLengthRule(embeddingPath),
       };
     },
 
@@ -313,7 +336,7 @@
         },
         clustering: {
           numClusters: options.numClusters || -1,
-          threshold: options.threshold || 0.5,
+          threshold: options.threshold ?? 0.5,
         },
         minDurationOn: options.minDurationOn || 0.3,
         minDurationOff: options.minDurationOff || 0.5,

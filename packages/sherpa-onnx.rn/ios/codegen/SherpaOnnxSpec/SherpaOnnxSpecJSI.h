@@ -364,8 +364,8 @@ private:
       "Expected processDiarizationFile(...) to have 4 parameters");
     return bridging::callFromJs<jsi::Value>(rt, &T::processDiarizationFile,  static_cast<NativeSherpaOnnxSpecCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
       count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt),
-      count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asNumber(),
-      count <= 2 ? throw jsi::JSError(rt, "Expected argument in position 2 to be passed") : args[2].asNumber());
+      count <= 1 || args[1].isUndefined() ? std::nullopt : std::make_optional(args[1].asNumber()),
+      count <= 2 || args[2].isUndefined() ? std::nullopt : std::make_optional(args[2].asNumber()));
   }
 
   static jsi::Value __processDiarizationFileWindow(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
@@ -376,8 +376,8 @@ private:
       count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt),
       count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asNumber(),
       count <= 2 ? throw jsi::JSError(rt, "Expected argument in position 2 to be passed") : args[2].asNumber(),
-      count <= 3 ? throw jsi::JSError(rt, "Expected argument in position 3 to be passed") : args[3].asNumber(),
-      count <= 4 ? throw jsi::JSError(rt, "Expected argument in position 4 to be passed") : args[4].asNumber());
+      count <= 3 || args[3].isUndefined() ? std::nullopt : std::make_optional(args[3].asNumber()),
+      count <= 4 || args[4].isUndefined() ? std::nullopt : std::make_optional(args[4].asNumber()));
   }
 
   static jsi::Value __releaseDiarization(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* /*args*/, size_t /*count*/) {

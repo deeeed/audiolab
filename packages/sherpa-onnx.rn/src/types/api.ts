@@ -121,10 +121,20 @@ export interface AudioTaggingSamplesInput {
   samples: number[];
   topK?: number;
 }
-export interface DiarizationFileInput {
+/** Control over a running file operation. Web only: ignored on iOS and Android. */
+export interface FileProcessOptions {
+  /** Abort to stop the work. The result has `success: false` and an error. */
+  signal?: AbortSignal;
+  /**
+   * Called with the completed fraction, from 0 to 1. Diarization and streaming
+   * ASR models report it. Offline ASR models decode a file in one step.
+   */
+  onProgress?: (progress: number) => void;
+}
+export interface DiarizationFileInput extends FileProcessOptions {
   filePath: string;
-  numClusters: number;
-  threshold: number;
+  numClusters?: number;
+  threshold?: number;
 }
 
 export interface SpeakerIdFileWindowInput {
@@ -175,7 +185,10 @@ export interface ApiInterface {
   // ASR methods
   initAsr(config: AsrModelConfig): Promise<AsrInitResult>;
   recognizeFromSamples(input: WaveformInput): Promise<AsrRecognizeResult>;
-  recognizeFromFile(filePath: string): Promise<AsrRecognizeResult>;
+  recognizeFromFile(
+    filePath: string,
+    options?: FileProcessOptions
+  ): Promise<AsrRecognizeResult>;
   releaseAsr(): Promise<{ released: boolean }>;
 
   // ASR online streaming primitives

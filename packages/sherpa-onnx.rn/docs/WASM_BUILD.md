@@ -7,14 +7,14 @@ This document explains how to build the sherpa-onnx WebAssembly binaries used by
 ```bash
 git clone https://github.com/emscripten-core/emsdk.git
 cd emsdk
-./emsdk install 3.1.53
-./emsdk activate 3.1.53
+./emsdk install 4.0.23
+./emsdk activate 4.0.23
 source ./emsdk_env.sh
 ```
 
-Verify: `emcc --version` should print version 3.1.53.
+Verify: `emcc --version` should print version 4.0.23.
 
-> **Note:** Newer versions of emsdk may also work but 3.1.53 is tested.
+> **Note:** Use this version. The prebuilt ONNX Runtime archive is linked against its C++ library.
 
 ---
 
@@ -35,6 +35,20 @@ cd packages/sherpa-onnx.rn
 Output files are copied to:
 - `packages/sherpa-onnx.rn/prebuilt/web/combined/sherpa-onnx-wasm-combined.{js,wasm}`
 - `apps/sherpa-voice/public/wasm/sherpa-onnx-wasm-combined.{js,wasm}` (deployed directly)
+
+### Threaded Build
+
+The same combined build with threads. `sherpa-worker.js` loads it for diarization on cross-origin isolated pages and uses the combined build everywhere else, so run `./build-sherpa-wasm.sh --combined` too.
+
+```bash
+scripts/build-wasm-threaded.sh          # JOBS=6 by default
+```
+
+The ONNX Runtime library that sherpa-onnx downloads has no threads. The first run builds it from source, which is slow and takes about 4 GB. It brings its own Emscripten. Two lines are changed on the way, and the build stops if either is gone after a version bump:
+- ONNX Runtime: each session gets its own threads. Threaded web builds expect a shared pool that sherpa-onnx never creates.
+- sherpa-onnx: `GetNumThreads` in `c-api.cc` no longer cuts web builds down to one thread.
+
+Output: `sherpa-onnx-wasm-threaded.{js,wasm}` in `packages/sherpa-onnx.rn/wasm/` and `apps/sherpa-voice/public/wasm/`.
 
 ### Per-Feature Builds
 

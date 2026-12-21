@@ -152,11 +152,11 @@ class SherpaOnnxTurboModuleImpl(
         implementation.initDiarization(config, promise)
     }
 
-    override fun processDiarizationFile(filePath: String, numClusters: Int, threshold: Float, promise: Promise) {
+    override fun processDiarizationFile(filePath: String, numClusters: Double?, threshold: Double?, promise: Promise) {
         implementation.processDiarizationFile(filePath, numClusters, threshold, promise)
     }
 
-    override fun processDiarizationFileWindow(filePath: String, startTimeMs: Double, durationMs: Double, numClusters: Int, threshold: Float, promise: Promise) {
+    override fun processDiarizationFileWindow(filePath: String, startTimeMs: Double, durationMs: Double, numClusters: Double?, threshold: Double?, promise: Promise) {
         implementation.processDiarizationFileWindow(filePath, startTimeMs, durationMs, numClusters, threshold, promise)
     }
 

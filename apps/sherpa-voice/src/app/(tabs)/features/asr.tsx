@@ -42,6 +42,7 @@ export default function AsrScreen() {
     error,
     statusMessage,
     processing,
+    progress,
     recognitionResult,
     loadedAudioFiles,
     selectedAudio,
@@ -68,6 +69,7 @@ export default function AsrScreen() {
     handleSetMode,
     handleSelectAudio,
     handleRecognizeFromFile,
+    handleCancelRecognition,
     handleStartMic,
     handleStopMic,
     handleDemoStreaming,
@@ -335,11 +337,15 @@ export default function AsrScreen() {
             <Section title="Recognize Speech">
               <ThemedButton
                 testID="btn-recognize"
-                label={processing ? 'Processing...' : 'Recognize Speech'}
+                label={!processing ? 'Recognize Speech' : progress > 0 ? `Processing... ${Math.round(progress * 100)}%` : 'Processing...'}
                 variant="primary"
                 onPress={handleRecognizeFromFile}
                 disabled={processing}
               />
+              {/* Native runs cannot be interrupted. */}
+              {processing && Platform.OS === 'web' && (
+                <ThemedButton testID="btn-cancel-recognize" label="Cancel" variant="secondary" onPress={handleCancelRecognition} compact />
+              )}
 
               {recognitionResult !== null && (
                 <View style={{

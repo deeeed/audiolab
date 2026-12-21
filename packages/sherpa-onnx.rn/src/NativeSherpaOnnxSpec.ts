@@ -393,8 +393,8 @@ export interface Spec extends TurboModule {
 
   processDiarizationFile(
     filePath: string,
-    numClusters: number,
-    threshold: number,
+    numClusters?: number,
+    threshold?: number,
   ): Promise<{
     success: boolean;
     segments: Array<{ start: number; end: number; speaker: number }>;
@@ -406,8 +406,8 @@ export interface Spec extends TurboModule {
     filePath: string,
     startTimeMs: number,
     durationMs: number,
-    numClusters: number,
-    threshold: number,
+    numClusters?: number,
+    threshold?: number,
   ): Promise<{
     success: boolean;
     segments: Array<{ start: number; end: number; speaker: number }>;

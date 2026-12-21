@@ -110,8 +110,8 @@ if ! command -v emcc &> /dev/null; then
   echo -e "${YELLOW}Please install Emscripten first:${NC}"
   echo -e "git clone https://github.com/emscripten-core/emsdk.git"
   echo -e "cd emsdk"
-  echo -e "./emsdk install 3.1.53"
-  echo -e "./emsdk activate 3.1.53"
+  echo -e "./emsdk install 4.0.23"
+  echo -e "./emsdk activate 4.0.23"
   echo -e "source ./emsdk_env.sh"
   exit 1
 fi

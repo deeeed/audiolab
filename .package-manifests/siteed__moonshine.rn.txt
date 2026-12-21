@@ -42,6 +42,10 @@ lib/commonjs/web/config.js
 lib/commonjs/web/config.js.map
 lib/commonjs/web/ort-types.js
 lib/commonjs/web/ort-types.js.map
+lib/commonjs/web/ortHost.js
+lib/commonjs/web/ortHost.js.map
+lib/commonjs/web/ortWorkerSource.js
+lib/commonjs/web/ortWorkerSource.js.map
 lib/commonjs/web/wordAlignment.js
 lib/commonjs/web/wordAlignment.js.map
 lib/module/NativeMoonshine.js
@@ -72,6 +76,10 @@ lib/module/web/config.js
 lib/module/web/config.js.map
 lib/module/web/ort-types.js
 lib/module/web/ort-types.js.map
+lib/module/web/ortHost.js
+lib/module/web/ortHost.js.map
+lib/module/web/ortWorkerSource.js
+lib/module/web/ortWorkerSource.js.map
 lib/module/web/wordAlignment.js
 lib/module/web/wordAlignment.js.map
 lib/typescript/commonjs/NativeMoonshine.d.ts
@@ -101,6 +109,10 @@ lib/typescript/commonjs/web/config.d.ts
 lib/typescript/commonjs/web/config.d.ts.map
 lib/typescript/commonjs/web/ort-types.d.ts
 lib/typescript/commonjs/web/ort-types.d.ts.map
+lib/typescript/commonjs/web/ortHost.d.ts
+lib/typescript/commonjs/web/ortHost.d.ts.map
+lib/typescript/commonjs/web/ortWorkerSource.d.ts
+lib/typescript/commonjs/web/ortWorkerSource.d.ts.map
 lib/typescript/commonjs/web/wordAlignment.d.ts
 lib/typescript/commonjs/web/wordAlignment.d.ts.map
 lib/typescript/module/NativeMoonshine.d.ts
@@ -130,6 +142,10 @@ lib/typescript/module/web/config.d.ts
 lib/typescript/module/web/config.d.ts.map
 lib/typescript/module/web/ort-types.d.ts
 lib/typescript/module/web/ort-types.d.ts.map
+lib/typescript/module/web/ortHost.d.ts
+lib/typescript/module/web/ortHost.d.ts.map
+lib/typescript/module/web/ortWorkerSource.d.ts
+lib/typescript/module/web/ortWorkerSource.d.ts.map
 lib/typescript/module/web/wordAlignment.d.ts
 lib/typescript/module/web/wordAlignment.d.ts.map
 package.json
@@ -156,4 +172,6 @@ src/web/MoonshineWebModel.ts
 src/web/MoonshineWebSpeakerClusterer.ts
 src/web/config.ts
 src/web/ort-types.ts
+src/web/ortHost.ts
+src/web/ortWorkerSource.ts
 src/web/wordAlignment.ts

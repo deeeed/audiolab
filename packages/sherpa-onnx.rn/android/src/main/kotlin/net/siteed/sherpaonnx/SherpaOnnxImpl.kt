@@ -197,7 +197,7 @@ class SherpaOnnxImpl(private val reactContext: ReactApplicationContext) {
         diarizationHandler.initDiarization(config, promise)
     }
 
-    fun processDiarizationFile(filePath: String, numClusters: Int, threshold: Float, promise: Promise) {
+    fun processDiarizationFile(filePath: String, numClusters: Double?, threshold: Double?, promise: Promise) {
         diarizationHandler.processDiarizationFile(filePath, numClusters, threshold, promise)
     }
 
@@ -205,8 +205,8 @@ class SherpaOnnxImpl(private val reactContext: ReactApplicationContext) {
         filePath: String,
         startTimeMs: Double,
         durationMs: Double,
-        numClusters: Int,
-        threshold: Float,
+        numClusters: Double?,
+        threshold: Double?,
         promise: Promise
     ) {
         diarizationHandler.processDiarizationFileWindow(filePath, startTimeMs, durationMs, numClusters, threshold, promise)

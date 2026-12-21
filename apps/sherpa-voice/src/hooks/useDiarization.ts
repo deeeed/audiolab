@@ -2,6 +2,7 @@ import { Diarization, DiarizationSegment } from '@siteed/sherpa-onnx.rn'
 import { Asset } from 'expo-asset'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useEffect, useRef, useState } from 'react'
+import { Platform } from 'react-native'
 import { makeWebProgressHandler, getWebModelBaseUrl } from '../utils/webModelUtils'
 import { useModelManagement } from '../contexts/ModelManagement'
 import {
@@ -11,6 +12,7 @@ import {
 } from './useModelWithConfig'
 import { DEFAULT_NUM_THREADS } from '../utils/constants'
 import { baseLogger } from '../config'
+import { WEB_DIARIZATION_EMBEDDING_MODEL } from '../config/webFeatures'
 import { setAgenticPageState } from '../agentic-bridge'
 
 const logger = baseLogger.extend('Diarization')
@@ -53,6 +55,8 @@ export function useDiarization() {
     const [initialized, setInitialized] = useState(false)
     const [loading, setLoading] = useState(false)
     const [processing, setProcessing] = useState(false)
+    const [progress, setProgress] = useState(0)
+    const abortRef = useRef<AbortController | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [statusMessage, setStatusMessage] = useState('')
 
@@ -64,7 +68,8 @@ export function useDiarization() {
     )
 
     const [numClusters, setNumClusters] = useState(-1)
-    const [threshold, setThreshold] = useState(0.5)
+    // 0 leaves the threshold to the library
+    const [threshold, setThreshold] = useState(0)
     const [numThreads, setNumThreads] = useState(DEFAULT_NUM_THREADS)
 
     const [segments, setSegments] = useState<DiarizationSegment[]>([])
@@ -127,6 +132,7 @@ export function useDiarization() {
     }, [initialized])
     useEffect(() => {
         return () => {
+            abortRef.current?.abort()
             if (initializedRef.current) Diarization.release().catch(() => {})
         }
     }, [])
@@ -188,8 +194,10 @@ export function useDiarization() {
                 /^file:\/\//,
                 ''
             )
-            const modelFile = speakerIdConfig?.modelFile || 'model.onnx'
-            const embeddingModelFile = `${cleanEmbPath}/${modelFile}`
+            const embeddingModelFile =
+                Platform.OS === 'web'
+                    ? WEB_DIARIZATION_EMBEDDING_MODEL
+                    : `${cleanEmbPath}/${speakerIdConfig?.modelFile || 'model.onnx'}`
 
             logger.info(`Calling Diarization.init() - segModel: ${selectedSegModelId}, embModel: ${selectedEmbModelId}`)
             setStatusMessage(`Loading models...`)
@@ -201,8 +209,6 @@ export function useDiarization() {
                 segmentationModelFile: 'model.onnx',
                 embeddingModelFile,
                 numThreads,
-                numClusters,
-                threshold,
                 modelBaseUrl: getWebModelBaseUrl('diarization'),
                 onProgress: makeWebProgressHandler(setStatusMessage),
             })
@@ -233,7 +239,10 @@ export function useDiarization() {
             return
         }
 
+        const abort = new AbortController()
+        abortRef.current = abort
         setProcessing(true)
+        setProgress(0)
         setError(null)
         setSegments([])
         setNumSpeakers(0)
@@ -251,8 +260,13 @@ export function useDiarization() {
             const result = await Diarization.processFile(
                 uri,
                 numClusters,
-                threshold
+                threshold || undefined,
+                { signal: abort.signal, onProgress: setProgress }
             )
+            if (abort.signal.aborted) {
+                setStatusMessage('Cancelled')
+                return
+            }
             if (result.success) {
                 setSegments(result.segments)
                 setNumSpeakers(result.numSpeakers)
@@ -274,6 +288,8 @@ export function useDiarization() {
             setProcessing(false)
         }
     }
+
+    const handleCancel = () => abortRef.current?.abort()
 
     const handleRelease = async () => {
         if (!initialized) return
@@ -311,6 +327,7 @@ export function useDiarization() {
             initialized,
             loading,
             processing,
+            progress,
             error,
             statusMessage,
             selectedAudio: selectedAudio
@@ -337,6 +354,7 @@ export function useDiarization() {
         initialized,
         loading,
         processing,
+        progress,
         error,
         statusMessage,
         selectedAudio,
@@ -354,6 +372,7 @@ export function useDiarization() {
         initialized,
         loading,
         processing,
+        progress,
         error,
         statusMessage,
         selectedSegModelId,
@@ -380,5 +399,6 @@ export function useDiarization() {
         handleRelease,
         handleSelectAudio,
         handleProcessFile,
+        handleCancel,
     }
 }

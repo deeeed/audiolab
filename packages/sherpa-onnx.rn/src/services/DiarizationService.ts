@@ -1,4 +1,5 @@
-import type { ApiInterface } from '../types/api';
+import { Platform } from 'react-native';
+import type { ApiInterface, FileProcessOptions } from '../types/api';
 import type {
   DiarizationModelConfig,
   DiarizationInitResult,
@@ -26,13 +27,17 @@ export class DiarizationService {
 
   public async init(config: DiarizationModelConfig): Promise<DiarizationInitResult> {
     try {
-      const validateResult = await this.validateLibrary();
-      if (!validateResult.loaded) {
-        return {
-          success: false,
-          sampleRate: 0,
-          error: validateResult.status || 'Library not loaded',
-        };
+      // On web the worker loads its own copy, and initDiarization reports a
+      // failed load.
+      if (Platform.OS !== 'web') {
+        const validateResult = await this.validateLibrary();
+        if (!validateResult.loaded) {
+          return {
+            success: false,
+            sampleRate: 0,
+            error: validateResult.status || 'Library not loaded',
+          };
+        }
       }
 
       const cleanedConfig = {
@@ -59,10 +64,17 @@ export class DiarizationService {
     }
   }
 
+  /**
+   * Find who speaks when in an audio file.
+   * @param numClusters Number of speakers, if known. Omit or pass -1 to detect it.
+   * @param threshold Clustering threshold for automatic detection. Used as given.
+   * @param options Progress and cancellation. Web only.
+   */
   public async processFile(
     filePath: string,
-    numClusters: number = -1,
-    threshold: number = 0.5
+    numClusters?: number,
+    threshold?: number,
+    options?: FileProcessOptions
   ): Promise<DiarizationResult> {
     try {
       if (!this.initialized) {
@@ -78,6 +90,7 @@ export class DiarizationService {
         filePath: cleanFilePath(filePath),
         numClusters,
         threshold,
+        ...options,
       });
     } catch (error) {
       return {
@@ -94,8 +107,9 @@ export class DiarizationService {
     filePath: string,
     startTimeMs: number,
     durationMs: number,
-    numClusters: number = -1,
-    threshold: number = 0.5
+    numClusters?: number,
+    threshold?: number,
+    options?: FileProcessOptions
   ): Promise<DiarizationResult> {
     try {
       if (!this.initialized) {
@@ -113,6 +127,7 @@ export class DiarizationService {
         durationMs,
         numClusters,
         threshold,
+        ...options,
       });
     } catch (error) {
       return {

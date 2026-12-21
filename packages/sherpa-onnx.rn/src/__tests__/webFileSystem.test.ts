@@ -29,6 +29,14 @@ function memfs(entries: Record<string, 'dir' | 'file'>) {
       if (!nodes.has(path)) throw fail('ENOENT');
       return { mode: nodes.get(path) === 'dir' ? S_IFDIR : S_IFREG };
     },
+    readdir: (path: string) => [
+      '.',
+      '..',
+      ...[...nodes.keys()]
+        .filter((key) => key.startsWith(`${path}/`))
+        .map((key) => key.slice(path.length + 1))
+        .filter((name) => !name.includes('/')),
+    ],
     isDir: (mode: number) => (mode & 0o170000) === S_IFDIR,
     rmdir: (path: string) => {
       if (nodes.get(path) !== 'dir') throw fail('ENOTDIR');
@@ -78,11 +86,18 @@ describe('web FileSystem.removePath', () => {
     expect(fs.nodes.has('/wasm/model.onnx')).toBe(false);
   });
 
-  it('keeps a directory that still has files', () => {
-    const fs = memfs({ '/wasm/tts-abc': 'dir', '/wasm/tts-abc/model.onnx': 'file' });
+  it('removes a directory with everything in it', () => {
+    const fs = memfs({
+      '/wasm': 'dir',
+      '/wasm/tts-abc': 'dir',
+      '/wasm/tts-abc/model.onnx': 'file',
+      '/wasm/tts-abc/espeak-ng-data': 'dir',
+      '/wasm/tts-abc/espeak-ng-data/phondata': 'file',
+      '/wasm/other.onnx': 'file',
+    });
     const FileSystem = loadCore(fs);
 
-    expect(FileSystem.removePath('/wasm/tts-abc')).toBe(false);
-    expect(fs.nodes.has('/wasm/tts-abc/model.onnx')).toBe(true);
+    expect(FileSystem.removePath('/wasm/tts-abc')).toBe(true);
+    expect([...fs.nodes.keys()]).toEqual(['/wasm', '/wasm/other.onnx']);
   });
 });

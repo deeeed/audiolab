@@ -1,4 +1,8 @@
-import { loadCombinedWasm, detectWasmBasePath } from '../wasmLoader';
+import {
+  loadCombinedWasm,
+  detectWasmBasePath,
+  toAbsoluteUrl,
+} from '../wasmLoader';
 import { decodeWav } from '../audioUtils';
 import type {
   OnlineRecognizer,
@@ -10,9 +14,18 @@ import type {
   AsrModelConfig,
   AsrRecognizeResult,
 } from '../../types/interfaces';
-import type { WaveformInput } from '../../types/api';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
-import { WasmWorkerManager } from '../workers/WasmWorkerManager';
+import type { FileProcessOptions, WaveformInput } from '../../types/api';
+import {
+  type Constructor,
+  withDownloadProgress,
+  freeModelFiles,
+} from './mixinUtils';
+import {
+  WasmWorkerManager,
+  WorkerCancelledError,
+  WorkerSlot,
+  warnWorkerFallback,
+} from '../workers/WasmWorkerManager';
 
 /**
  * Model types that only support offline (non-streaming) recognition on web.
@@ -62,6 +75,8 @@ function ensureDir(dir: string): void {
     // Already exists
   }
 }
+
+let loadCount = 0;
 
 /** Load a file from URL to the Emscripten virtual FS. Returns the FS path. */
 async function loadFile(
@@ -294,9 +309,14 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
     public asrOnlineRecognizer: OnlineRecognizer | null = null;
     public asrOnlineStream: OnlineStream | null = null;
     public asrOfflineRecognizer: OfflineRecognizer | null = null;
-    public asrWorkerManager: WasmWorkerManager | null = null;
+    public asrWorkers = new WorkerSlot();
+    public asrWorkerIsOnline = false;
 
     async initAsr(config: AsrModelConfig): Promise<AsrInitResult> {
+      const checkCurrent = this.asrWorkers.beginInit('ASR');
+      // Where a load on the main thread keeps its files. Each has its own, so
+      // two at once cannot mix their models.
+      let loadDir = '';
       try {
         const debug = config.debug ? 1 : 0;
         const numThreads = 1;
@@ -304,33 +324,37 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
         const modelDir = config.modelDir || '/wasm/asr';
         const fetchBase = config.modelBaseUrl || modelDir;
         const rawType = config.modelType || 'transducer';
+        loadDir = `${modelDir}-${++loadCount}`;
 
         // Offline if type is offline-only or user explicitly set streaming: false
         const useOffline =
           OFFLINE_ONLY_TYPES.has(rawType) || config.streaming === false;
 
         if (useOffline) {
-          return await this._initOfflineAsr(config, {
+          return await this._initOfflineAsr(config, checkCurrent, {
             debug,
             numThreads,
             sampleRate,
             modelDir,
+            loadDir,
             fetchBase,
             rawType,
           });
         }
-        await loadCombinedWasm();
-        return await this._initOnlineAsr(config, {
+        return await this._initOnlineAsr(config, checkCurrent, {
           debug,
           numThreads,
           sampleRate,
           modelDir,
+          loadDir,
           fetchBase,
           rawType,
         });
       } catch (error) {
         console.error('[ASR] initAsr failed:', error);
         return { success: false, error: (error as Error).message };
+      } finally {
+        if (window.SherpaOnnx) freeModelFiles(loadDir);
       }
     }
 
@@ -339,42 +363,67 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
      */
     async _initOnlineAsr(
       config: AsrModelConfig,
+      checkCurrent: () => void,
       opts: {
         debug: number;
         numThreads: number;
         sampleRate: number;
         modelDir: string;
+        loadDir: string;
         fetchBase: string;
         rawType: string;
       }
     ): Promise<AsrInitResult> {
-      const { debug, numThreads, sampleRate, modelDir, fetchBase, rawType } =
+      const { debug, numThreads, sampleRate, modelDir, loadDir, fetchBase, rawType } =
         opts;
       const asrType = toOnlineLoadType(rawType);
       const mf = config.modelFiles;
 
+      const model = {
+        type: asrType,
+        encoder: toAbsoluteUrl(furl(fetchBase, mf, 'encoder', 'encoder.onnx')),
+        decoder: toAbsoluteUrl(furl(fetchBase, mf, 'decoder', 'decoder.onnx')),
+        joiner: toAbsoluteUrl(furl(fetchBase, mf, 'joiner', 'joiner.onnx')),
+        tokens: toAbsoluteUrl(furl(fetchBase, mf, 'tokens', 'tokens.txt')),
+        model: toAbsoluteUrl(furl(fetchBase, mf, 'model', 'model.onnx')),
+        modelDir,
+        debug,
+      };
+      const recognizer = {
+        sampleRate,
+        numThreads,
+        debug,
+        decodingMethod: config.decodingMethod ?? 'greedy_search',
+        maxActivePaths: config.maxActivePaths ?? 4,
+        enableEndpoint: config.streaming ? 1 : 0,
+      };
+
+      if (WasmWorkerManager.shouldUse()) {
+        try {
+          await this.asrWorkers.load(
+            'asr-online',
+            detectWasmBasePath(),
+            { model, recognizer },
+            config.onProgress
+          );
+          checkCurrent();
+          this.asrWorkers.useLoaded();
+          this.asrWorkerIsOnline = true;
+          return { success: true, sampleRate, modelType: rawType };
+        } catch (e) {
+          warnWorkerFallback('ASR', e);
+        }
+      }
+
+      await loadCombinedWasm();
       const loadedModel = await withDownloadProgress(config.onProgress, () =>
-        window.SherpaOnnx.ASR.loadModel({
-          type: asrType,
-          encoder: furl(fetchBase, mf, 'encoder', 'encoder.onnx'),
-          decoder: furl(fetchBase, mf, 'decoder', 'decoder.onnx'),
-          joiner: furl(fetchBase, mf, 'joiner', 'joiner.onnx'),
-          tokens: furl(fetchBase, mf, 'tokens', 'tokens.txt'),
-          model: furl(fetchBase, mf, 'model', 'model.onnx'),
-          modelDir,
-          debug,
-        })
+        window.SherpaOnnx.ASR.loadModel({ ...model, modelDir: loadDir })
       );
+      checkCurrent();
+      this._releaseEngine();
 
       this.asrOnlineRecognizer =
-        window.SherpaOnnx.ASR.createOnlineRecognizer(loadedModel, {
-          sampleRate,
-          numThreads,
-          debug,
-          decodingMethod: config.decodingMethod ?? 'greedy_search',
-          maxActivePaths: config.maxActivePaths ?? 4,
-          enableEndpoint: config.streaming ? 1 : 0,
-        });
+        window.SherpaOnnx.ASR.createOnlineRecognizer(loadedModel, recognizer);
 
       if (!this.asrOnlineRecognizer || !this.asrOnlineRecognizer.handle) {
         return {
@@ -394,16 +443,18 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
      */
     async _initOfflineAsr(
       config: AsrModelConfig,
+      checkCurrent: () => void,
       opts: {
         debug: number;
         numThreads: number;
         sampleRate: number;
         modelDir: string;
+        loadDir: string;
         fetchBase: string;
         rawType: string;
       }
     ): Promise<AsrInitResult> {
-      const { debug, numThreads, sampleRate, modelDir, fetchBase, rawType } =
+      const { debug, numThreads, sampleRate, modelDir, loadDir, fetchBase, rawType } =
         opts;
       const mf = config.modelFiles;
 
@@ -415,25 +466,34 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
             decodingMethod: config.decodingMethod ?? 'greedy_search',
             maxActivePaths: config.maxActivePaths ?? 4,
           });
-          const mgr = new WasmWorkerManager('asr-offline');
-          await mgr.init(detectWasmBasePath(), {
-            modelDir,
-            debug,
-            files: plan.files,
-            recognizerConfig: plan.recognizerConfig,
-          });
-          this.asrWorkerManager = mgr;
+          await this.asrWorkers.load(
+            'asr-offline',
+            detectWasmBasePath(),
+            {
+              modelDir,
+              debug,
+              files: plan.files.map((f) => ({
+                ...f,
+                url: toAbsoluteUrl(f.url),
+              })),
+              recognizerConfig: plan.recognizerConfig,
+            },
+            config.onProgress
+          );
+          checkCurrent();
+          this.asrWorkers.useLoaded();
+          this.asrWorkerIsOnline = false;
           console.log(`[ASR] Worker initialized for offline ${rawType}`);
           return { success: true, sampleRate, modelType: rawType };
         } catch (e) {
-          console.warn('[ASR] Worker init failed, falling back to main thread:', e);
+          warnWorkerFallback('ASR', e);
         }
       }
 
       await loadCombinedWasm();
-      ensureDir(modelDir);
+      ensureDir(loadDir);
 
-      const plan = buildOfflineAsrPlan(fetchBase, modelDir, rawType, config, mf, {
+      const plan = buildOfflineAsrPlan(fetchBase, loadDir, rawType, config, mf, {
         debug,
         numThreads,
         sampleRate,
@@ -458,6 +518,8 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
           return plan.recognizerConfig;
         }
       );
+      checkCurrent();
+      this._releaseEngine();
 
       // Create offline recognizer directly via the WASM constructor.
       // This bypasses createOfflineRecognizer() which only handles
@@ -496,7 +558,7 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       samples,
     }: WaveformInput): Promise<AsrRecognizeResult> {
       const float32 = new Float32Array(samples);
-      if (this.asrWorkerManager) {
+      if (this.asrWorkers.current) {
         return this._recognizeWorker(sampleRate, float32);
       }
       if (this.asrOfflineRecognizer) {
@@ -508,16 +570,19 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       return this._recognizeOnline(sampleRate, float32);
     }
 
-    async recognizeFromFile(filePath: string): Promise<AsrRecognizeResult> {
+    async recognizeFromFile(
+      filePath: string,
+      options?: FileProcessOptions
+    ): Promise<AsrRecognizeResult> {
       if (
         !this.asrOfflineRecognizer &&
         !this.asrOnlineRecognizer &&
-        !this.asrWorkerManager
+        !this.asrWorkers.current
       ) {
         return { success: false, text: '', error: 'ASR not initialized' };
       }
       try {
-        const response = await fetch(filePath);
+        const response = await fetch(filePath, { signal: options?.signal });
         if (!response.ok) {
           throw new Error(`Failed to fetch ${filePath}: ${response.status}`);
         }
@@ -528,9 +593,15 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
             'Unsupported audio format — only 16-bit PCM WAV is supported on web'
           );
         }
-        if (this.asrWorkerManager) {
-          return this._recognizeWorker(decoded.sampleRate, decoded.samples);
+        if (this.asrWorkers.current) {
+          return this._recognizeWorker(
+            decoded.sampleRate,
+            decoded.samples,
+            options
+          );
         }
+        // On the main thread this blocks the page and cannot be cancelled.
+        if (options?.signal?.aborted) throw new WorkerCancelledError('ASR');
         if (this.asrOfflineRecognizer) {
           return this._recognizeOffline(decoded.sampleRate, decoded.samples);
         }
@@ -546,12 +617,13 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
 
     async _recognizeWorker(
       sampleRate: number,
-      float32: Float32Array
+      float32: Float32Array,
+      options?: FileProcessOptions
     ): Promise<AsrRecognizeResult> {
       try {
-        const result = await this.asrWorkerManager!.process(
-          { samples: float32, sampleRate },
-          [float32.buffer]
+        const result = await this.asrWorkers.current!.process(
+          { op: 'recognize', samples: float32, sampleRate },
+          { ...options, transfer: [float32.buffer] }
         );
         return { success: true, text: result.text };
       } catch (error) {
@@ -601,10 +673,14 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async releaseAsr(): Promise<{ released: boolean }> {
-      if (this.asrWorkerManager) {
-        await this.asrWorkerManager.release();
-        this.asrWorkerManager = null;
-      }
+      this.asrWorkers.release();
+      this._releaseEngine();
+      return { released: true };
+    }
+
+    /** Free what runs now, in the worker and on the main thread. */
+    _releaseEngine(): void {
+      this.asrWorkers.useMainThread();
       if (this.asrOnlineStream) {
         try {
           this.asrOnlineStream.free();
@@ -629,10 +705,23 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
         }
         this.asrOfflineRecognizer = null;
       }
-      return { released: true };
+    }
+
+    /** Run a live-stream operation in the worker, if that is where ASR runs. */
+    _onlineWorkerOp(
+      op: string,
+      payload?: Record<string, unknown>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ): Promise<any> | null {
+      const worker = this.asrWorkers.current;
+      return worker && this.asrWorkerIsOnline
+        ? worker.process({ op, ...payload })
+        : null;
     }
 
     async createAsrOnlineStream(): Promise<{ success: boolean }> {
+      const worker = this._onlineWorkerOp('createStream');
+      if (worker) return worker;
       if (!this.asrOnlineRecognizer) {
         return { success: false };
       }
@@ -652,6 +741,11 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       sampleRate,
       samples,
     }: WaveformInput): Promise<{ success: boolean }> {
+      const worker = this._onlineWorkerOp('accept', {
+        sampleRate,
+        samples: new Float32Array(samples),
+      });
+      if (worker) return worker;
       if (!this.asrOnlineRecognizer || !this.asrOnlineStream) {
         return { success: false };
       }
@@ -664,6 +758,8 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async isAsrOnlineEndpoint(): Promise<{ isEndpoint: boolean }> {
+      const worker = await this._onlineWorkerOp('isEndpoint');
+      if (worker) return { isEndpoint: !!worker.isEndpoint };
       if (!this.asrOnlineRecognizer || !this.asrOnlineStream) {
         return { isEndpoint: false };
       }
@@ -677,6 +773,14 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       tokens: string[];
       timestamps: number[];
     }> {
+      const worker = await this._onlineWorkerOp('result');
+      if (worker) {
+        return {
+          text: worker.text ?? '',
+          tokens: worker.tokens ?? [],
+          timestamps: [],
+        };
+      }
       if (!this.asrOnlineRecognizer || !this.asrOnlineStream) {
         return { text: '', tokens: [], timestamps: [] };
       }
@@ -685,6 +789,8 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async finishAsrOnlineInput(): Promise<{ success: boolean; error?: string }> {
+      const worker = this._onlineWorkerOp('finish');
+      if (worker) return worker;
       if (!this.asrOnlineRecognizer || !this.asrOnlineStream) {
         return { success: false, error: 'Online stream not created' };
       }
@@ -696,6 +802,8 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async resetAsrOnlineStream(): Promise<{ success: boolean }> {
+      const worker = this._onlineWorkerOp('reset');
+      if (worker) return worker;
       if (!this.asrOnlineRecognizer || !this.asrOnlineStream) {
         return { success: false };
       }

@@ -31,13 +31,20 @@ import {
 } from '../web/MoonshineWebModel';
 import { MoonshineWebSpeakerClusterer } from '../web/MoonshineWebSpeakerClusterer';
 
+/** A loaded model and the transcribers or recognizers that use it. */
+type SharedModel<T> = { model: T; users: Set<string> };
+
 type MoonshineListener = (event: MoonshineTranscriptEvent) => void;
 
 const DEFAULT_OFFLINE_CHUNK_DURATION_MS = 200;
 
+type WebPcmTranscribeOptions = MoonshinePcmTranscribeOptions &
+  Pick<MoonshineTranscribeParams, 'signal'>;
+
 type WebOfflineTranscriptionJob = {
   cancelEventEmitted: boolean;
   cancelled: boolean;
+  signal?: MoonshineTranscribeParams['signal'];
   streamId: string;
   transcriberId: string;
 };
@@ -60,7 +67,6 @@ type WebTranscriberState = {
 type WebStreamState = {
   currentLineId: string | null;
   currentLineText: string;
-  inFlight: boolean;
   isStarted: boolean;
   lastCompletedAtMs: number;
   lastEmittedText: string;
@@ -71,6 +77,8 @@ type WebStreamState = {
   pendingFinalize: boolean;
   pendingRun: boolean;
   processedDurationMs: number;
+  /** Settles when the queued inference is done. Null when there is none. */
+  running: Promise<void> | null;
   sampleRate: number | null;
   segmentSamples: number[];
   segmentStartedAtMs: number | null;
@@ -113,6 +121,9 @@ const DEFAULT_MAX_SEGMENT_DURATION_MS = 15000;
 const DEFAULT_SPEAKER_HINT_MAX_SEGMENT_DURATION_MS = 4000;
 const MIN_TRANSCRIBE_SAMPLES = 1600;
 const DEFAULT_WEB_WORD_TIMESTAMP_WINDOW_MS = 5000;
+// The draft pass transcribes everything so far after every chunk, which gets
+// slower with the square of the length. Longer audio goes through in windows.
+const MAX_WORD_TIMESTAMP_DRAFT_MS = 30000;
 
 function createStreamState(
   transcriberId: string,
@@ -121,7 +132,6 @@ function createStreamState(
   return {
     currentLineId: null,
     currentLineText: '',
-    inFlight: false,
     isStarted: false,
     lastCompletedAtMs: 0,
     lastEmittedText: '',
@@ -132,6 +142,7 @@ function createStreamState(
     pendingFinalize: false,
     pendingRun: false,
     processedDurationMs: 0,
+    running: null,
     sampleRate: null,
     segmentSamples: [],
     segmentStartedAtMs: null,
@@ -203,7 +214,7 @@ function buildOfflineResult(
 }
 
 function resolveOfflineProgressSettings(
-  options?: MoonshinePcmTranscribeOptions
+  options?: WebPcmTranscribeOptions
 ): {
   enabled: boolean;
   intervalMs: number;
@@ -396,9 +407,9 @@ export class MoonshineIntentRecognizer {
 
 export class MoonshineService {
   private defaultTranscriber: MoonshineTranscriber | null = null;
-  private readonly intentModelCache = new Map<
+  private readonly intentModels = new Map<
     string,
-    MoonshineWebIntentRecognizerModel
+    SharedModel<MoonshineWebIntentRecognizerModel>
   >();
   private nextIntentRecognizerId = 1;
   private readonly intentRecognizers = new Map<
@@ -406,7 +417,7 @@ export class MoonshineService {
     WebIntentRecognizerState
   >();
   private readonly listeners = new Set<MoonshineListener>();
-  private readonly modelCache = new Map<string, MoonshineWebModel>();
+  private readonly models = new Map<string, SharedModel<MoonshineWebModel>>();
   private nextTranscriberId = 1;
   private readonly offlineProgressTracker = new OfflineProgressTracker();
   private readonly transcribers = new Map<string, WebTranscriberState>();
@@ -491,14 +502,13 @@ export class MoonshineService {
 
     const modelVariant = config.modelVariant?.trim() || 'q4';
     const cacheKey = `${modelPath}::${modelVariant}`;
-    let model = this.intentModelCache.get(cacheKey);
-    if (!model) {
-      model = new MoonshineWebIntentRecognizerModel(modelPath, modelVariant);
-      this.intentModelCache.set(cacheKey, model);
-    }
-    await model.load();
-
     const intentRecognizerId = `web-intent-${this.nextIntentRecognizerId++}`;
+    const model = await this.useModel(
+      this.intentModels,
+      cacheKey,
+      intentRecognizerId,
+      () => new MoonshineWebIntentRecognizerModel(modelPath, modelVariant)
+    );
     this.intentRecognizers.set(intentRecognizerId, {
       id: intentRecognizerId,
       intents: new Map(),
@@ -639,8 +649,11 @@ export class MoonshineService {
         stream.pendingFinalize = false;
         stream.pendingRun = false;
       }
+      state.activeStreamHandles.clear();
+      if (state.activeOfflineJob) state.activeOfflineJob.cancelled = true;
       state.dispose?.();
       this.transcribers.delete(transcriberId);
+      this.stopUsingModels(this.models, transcriberId);
     }
     if (this.defaultTranscriber?.transcriberId === transcriberId) {
       this.defaultTranscriber = null;
@@ -652,6 +665,7 @@ export class MoonshineService {
     _intentRecognizerId: string
   ): Promise<{ success: boolean }> {
     this.intentRecognizers.delete(_intentRecognizerId);
+    this.stopUsingModels(this.intentModels, _intentRecognizerId);
     return Promise.resolve({ success: true });
   }
 
@@ -673,6 +687,8 @@ export class MoonshineService {
     }
     const stream = this.getStreamState(state, streamId);
     stream.isStarted = false;
+    stream.pendingFinalize = false;
+    stream.pendingRun = false;
     state.streams.delete(streamId);
     state.activeStreamHandles.delete(streamId);
     return Promise.resolve({ success: true });
@@ -766,7 +782,11 @@ export class MoonshineService {
       params.progress !== false && params.progress != null
     );
     return runWithAbortSignal({
-      cancel: () => this.cancelForTranscriber(transcriberId),
+      cancel: async () => {
+        // Another call may own the running job.
+        const job = this.transcribers.get(transcriberId)?.activeOfflineJob;
+        if (job && job.signal === params.signal) job.cancelled = true;
+      },
       onFinally: (outcome) => {
         const completionEvent = this.offlineProgressTracker.finish(
           transcriberId,
@@ -825,9 +845,9 @@ export class MoonshineService {
     transcriberId: string,
     sampleRate: number,
     samples: number[],
-    options?: MoonshinePcmTranscribeOptions
+    options?: WebPcmTranscribeOptions
   ): Promise<MoonshineTranscriptionResult> {
-    const normalizedOptions: MoonshinePcmTranscribeOptions = {
+    const normalizedOptions: WebPcmTranscribeOptions = {
       ...options,
       chunkDurationMs:
         options?.chunkDurationMs ?? DEFAULT_OFFLINE_CHUNK_DURATION_MS,
@@ -857,6 +877,7 @@ export class MoonshineService {
     try {
       const stateId = `web-transcriber-${this.nextTranscriberId++}`;
       const { model, modelBasePath } = await this.getOrCreateWebModel(
+        stateId,
         config,
         candidatePath
       );
@@ -892,7 +913,43 @@ export class MoonshineService {
     }
   }
 
+  private async useModel<
+    T extends { load(): Promise<unknown>; release(): void },
+  >(
+    models: Map<string, SharedModel<T>>,
+    cacheKey: string,
+    userId: string,
+    create: () => T
+  ): Promise<T> {
+    let entry = models.get(cacheKey);
+    if (!entry) {
+      entry = { model: create(), users: new Set() };
+      models.set(cacheKey, entry);
+    }
+    entry.users.add(userId);
+    try {
+      await entry.model.load();
+    } catch (error) {
+      this.stopUsingModels(models, userId);
+      throw error;
+    }
+    return entry.model;
+  }
+
+  private stopUsingModels<T extends { release(): void }>(
+    models: Map<string, SharedModel<T>>,
+    userId: string
+  ): void {
+    for (const [cacheKey, { model, users }] of models) {
+      if (users.delete(userId) && users.size === 0) {
+        models.delete(cacheKey);
+        model.release();
+      }
+    }
+  }
+
   private async getOrCreateWebModel(
+    transcriberId: string,
     config: MoonshineLoadConfigBase,
     candidatePath: string | undefined
   ): Promise<{ model: MoonshineWebModel; modelBasePath: string }> {
@@ -906,25 +963,26 @@ export class MoonshineService {
     const wordTimestampsRequested = config.options?.wordTimestamps === true;
     const cacheKey = `${normalizedArch}::${webEncoderUrl ?? modelBasePath}::${webDecoderUrl ?? modelBasePath}::wordTimestamps=${wordTimestampsRequested ? '1' : '0'}`;
 
-    let model = this.modelCache.get(cacheKey);
-    if (!model) {
-      model = new MoonshineWebModel(
-        normalizedArch,
-        webEncoderUrl && webDecoderUrl
-          ? {
-              decoderUrl: webDecoderUrl,
-              encoderUrl: webEncoderUrl,
-              kind: 'urls',
-            }
-          : {
-              kind: 'path',
-              modelBasePath,
-            },
-        { wordTimestamps: wordTimestampsRequested }
-      );
-      this.modelCache.set(cacheKey, model);
-    }
-    await model.load();
+    const model = await this.useModel(
+      this.models,
+      cacheKey,
+      transcriberId,
+      () =>
+        new MoonshineWebModel(
+          normalizedArch,
+          webEncoderUrl && webDecoderUrl
+            ? {
+                decoderUrl: webDecoderUrl,
+                encoderUrl: webEncoderUrl,
+                kind: 'urls',
+              }
+            : {
+                kind: 'path',
+                modelBasePath,
+              },
+          { wordTimestamps: wordTimestampsRequested }
+        )
+    );
     return { model, modelBasePath };
   }
 
@@ -980,6 +1038,7 @@ export class MoonshineService {
         dispose: () => {
           if (encoderUrl) URL.revokeObjectURL(encoderUrl);
           if (decoderUrl) URL.revokeObjectURL(decoderUrl);
+          model.release();
         },
         id: stateId,
         model,
@@ -1138,7 +1197,8 @@ export class MoonshineService {
   private beginOfflineTranscription(
     state: WebTranscriberState,
     transcriberId: string,
-    streamId: string
+    streamId: string,
+    options?: WebPcmTranscribeOptions
   ): WebOfflineTranscriptionJob {
     if (state.activeOfflineJob) {
       throw new Error(
@@ -1148,7 +1208,9 @@ export class MoonshineService {
 
     const job: WebOfflineTranscriptionJob = {
       cancelEventEmitted: false,
-      cancelled: false,
+      // An abort before this point found no job to cancel.
+      cancelled: options?.signal?.aborted === true,
+      signal: options?.signal,
       streamId,
       transcriberId,
     };
@@ -1188,7 +1250,7 @@ export class MoonshineService {
     transcriberId: string,
     sampleRate: number,
     samples: number[],
-    options?: MoonshinePcmTranscribeOptions
+    options?: WebPcmTranscribeOptions
   ): Promise<MoonshineTranscriptionResult> {
     const state = this.getTranscriberState(transcriberId);
     const chunkDurationMs = Math.max(1, options?.chunkDurationMs ?? 200);
@@ -1198,7 +1260,18 @@ export class MoonshineService {
       Math.floor((sampleRate * chunkDurationMs) / 1000)
     );
     const streamId = await this.createStreamForTranscriber(transcriberId);
-    const job = this.beginOfflineTranscription(state, transcriberId, streamId);
+    let job: WebOfflineTranscriptionJob;
+    try {
+      job = this.beginOfflineTranscription(
+        state,
+        transcriberId,
+        streamId,
+        options
+      );
+    } catch (error) {
+      await this.removeStreamForTranscriber(transcriberId, streamId);
+      throw error;
+    }
     const totalSampleCount = samples.length;
     let lastProgressEmitMs = -1;
     if (progressSettings.enabled) {
@@ -1243,6 +1316,9 @@ export class MoonshineService {
           chunk,
           sampleRate
         );
+        // A line is being completed. Let it finish before sending more.
+        const stream = state.streams.get(streamId);
+        while (stream?.pendingFinalize && stream.running) await stream.running;
         if (progressSettings.enabled) {
           const processedSampleCount = Math.min(
             startIndex + samplesPerChunk,
@@ -1272,6 +1348,7 @@ export class MoonshineService {
       }
       this.throwIfOfflineTranscriptionCancelled(job);
       await this.stopStreamForTranscriber(transcriberId, streamId);
+      this.throwIfOfflineTranscriptionCancelled(job);
     } finally {
       this.clearOfflineTranscription(state, job);
       removeListener();
@@ -1340,13 +1417,16 @@ export class MoonshineService {
     state: WebTranscriberState,
     sampleRate: number,
     samples: number[],
-    options?: MoonshinePcmTranscribeOptions
+    options?: WebPcmTranscribeOptions
   ): Promise<MoonshineTranscriptionResult> {
     if (sampleRate !== DEFAULT_SAMPLE_RATE) {
       throw new Error(
         `Moonshine web currently expects ${DEFAULT_SAMPLE_RATE}Hz mono PCM. Received sample rate: ${sampleRate}`
       );
     }
+
+    const isLong =
+      (samples.length / sampleRate) * 1000 > MAX_WORD_TIMESTAMP_DRAFT_MS;
 
     const progressConfig: MoonshineLoadConfigBase = {
       ...state.config,
@@ -1364,16 +1444,13 @@ export class MoonshineService {
       progressConfig.webEncoderUrl = undefined;
       progressConfig.webDecoderUrl = undefined;
     }
-    const { model: progressModel } = await this.getOrCreateWebModel(
-      progressConfig,
-      progressModelBasePath ??
-        (state.modelBasePath === '[web-url-source]'
-          ? undefined
-          : state.modelBasePath)
-    );
-
     const streamId = `${transcriberId}:offline-progress`;
-    const job = this.beginOfflineTranscription(state, transcriberId, streamId);
+    const job = this.beginOfflineTranscription(
+      state,
+      transcriberId,
+      streamId,
+      options
+    );
     const chunkDurationMs = Math.max(1, options?.chunkDurationMs ?? 200);
     const progressSettings = resolveOfflineProgressSettings(options);
     const samplesPerChunk = Math.max(
@@ -1396,9 +1473,22 @@ export class MoonshineService {
     let lineStarted = false;
 
     try {
+      const progressModel = isLong
+        ? null
+        : (
+            await this.getOrCreateWebModel(
+              transcriberId,
+              progressConfig,
+              progressModelBasePath ??
+                (state.modelBasePath === '[web-url-source]'
+                  ? undefined
+                  : state.modelBasePath)
+            )
+          ).model;
+
       for (
         let endIndex = samplesPerChunk;
-        endIndex <= samples.length;
+        progressModel && endIndex <= samples.length;
         endIndex += samplesPerChunk
       ) {
         this.throwIfOfflineTranscriptionCancelled(job);
@@ -1489,19 +1579,47 @@ export class MoonshineService {
       this.throwIfOfflineTranscriptionCancelled(job);
       const durationMs = (samples.length / sampleRate) * 1000;
       let finalTranscription: MoonshineWebTranscription;
-      try {
-        finalTranscription = await state.model.transcribeDetailed(
-          Float32Array.from(samples),
-          { wordTimestamps: true }
-        );
-      } catch (error) {
+      if (isLong) {
         finalTranscription = await this.runWindowedWordTimestampPass(
           state,
           sampleRate,
           samples,
-          `offline word-timestamp pass failed: ${String(error)}`,
-          job
+          'offline word-timestamp pass failed',
+          job,
+          (processedSampleCount) => {
+            const processedMs = (processedSampleCount / sampleRate) * 1000;
+            if (
+              !progressSettings.enabled ||
+              (processedMs - lastProgressEmitMs < progressSettings.intervalMs &&
+                processedSampleCount < totalSampleCount)
+            ) {
+              return;
+            }
+            lastProgressEmitMs = processedMs;
+            this.emitOfflineProgressEvent({
+              processedSampleCount,
+              sampleRate,
+              streamId,
+              totalSampleCount,
+              transcriberId,
+            });
+          }
         );
+      } else {
+        try {
+          finalTranscription = await state.model.transcribeDetailed(
+            Float32Array.from(samples),
+            { wordTimestamps: true }
+          );
+        } catch (error) {
+          finalTranscription = await this.runWindowedWordTimestampPass(
+            state,
+            sampleRate,
+            samples,
+            `offline word-timestamp pass failed: ${String(error)}`,
+            job
+          );
+        }
       }
       this.throwIfOfflineTranscriptionCancelled(job);
       const finalText = normalizeTranscriptText(finalTranscription.text);
@@ -1542,7 +1660,8 @@ export class MoonshineService {
     sampleRate: number,
     samples: number[],
     originalError: string,
-    job?: WebOfflineTranscriptionJob
+    job?: WebOfflineTranscriptionJob,
+    onWindow?: (processedSampleCount: number) => void
   ): Promise<MoonshineWebTranscription> {
     const samplesPerWindow = Math.max(
       MIN_TRANSCRIBE_SAMPLES,
@@ -1589,6 +1708,7 @@ export class MoonshineService {
               : word.startTimeMs + offsetMs,
         });
       }
+      onWindow?.(Math.min(startIndex + samplesPerWindow, samples.length));
       await this.yieldToEventLoop();
     }
 
@@ -1718,13 +1838,18 @@ export class MoonshineService {
     transcriber: WebTranscriberState,
     stream: WebStreamState
   ): void {
-    if (stream.inFlight || !stream.currentLineId) {
+    if (
+      stream.running ||
+      !stream.currentLineId ||
+      !transcriber.activeStreamHandles.has(stream.streamId)
+    ) {
       return;
     }
-    stream.inFlight = true;
-    // eslint-disable-next-line no-void
-    void this.runQueuedStreamTranscription(transcriber, stream).finally(() => {
-      stream.inFlight = false;
+    stream.running = this.runQueuedStreamTranscription(
+      transcriber,
+      stream
+    ).finally(() => {
+      stream.running = null;
       if (stream.pendingRun || stream.pendingFinalize) {
         this.scheduleStreamTranscription(transcriber, stream);
       }
@@ -1767,7 +1892,10 @@ export class MoonshineService {
           }
         );
         const text = normalizeTranscriptText(transcription.text);
-        if (stream.currentLineId !== lineId) {
+        if (
+          stream.currentLineId !== lineId ||
+          !transcriber.activeStreamHandles.has(stream.streamId)
+        ) {
           continue;
         }
 
@@ -1853,9 +1981,11 @@ export class MoonshineService {
             });
           }
           stream.lastCompletedAtMs = completedAtMs;
-          this.resetCurrentLine(stream);
+          this.startNextLine(transcriber, stream, snapshotSamples.length);
         }
       } catch (error) {
+        // Releasing the transcriber or the stream ends its running inference.
+        if (!transcriber.activeStreamHandles.has(stream.streamId)) return;
         this.emit({
           error: error instanceof Error ? error.message : String(error),
           streamId: stream.streamId,
@@ -1867,6 +1997,30 @@ export class MoonshineService {
         }
       }
     }
+  }
+
+  /** Audio that came in while the last line was completed belongs to the next. */
+  private startNextLine(
+    transcriber: WebTranscriberState,
+    stream: WebStreamState,
+    completedSampleCount: number
+  ): void {
+    const rest = stream.segmentSamples.slice(completedSampleCount);
+    this.resetCurrentLine(stream);
+    const vadThreshold =
+      transcriber.config.options?.vadThreshold ?? DEFAULT_VAD_THRESHOLD;
+    if (rest.length === 0 || computeRms(rest) < vadThreshold) return;
+
+    stream.lineCounter += 1;
+    stream.currentLineId = `${stream.streamId}:line:${stream.lineCounter}`;
+    stream.segmentSamples = rest;
+    stream.segmentStartedAtMs = Math.max(
+      0,
+      stream.processedDurationMs -
+        (rest.length / (stream.sampleRate ?? DEFAULT_SAMPLE_RATE)) * 1000
+    );
+    stream.pendingRun = true;
+    stream.pendingFinalize = !stream.isStarted;
   }
 
   private resetCurrentLine(stream: WebStreamState): void {
@@ -1893,16 +2047,7 @@ export class MoonshineService {
       stream.pendingRun = true;
       stream.pendingFinalize = true;
       this.scheduleStreamTranscription(transcriber, stream);
-      const startedAt = Date.now();
-      const maxWaitMs = 5000;
-      while (stream.inFlight || stream.pendingRun || stream.pendingFinalize) {
-        if (Date.now() - startedAt > maxWaitMs) {
-          throw new Error(
-            `Moonshine web stopStream timed out while waiting for stream "${streamId}" to flush`
-          );
-        }
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      while (stream.running) await stream.running;
     }
     return { success: true };
   }

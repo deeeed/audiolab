@@ -10,7 +10,7 @@ import type {
   AudioTaggingFileInput,
   AudioTaggingSamplesInput,
 } from '../../types/api';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
+import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
 
 export function AudioTaggingMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -51,6 +51,7 @@ export function AudioTaggingMixin<TBase extends Constructor>(Base: TBase) {
           loadedModel,
           { topK: config.topK || 5, numThreads, debug }
         );
+        freeModelFiles(loadedModel.modelDir);
 
         console.log('[AudioTagging] Initialized successfully');
         return { success: true };

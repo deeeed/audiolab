@@ -7,7 +7,7 @@ import type {
   TtsInitResult,
   TtsModelConfig,
 } from '../../types/interfaces';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
+import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
 
 export function TtsMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -73,10 +73,7 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
           lexicon && !loadedModel.files.lexicon && lexicon,
         ].filter(Boolean);
         if (missing.length > 0) {
-          // removePath only rmdirs, so the directory must be empty first.
-          const fs = window.SherpaOnnx.FileSystem;
-          Object.values(loadedModel.files).forEach((path) => fs.removePath(path));
-          fs.removePath(loadedModel.modelDir);
+          freeModelFiles(loadedModel.modelDir);
           throw new Error(`Failed to load TTS model files: ${missing.join(', ')}`);
         }
 
@@ -90,6 +87,7 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
         console.log(
           `[TTS] Initialized: sampleRate=${this.ttsSampleRate}, numSpeakers=${this.ttsNumSpeakers}`
         );
+        freeModelFiles(loadedModel.modelDir);
 
         return {
           success: true,

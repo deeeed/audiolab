@@ -9,7 +9,16 @@ import CSherpaOnnx
     private var sd: SherpaOnnxOfflineSpeakerDiarizationWrapper?
     private var currentConfig: SherpaOnnxOfflineSpeakerDiarizationConfig?
 
+    // What the caller passed to init. Nil means they left it to the library.
+    private var initNumClusters: Int?
+    private var initThreshold: Float?
+    private var modelHasLengthRule = false
+
     private static let TAG = "[SherpaOnnxDiarization]"
+    private static let defaultClusteringThreshold: Float = 0.5
+    /// Part of the model name, which is in the metadata at the end of the file.
+    private static let lengthRuleModel = "campplus_sv_en_voxceleb"
+    private static let metadataSearchBytes: UInt64 = 64 * 1024
 
     @objc public override init() {
         super.init()
@@ -41,8 +50,6 @@ import CSherpaOnnx
         // 0.005 silently fell back to the default. `.floatValue` converts explicitly.
         let minDurationOn = (config["minDurationOn"] as? NSNumber)?.floatValue ?? 0.3
         let minDurationOff = (config["minDurationOff"] as? NSNumber)?.floatValue ?? 0.5
-        let numClusters = config["numClusters"] as? Int ?? -1
-        let threshold = (config["threshold"] as? NSNumber)?.floatValue ?? 0.5
 
         let requestedSegModelFile = config["segmentationModelFile"] as? String
         let segModelPath: String
@@ -82,12 +89,11 @@ import CSherpaOnnx
             debug: debug ? 1 : 0,
             provider: provider
         )
-        let clusteringConfig = sherpaOnnxFastClusteringConfig(numClusters: numClusters, threshold: threshold)
 
         var cfg = sherpaOnnxOfflineSpeakerDiarizationConfig(
             segmentation: segConfig,
             embedding: embConfig,
-            clustering: clusteringConfig,
+            clustering: sherpaOnnxFastClusteringConfig(), // set for each call
             minDurationOn: minDurationOn,
             minDurationOff: minDurationOff
         )
@@ -98,6 +104,9 @@ import CSherpaOnnx
         }
         sd = wrapper
         currentConfig = cfg
+        initNumClusters = (config["numClusters"] as? NSNumber)?.intValue
+        initThreshold = (config["threshold"] as? NSNumber)?.floatValue
+        modelHasLengthRule = Self.hasLengthRule(embeddingModel: embModelFile)
 
         let sampleRate = wrapper.sampleRate
         NSLog("%@ Diarization initialized, sampleRate=%d", SherpaOnnxDiarizationHandler.TAG, sampleRate)
@@ -107,7 +116,7 @@ import CSherpaOnnx
 
     // MARK: - Process file
 
-    @objc public func processDiarizationFile(_ filePath: String, numClusters: Int, threshold: Float) -> NSDictionary {
+    @objc public func processDiarizationFile(_ filePath: String, numClusters: NSNumber?, threshold: NSNumber?) -> NSDictionary {
         guard let sdWrapper = sd else {
             return ["success": false, "segments": [], "numSpeakers": 0, "durationMs": 0,
                     "error": "Diarization not initialized"]
@@ -119,16 +128,12 @@ import CSherpaOnnx
                     "error": "Failed to read audio file: \(filePath)"]
         }
 
-        let originalConfig = applyClusteringConfigIfNeeded(
-            sdWrapper: sdWrapper,
-            numClusters: numClusters,
-            threshold: threshold
-        )
-        defer {
-            restoreClusteringConfigIfNeeded(sdWrapper: sdWrapper, config: originalConfig)
-        }
-
         let numSamples = Int(wave.pointee.num_samples)
+        applyClustering(
+            sdWrapper: sdWrapper, numClusters: numClusters, threshold: threshold,
+            sampleCount: numSamples, sampleRate: Int(wave.pointee.sample_rate)
+        )
+
         var floatSamples = [Float](repeating: 0, count: numSamples)
         for i in 0..<numSamples {
             floatSamples[i] = wave.pointee.samples[i]
@@ -158,7 +163,7 @@ import CSherpaOnnx
         ]
     }
 
-    @objc public func processDiarizationFileWindow(_ filePath: String, startTimeMs: Double, durationMs: Double, numClusters: Int, threshold: Float) -> NSDictionary {
+    @objc public func processDiarizationFileWindow(_ filePath: String, startTimeMs: Double, durationMs: Double, numClusters: NSNumber?, threshold: NSNumber?) -> NSDictionary {
         guard let sdWrapper = sd else {
             return ["success": false, "segments": [], "numSpeakers": 0, "durationMs": 0,
                     "startTimeMs": startTimeMs, "windowDurationMs": durationMs,
@@ -166,15 +171,6 @@ import CSherpaOnnx
         }
 
         do {
-            let originalConfig = applyClusteringConfigIfNeeded(
-                sdWrapper: sdWrapper,
-                numClusters: numClusters,
-                threshold: threshold
-            )
-            defer {
-                restoreClusteringConfigIfNeeded(sdWrapper: sdWrapper, config: originalConfig)
-            }
-
             let audioFile = try AVAudioFile(forReading: URL(fileURLWithPath: filePath))
             let format = audioFile.processingFormat
             let sampleRate = Int(format.sampleRate)
@@ -220,6 +216,11 @@ import CSherpaOnnx
                         "error": "Unsupported audio buffer format"]
             }
 
+            applyClustering(
+                sdWrapper: sdWrapper, numClusters: numClusters, threshold: threshold,
+                sampleCount: actualFrames, sampleRate: sampleRate
+            )
+
             let startTime = CFAbsoluteTimeGetCurrent()
             let segments = sdWrapper.process(samples: floatSamples)
             let elapsedMs = Int((CFAbsoluteTimeGetCurrent() - startTime) * 1000)
@@ -261,34 +262,51 @@ import CSherpaOnnx
         return ["released": true]
     }
 
-    private func applyClusteringConfigIfNeeded(
-        sdWrapper: SherpaOnnxOfflineSpeakerDiarizationWrapper,
-        numClusters: Int,
-        threshold: Float
-    ) -> SherpaOnnxOfflineSpeakerDiarizationConfig? {
-        guard numClusters != -1 || threshold != 0.5 else {
-            return nil
-        }
-        guard var config = currentConfig else {
-            return nil
-        }
-        let originalConfig = config
-        config.clustering = sherpaOnnxFastClusteringConfig(
-            numClusters: numClusters,
-            threshold: threshold
-        )
-        sdWrapper.setConfig(config: &config)
-        currentConfig = config
-        return originalConfig
+    // MARK: - Clustering
+
+    /// Same as automaticThreshold() in src/utils/clustering.ts.
+    private static func automaticThreshold(minutes: Double) -> Double {
+        if minutes <= 5 { return 0.70 }
+        if minutes <= 10 { return 0.70 + (minutes - 5) * 0.044 }
+        if minutes <= 15 { return 0.92 + (minutes - 10) * 0.012 }
+        return 0.98
     }
 
-    private func restoreClusteringConfigIfNeeded(
+    private static func hasLengthRule(embeddingModel: String) -> Bool {
+        guard let file = FileHandle(forReadingAtPath: embeddingModel) else { return false }
+        defer { try? file.close() }
+        guard let size = try? file.seekToEnd() else { return false }
+        try? file.seek(toOffset: size > metadataSearchBytes ? size - metadataSearchBytes : 0)
+        guard let tail = try? file.readToEnd() else { return false }
+        return tail.range(of: Data(lengthRuleModel.utf8)) != nil
+    }
+
+    /// Same as resolveClustering() in src/utils/clustering.ts: what the call passes
+    /// wins over the init config, and a threshold is used as given. The sample
+    /// count is that of the audio actually processed.
+    private func applyClustering(
         sdWrapper: SherpaOnnxOfflineSpeakerDiarizationWrapper,
-        config originalConfig: SherpaOnnxOfflineSpeakerDiarizationConfig?
+        numClusters: NSNumber?,
+        threshold: NSNumber?,
+        sampleCount: Int,
+        sampleRate: Int
     ) {
-        guard var config = originalConfig else {
-            return
-        }
+        guard var config = currentConfig else { return }
+        let requestedCount = numClusters?.intValue ?? initNumClusters ?? -1
+        let count = requestedCount > 0 ? requestedCount : -1
+        let minutes = Double(sampleCount) / Double(sampleRate) / 60
+        let defaultThreshold = count == -1 && modelHasLengthRule
+            ? Float(Self.automaticThreshold(minutes: minutes))
+            : Self.defaultClusteringThreshold
+        let usedThreshold = threshold?.floatValue ?? initThreshold ?? defaultThreshold
+        NSLog("%@ Clustering %.1fs of audio: numClusters=%d threshold=%.4f",
+              Self.TAG, minutes * 60, count, usedThreshold)
+
+        // The C API reads 0 as "not set" and would use 0.5.
+        config.clustering = sherpaOnnxFastClusteringConfig(
+            numClusters: count,
+            threshold: usedThreshold == 0 ? .leastNormalMagnitude : usedThreshold
+        )
         sdWrapper.setConfig(config: &config)
         currentConfig = config
     }

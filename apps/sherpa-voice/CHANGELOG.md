@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Speaker diarization sets the threshold from the length of the audio unless you enter one. Enter 0.5 for the old behaviour.
+- Web: speech recognition and diarization run in the background, show progress and can be cancelled.
+
 ### Fixed
+- Web: diarization uses the current English speaker model. The earlier export confused speakers far more often.
 - English voices downloaded with 1.1.4 or earlier lack the lexicon that 1.2.0 needs, so speech generation failed after the update. These voices now show as not downloaded and can be downloaded again.
 - The English CAM++ speaker model downloaded before 19 November 2026 often mixes up speakers. The two other CAM++ models have the same defect with a smaller effect. Old copies now show as not downloaded and can be downloaded again.
 - Speaker diarization: the speaker count, thread count and threshold fields can be cleared and retyped. Before, they jumped back to the old value.

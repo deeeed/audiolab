@@ -23,7 +23,7 @@ import type {
   IdentifySpeakerInput,
   VerifySpeakerInput,
 } from '../../types/api';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
+import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
 
 export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -70,6 +70,7 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
           loadedModel,
           { numThreads, debug }
         );
+        freeModelFiles(loadedModel.modelDir);
         const dim = this.speakerExtractor.dim();
         this.speakerManager = window.SherpaOnnx.SpeakerId.createManager(dim);
 
