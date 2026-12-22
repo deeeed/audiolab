@@ -16,8 +16,8 @@ const ios = fs.readFileSync(
 );
 
 test('forwards external diarization models on Android and iOS', () => {
-  expect(android).toContain(
-    'TranscriberOption("diarization_model_dir", it.getString("diarizationModelDir"))'
+  expect(android).toMatch(
+    /"diarization_model_dir",\s*toFile\(it\.getString\("diarizationModelDir"\)\.orEmpty\(\)\)\.path/
   );
   expect(ios).toContain('addOption(@"diarization_model_dir"');
 });

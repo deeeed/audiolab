@@ -46,19 +46,22 @@ private data class TranscriberState(
 class MoonshineModule(reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
 
-  private fun resolveModelRootPath(rawPath: String, label: String): File {
+  private fun toFile(rawPath: String): File {
     val trimmed = rawPath.trim()
-    if (trimmed.isEmpty()) {
-      throw IllegalArgumentException("Moonshine ${label} is required")
-    }
-
-    val candidate = if (trimmed.startsWith("file://", ignoreCase = true)) {
+    return if (trimmed.startsWith("file://", ignoreCase = true)) {
       val parsed = Uri.parse(trimmed)
       parsed.path?.let(::File) ?: File(trimmed.removePrefix("file://"))
     } else {
       File(trimmed)
     }
+  }
 
+  private fun resolveModelRootPath(rawPath: String, label: String): File {
+    if (rawPath.isBlank()) {
+      throw IllegalArgumentException("Moonshine ${label} is required")
+    }
+
+    val candidate = toFile(rawPath)
     if (!candidate.exists()) {
       throw IllegalArgumentException("Moonshine ${label} does not exist: $rawPath")
     }
@@ -733,7 +736,10 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
       nativeOptions?.let {
         if (it.hasKey("diarizationModelDir") && !it.isNull("diarizationModelDir")) {
           options.add(
-            TranscriberOption("diarization_model_dir", it.getString("diarizationModelDir"))
+            TranscriberOption(
+              "diarization_model_dir",
+              toFile(it.getString("diarizationModelDir").orEmpty()).path
+            )
           )
         }
         if (it.hasKey("identifySpeakers") && !it.isNull("identifySpeakers")) {

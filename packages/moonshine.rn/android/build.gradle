@@ -112,6 +112,7 @@ android {
     versionCode 1
     versionName "0.1.0"
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    consumerProguardFiles 'consumer-rules.pro'
   }
 
   compileOptions {
@@ -147,6 +148,25 @@ repositories {
   }
 }
 
+// AGP cannot package a library that depends on a local .aar, so `assembleRelease`
+// fails. Unpack the AAR and add its classes and native libraries instead.
+def useMoonshineAar = { aar ->
+  def aarFiles = files(aar)
+  def outputDir = new File(buildDir, 'moonshine-aar')
+  def unpackMoonshineAar = tasks.register('unpackMoonshineAar', Sync) {
+    dependsOn aarFiles
+    from { zipTree(aarFiles.singleFile) }
+    include 'classes.jar', 'jni/**'
+    into outputDir
+  }
+  android.sourceSets.main.jniLibs.srcDir new File(outputDir, 'jni')
+  tasks.named('preBuild') { dependsOn unpackMoonshineAar }
+  dependencies.add(
+    'implementation',
+    files(new File(outputDir, 'classes.jar')) { builtBy unpackMoonshineAar }
+  )
+}
+
 dependencies {
   implementation "com.facebook.react:react-android"
   implementation "org.jetbrains.kotlin:kotlin-stdlib:${getExtOrDefault('kotlinVersion', '2.0.21')}"
@@ -160,7 +180,7 @@ dependencies {
 
   if (moonshineAndroidAar != null) {
     println("Using Moonshine Android AAR override: ${moonshineAndroidAar}")
-    implementation files(moonshineAndroidAar)
+    useMoonshineAar(moonshineAndroidAar)
   } else if (moonshineAndroidUseSource) {
     def sourceAarFile = file(moonshineAndroidSourceAar)
     if (!sourceAarFile.exists()) {
@@ -172,7 +192,7 @@ dependencies {
       )
     }
     println("Using Moonshine Android source-built AAR: ${sourceAarFile}")
-    implementation files(sourceAarFile)
+    useMoonshineAar(sourceAarFile)
   } else {
     if (moonshineAndroidUseMaven) {
       if (moonshineAndroidMavenRepo != null) {
@@ -182,7 +202,7 @@ dependencies {
       implementation moonshineAndroidMavenCoord
     } else {
       println('Using checksum-pinned isolated Moonshine Android artifact.')
-      implementation files(prepareMoonshineAndroidArtifact)
+      useMoonshineAar(prepareMoonshineAndroidArtifact)
     }
   }
 }

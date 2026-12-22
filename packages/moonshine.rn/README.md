@@ -46,11 +46,7 @@ nodeLinker: node-modules
 ### Expo
 
 Add `expo-build-properties` (`npx expo install expo-build-properties`) and set
-the Android minimum SDK. The keep rule stops R8, which new Expo apps enable for
-Android release builds, from renaming the Moonshine classes that the native
-library looks up by name. Without it, release builds fail to create a
-transcriber with `no "Ljava/lang/String;" field "name" in class
-"Lai/moonshine/voice/TranscriberOption;"`.
+the Android minimum SDK:
 
 ```json
 {
@@ -60,8 +56,7 @@ transcriber with `no "Ljava/lang/String;" field "name" in class
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26,
-            "extraProguardRules": "-keep class ai.moonshine.voice.** { *; }"
+            "minSdkVersion": 26
           }
         }
       ]
@@ -71,11 +66,7 @@ transcriber with `no "Ljava/lang/String;" field "name" in class
 ```
 
 Then build the native app with `npx expo run:ios` / `npx expo run:android`, or
-`npx expo prebuild` and your usual native build. For an Android release APK,
-build the app module: `npx expo run:android --variant release` or
-`./gradlew :app:assembleRelease`. A bare `./gradlew assembleRelease` also tries
-to package this library as an AAR and fails with `Direct local .aar file
-dependencies are not supported when building an AAR`.
+`npx expo prebuild` and your usual native build.
 
 ## Consumer setup at a glance
 
@@ -357,7 +348,9 @@ private `libmoonshine_onnxruntime.so` SONAME.
 Inside the monorepo, set `SITEED_MOONSHINE_ANDROID_USE_SOURCE=1` to use the repo-local
 `prebuilt/android/moonshine-voice-source-release.aar`. You can also set
 `SITEED_MOONSHINE_ANDROID_AAR` /
-`siteedMoonshineAndroidAar` to point at a custom AAR.
+`siteedMoonshineAndroidAar` to point at a custom AAR. The build uses only
+`classes.jar` and the native libraries from these AARs. A custom AAR's manifest,
+resources, extra jars, and keep rules are ignored.
 
 Standalone Moonshine apps can opt into the unmodified upstream Maven AAR with
 `SITEED_MOONSHINE_ANDROID_USE_MAVEN=1` or
@@ -520,9 +513,8 @@ not trusted diarization or speaker identity.
 On Android and iOS, `identifySpeakers` needs two models that are not bundled
 with the library. Download `segmentation.ort` and `embedding.ort` (about 8 MB
 together) from `https://download.moonshine.ai/model/diarization-community1/`
-and pass their directory as `diarizationModelDir`. Without them, creating the
-transcriber fails. Pass a plain absolute path: on Android, a `file://` URI
-fails with `identifySpeakers needs segmentation.ort in diarizationModelDir`.
+and pass their directory as `diarizationModelDir`, either an absolute path or a
+`file://` URI. Without them, creating the transcriber fails.
 
 Each line reports the speaker who talks longest in it. Moonshine can revise
 that speaker after the line is complete. When it does, the line has
