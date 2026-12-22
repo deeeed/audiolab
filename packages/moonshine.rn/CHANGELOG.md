@@ -152,8 +152,8 @@ Long-streaming release focused on keeping Moonshine transcription memory bounded
 - Moonshine RN package with iOS, Android, and web transcription support, source-built native tooling, offline progress events, and word timestamp parity fixes.
 - Beta release plan and external consumer validation checklist.
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.5.0-beta.1...HEAD
-[0.5.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...@siteed/moonshine.rn@0.5.0-beta.1
+[unreleased]: https://github.com/deeeed/audiolab/compare/f86256ff1e8e66d1a6f623ccdc364ceb3134dc1a...HEAD
+[0.5.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...f86256ff1e8e66d1a6f623ccdc364ceb3134dc1a
 [0.4.3]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.2...@siteed/moonshine.rn@0.4.3
 [0.4.2]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.1...@siteed/moonshine.rn@0.4.2
 [0.4.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.1-beta.2...@siteed/moonshine.rn@0.4.1

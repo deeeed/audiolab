@@ -165,18 +165,7 @@ recorder, for example `@siteed/audio-studio` with `encoding: 'pcm_32bit'` and
 platform to keep one code path.
 
 ```ts
-await transcriber.start();
-// For each recorded chunk (Float32Array or number[]), in order:
-await transcriber.addAudio(chunk, 16000);
-// When recording stops:
-await transcriber.stop();
-```
-
-Lines arrive through the listener below.
-
-### Listen for incremental transcript events
-
-```ts
+// Subscribe before starting, so no line is missed.
 const removeListener = transcriber.addListener((event) => {
   switch (event.type) {
     case 'lineStarted':
@@ -193,6 +182,16 @@ const removeListener = transcriber.addListener((event) => {
       break;
   }
 });
+
+await transcriber.start();
+
+// For each recorded chunk (Float32Array or number[]), in order:
+await transcriber.addAudio(chunk, 16000);
+
+// After the recorder stops and the last addAudio() resolves:
+await transcriber.stop(); // emits the remaining lines
+removeListener();
+await transcriber.release(); // or keep the transcriber for the next session
 ```
 
 ## Main API surface
