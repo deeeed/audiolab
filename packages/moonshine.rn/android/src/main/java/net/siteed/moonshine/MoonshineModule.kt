@@ -57,9 +57,7 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
   }
 
   private fun resolveModelRootPath(rawPath: String, label: String): File {
-    if (rawPath.isBlank()) {
-      throw IllegalArgumentException("Moonshine ${label} is required")
-    }
+    require(rawPath.isNotBlank()) { "Moonshine ${label} is required" }
 
     val candidate = toFile(rawPath)
     if (!candidate.exists()) {
