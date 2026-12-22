@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.5.0] - 2026-12-22
 
-Includes everything in 0.5.0-beta.1, with these fixes on top. Upgrading from 0.4.3 on iOS needs new model files; see the breaking changes under 0.5.0-beta.1.
+Includes everything in 0.5.0-beta.1, with these fixes on top. Upgrading from 0.4.3 on iOS needs new model files for intent recognition and `identifySpeakers`; see the breaking changes under 0.5.0-beta.1.
 
 ### Fixed
 
@@ -163,8 +163,8 @@ Long-streaming release focused on keeping Moonshine transcription memory bounded
 - Beta release plan and external consumer validation checklist.
 
 [unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.5.0...HEAD
-[0.5.0]: https://github.com/deeeed/audiolab/compare/f86256ff1e8e66d1a6f623ccdc364ceb3134dc1a...@siteed/moonshine.rn@0.5.0
-[0.5.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...f86256ff1e8e66d1a6f623ccdc364ceb3134dc1a
+[0.5.0]: https://github.com/deeeed/audiolab/compare/65fa3f4a5284b714b461eb66aa4a295eda05c5bd...@siteed/moonshine.rn@0.5.0
+[0.5.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...65fa3f4a5284b714b461eb66aa4a295eda05c5bd
 [0.4.3]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.2...@siteed/moonshine.rn@0.4.3
 [0.4.2]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.1...@siteed/moonshine.rn@0.4.2
 [0.4.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.1-beta.2...@siteed/moonshine.rn@0.4.1
