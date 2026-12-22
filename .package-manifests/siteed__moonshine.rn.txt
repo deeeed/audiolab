@@ -1,6 +1,7 @@
 Moonshine.podspec
 README.md
 android/build.gradle
+android/consumer-rules.pro
 android/src/main/AndroidManifest.xml
 android/src/main/java/net/siteed/moonshine/MoonshineDirectJni.kt
 android/src/main/java/net/siteed/moonshine/MoonshineIntentRecognizerStore.kt

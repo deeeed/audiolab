@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Android: transcription works in release builds that use R8. The package now ships its own keep rules, so apps no longer need `-keep class ai.moonshine.voice.** { *; }`.
+- Android: `./gradlew assembleRelease` no longer fails with `Direct local .aar file dependencies are not supported when building an AAR`.
+- Android: `diarizationModelDir` accepts a `file://` URI, as `modelPath` and iOS already did.
+
 ## [0.5.0-beta.1] - 2026-12-22
 
 ### Changed
