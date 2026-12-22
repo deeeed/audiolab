@@ -165,6 +165,9 @@ accepts only 16 kHz; record at 16 kHz on every platform to keep one code path.
 
 With `@siteed/audio-studio`:
 
+- In an Expo app, add its config plugin, which sets the microphone permissions;
+  see [its installation guide](https://deeeed.github.io/audiolab/docs/installation/).
+  Call `AudioStudioModule.requestPermissionsAsync()` before you start recording.
 - Use `encoding: 'pcm_16bit'` on Android and `'pcm_32bit'` on iOS and web. On a
   Pixel 6a, `pcm_32bit` logs an error and falls back to 16-bit. Chunks arrive as
   `Float32Array` either way.
@@ -269,10 +272,15 @@ const recognizer = await Moonshine.createIntentRecognizer({
   modelArch: 'gemma-300m',
   modelVariant: 'q4',
 });
-await recognizer.registerIntent('turn on the lights');
-const { matched, match } = await recognizer.processUtterance(
-  'please switch the lights on'
-);
+try {
+  await recognizer.registerIntent('turn on the lights');
+  const { matched, match } = await recognizer.processUtterance(
+    'please switch the lights on'
+  );
+  console.log(matched, match?.triggerPhrase);
+} finally {
+  await recognizer.release(); // or keep it while you still need intents
+}
 ```
 
 ## Model options
