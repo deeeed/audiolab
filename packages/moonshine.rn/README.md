@@ -160,9 +160,17 @@ try {
 ### Transcribe live microphone audio
 
 The package does not capture audio. Feed mono float samples from your own
-recorder, for example `@siteed/audio-studio` with `encoding: 'pcm_32bit'` and
-`streamFormat: 'float32'`. Web accepts only 16 kHz; record at 16 kHz on every
-platform to keep one code path.
+recorder, for example `@siteed/audio-studio` with `streamFormat: 'float32'`. Web
+accepts only 16 kHz; record at 16 kHz on every platform to keep one code path.
+
+With `@siteed/audio-studio`:
+
+- Use `encoding: 'pcm_16bit'` on Android and `'pcm_32bit'` on iOS and web. On a
+  Pixel 6a, `pcm_32bit` logs an error and falls back to 16-bit. Chunks arrive as
+  `Float32Array` either way.
+- If you set `enableBackgroundAudio: false` in its config plugin, also pass
+  `keepAwake: false` when you start recording. Otherwise the Android recorder
+  tries to take a wake lock without the `WAKE_LOCK` permission and logs an error.
 
 ```ts
 // Subscribe before starting, so no line is missed.
