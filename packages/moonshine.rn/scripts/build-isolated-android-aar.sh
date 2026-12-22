@@ -3,9 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-SOURCE_VERSION="${SITEED_MOONSHINE_ANDROID_SOURCE_VERSION:-0.1.6}"
-SOURCE_SHA256="${SITEED_MOONSHINE_ANDROID_SOURCE_SHA256:-65282ac1a1381ee99ecf1190f9059c9ef41684e8afb3fea90db8ca150865b52d}"
-SOURCE_URL="${SITEED_MOONSHINE_ANDROID_SOURCE_URL:-https://repo1.maven.org/maven2/ai/moonshine/moonshine-voice/${SOURCE_VERSION}/moonshine-voice-${SOURCE_VERSION}.aar}"
+# Built by build-moonshine-android.sh from the pinned, patched Moonshine sources.
+SOURCE_AAR="${SITEED_MOONSHINE_ANDROID_SOURCE_AAR:-$PACKAGE_DIR/prebuilt/android/moonshine-voice-source-release.aar}"
 OUTPUT_AAR="${SITEED_MOONSHINE_ANDROID_ISOLATED_OUTPUT:-$PACKAGE_DIR/prebuilt/android/moonshine-voice-isolated.aar}"
 PRIVATE_ORT="libmoonshine_onnxruntime.so"
 
@@ -25,19 +24,15 @@ hash_file() {
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-SOURCE_AAR="$TMP_DIR/moonshine-voice.aar"
-
-if [[ -n "${SITEED_MOONSHINE_ANDROID_SOURCE_AAR:-}" ]]; then
-  cp "$SITEED_MOONSHINE_ANDROID_SOURCE_AAR" "$SOURCE_AAR"
-else
-  curl -fL --retry 3 --retry-delay 2 "$SOURCE_URL" -o "$SOURCE_AAR"
+if [[ ! -f "$SOURCE_AAR" ]]; then
+  echo "Missing $SOURCE_AAR. Run build-moonshine-android.sh first." >&2
+  exit 1
 fi
 
-ACTUAL_SOURCE_SHA256="$(hash_file "$SOURCE_AAR")"
-if [[ "$ACTUAL_SOURCE_SHA256" != "$SOURCE_SHA256" ]]; then
-  echo "Moonshine source AAR checksum mismatch." >&2
-  echo "Expected: $SOURCE_SHA256" >&2
-  echo "Actual:   $ACTUAL_SOURCE_SHA256" >&2
+# The repo tracks an older source AAR at this path, so check that this one is the pinned build.
+BUILT_SHA256="$(node -p "const m = require('$PACKAGE_DIR/prebuilt/android/build-metadata.json'); m.moonshineBuild === require('$PACKAGE_DIR/package.json').moonshineBuild ? m.aarSha256 : ''")"
+if [[ -z "${SITEED_MOONSHINE_ANDROID_SOURCE_AAR:-}" && "$(hash_file "$SOURCE_AAR")" != "$BUILT_SHA256" ]]; then
+  echo "$SOURCE_AAR isn't the pinned Moonshine build. Run build-moonshine-android.sh first." >&2
   exit 1
 fi
 

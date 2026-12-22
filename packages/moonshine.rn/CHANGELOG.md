@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Android and iOS now both use upstream Moonshine 0.1.6. iOS moves from a v0.0.59 source build to the xcframework upstream publishes, with its ONNX Runtime kept private as before. The iOS download drops from 86 MB to 32 MB. This upgrade does not touch web.
+- Android and iOS now both use Moonshine 0.1.6, built from upstream's source with fixes for streaming word times and the token limit (see Fixed). Its ONNX Runtime stays private as before. The iOS download drops from 86 MB to 32 MB. This upgrade does not touch web.
 - **iOS, breaking:** intent recognition needs ORT-format models (`model_q4.ort` or `model_quantized.ort`, plus `tokenizer.bin`). The old `.onnx` and `.onnx_data` files no longer load, and the `fp32`, `fp16` and `q4f16` variants are gone. Android already worked this way.
 - **iOS, breaking:** `identifySpeakers` needs `segmentation.ort` and `embedding.ort`, passed through `diarizationModelDir`. They used to be compiled into the library. Android already worked this way.
 - Web: models run in a Web Worker, so the page stays responsive. They run on the main thread, with a console warning, if the worker cannot start.
@@ -30,8 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web: cancelling a transcription near its end now rejects instead of returning a result.
 - Web: word timestamps on audio over 30 seconds no longer transcribe everything again after each 200 ms of audio.
 - iOS: an existing checkout now replaces the native library when the pinned version changes. It used to keep any library already there.
-- iOS: `identifySpeakers` with missing or damaged speaker models now fails before the speech model loads. It used to leak that model.
-- iOS: streaming word times stay correct with `wordTimestamps` or `identifySpeakers`. Moonshine 0.1 loses them when it reuses its previous draft, so that is off in these modes. Updates take a little longer.
+- Android and iOS: `identifySpeakers` with missing or damaged speaker models now fails before the speech model loads. It used to leak that model.
+- Android and iOS: streaming word times are correct with `wordTimestamps` or `identifySpeakers`, and no line loses its last word or punctuation in `words`. Moonshine 0.1.6 gets both wrong when it reuses its previous draft ([moonshine#247](https://github.com/moonshine-ai/moonshine/issues/247)). The upstream Maven AAR (`SITEED_MOONSHINE_ANDROID_USE_MAVEN=1`) still does.
+- Android: live transcription honors `maxTokensPerSecond` for every update. It used 6.5 whenever it reused its previous draft, which cut off the end of fast speech ([moonshine#251](https://github.com/moonshine-ai/moonshine/issues/251)).
 - iOS: transcribers created from memory keep their model data for as long as they live. Moonshine reads those buffers in place, and they were freed right after loading.
 
 ## [0.4.3] - 2026-11-27

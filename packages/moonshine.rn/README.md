@@ -244,7 +244,8 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
 
 The public npm package does not ship the Android AAR so installs stay small.
 Gradle downloads a checksum-pinned isolated AAR from the matching GitHub
-release. It uses upstream Moonshine 0.1.6 and gives its bundled ONNX Runtime the
+release. It is built from Moonshine 0.1.6 with a fix for streaming word times
+(see [`patches/README`](patches/README)) and gives its bundled ONNX Runtime the
 private `libmoonshine_onnxruntime.so` SONAME.
 
 Set `SITEED_MOONSHINE_ANDROID_USE_SOURCE=1` to use the repo-local
@@ -254,7 +255,10 @@ Set `SITEED_MOONSHINE_ANDROID_USE_SOURCE=1` to use the repo-local
 
 Standalone Moonshine apps can opt into the unmodified upstream Maven AAR with
 `SITEED_MOONSHINE_ANDROID_USE_MAVEN=1` or
-`siteedMoonshineAndroidUseMaven=true`.
+`siteedMoonshineAndroidUseMaven=true`. That AAR does not have the word-time fix.
+If you need `wordTimestamps` with it, add
+`{ name: 'use_speculative_decoding', value: false }` to `transcriberOptions`.
+Live updates are then much slower.
 
 #### Using Moonshine with Sherpa or another ONNX Runtime package
 
@@ -288,8 +292,8 @@ before npm publish. To override the expected checksum, set
 package-pinned checksum and should only be used for trusted mirrors or local
 development artifacts.
 
-The iOS installer keeps a custom archive or source build until the Moonshine
-version changes. To go back to the release archive, delete
+The iOS installer keeps a custom archive or source build until a release changes
+its Moonshine build (`moonshineBuild` in `package.json`). To go back to the release archive, delete
 `prebuilt/ios/Moonshine.xcframework` in this package and run `pod install`.
 
 Downloaded archives are cached outside `node_modules` so reinstalling packages
@@ -313,7 +317,8 @@ asset fails fast instead of shipping a package whose first `pod install` would
 404. This publish-time check intentionally requires network access.
 
 The released xcframework exports only the Moonshine C API, so its embedded
-ONNX Runtime cannot shadow Sherpa's in the same app. Build it with
+ONNX Runtime cannot shadow Sherpa's in the same app. It has the same word-time
+fix as Android. Build it with `build-moonshine-ios.sh`, then
 `scripts/build-isolated-ios-xcframework.sh`; see
 [iOS ONNX Runtime coexistence](../../docs/IOS_ORT_ALIGNMENT.md).
 

@@ -16,6 +16,7 @@ METADATA_PATH="$PREBUILT_DIR/build-metadata.json"
 ABI="${SITEED_MOONSHINE_ANDROID_ABI:-arm64-v8a}"
 ABI_LIST="${SITEED_MOONSHINE_ANDROID_ABIS:-$ABI}"
 ORT_VERSION="${SITEED_MOONSHINE_ORT_VERSION:-upstream-bundled}"
+MOONSHINE_BUILD="$(node -p "require('$SCRIPT_DIR/package.json').moonshineBuild")"
 MOONSHINE_VERSION="$(node -p "require('$SCRIPT_DIR/package.json').moonshineVersion")"
 LFS_SOURCE_PATHS=(
   core/cpp-annote/src/community1_cpp_annote_embedded.cpp
@@ -272,6 +273,7 @@ AAR_SHA256="$(shasum -a 256 "$OUTPUT_AAR" | awk '{print $1}')"
 cat > "$METADATA_PATH" <<EOF
 {
   "moonshineVersion": "${MOONSHINE_VERSION}",
+  "moonshineBuild": "${MOONSHINE_BUILD}",
   "androidAbis": "${ABI_LIST}",
   "onnxRuntimeVersionHint": "${ORT_VERSION}",
   "onnxRuntimeLibPathOverride": "$(sanitize_metadata_path "$ORT_LIB_PATH")",

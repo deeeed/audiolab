@@ -16,9 +16,8 @@ Moonshine's iOS release asset now keeps its runtime private:
 | Moonshine | embedded in `libmoonshine.a` (1.23.2) | `_moonshine_*` only |
 
 `packages/moonshine.rn/scripts/build-isolated-ios-xcframework.sh` takes the
-checksum-pinned `Moonshine.xcframework.zip` from upstream's
-`moonshine-ai/moonshine-swift` 0.1.6 release and drops its macOS slice. For each slice and
-architecture it runs `ld -r` with an exported-symbols list of `_moonshine_*`,
+xcframework that `build-moonshine-ios.sh` builds from the pinned, patched
+Moonshine source. For each slice and architecture it runs `ld -r` with an exported-symbols list of `_moonshine_*`,
 which turns every other global into a local symbol, and repacks the archive.
 The script verifies that every slice exports only `_moonshine_*`, writes a
 reproducible `prebuilt/ios/Moonshine.xcframework.zip`, installs the result

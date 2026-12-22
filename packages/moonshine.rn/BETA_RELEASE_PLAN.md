@@ -70,8 +70,17 @@ This runs:
 After the release PR merges:
 
 Create the `@siteed/moonshine.rn@<version>` GitHub prerelease at the merge
-commit. Upload `Moonshine-Android-isolated.aar` and
-`Moonshine.xcframework.zip` (built by `scripts/build-isolated-ios-xcframework.sh`). Reuse an earlier asset only when its SHA-256
+commit. Build the two assets from the pinned, patched Moonshine source:
+
+```bash
+./setup.sh
+SITEED_MOONSHINE_ANDROID_ABIS=arm64-v8a,armeabi-v7a,x86_64 ./build-moonshine-android.sh
+./scripts/build-isolated-android-aar.sh
+./build-moonshine-ios.sh
+./scripts/build-isolated-ios-xcframework.sh
+```
+
+Upload them as `Moonshine-Android-isolated.aar` and `Moonshine.xcframework.zip`. Reuse an earlier asset only when its SHA-256
 matches the value pinned in `package.json`; do not rebuild unchanged assets.
 
 Run the remote artifact checks. They must fail before upload and pass after:

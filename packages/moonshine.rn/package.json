@@ -1,6 +1,6 @@
 {
   "name": "@siteed/moonshine.rn",
-  "version": "0.5.0-beta.0",
+  "version": "0.5.0-beta.1",
   "description": "React Native wrapper for Moonshine Voice on-device transcription",
   "source": "./src/index.ts",
   "main": "./lib/commonjs/index.js",
@@ -114,15 +114,16 @@
   },
   "packageManager": "yarn@4.2.2",
   "moonshineVersion": "v0.1.6",
+  "moonshineBuild": "v0.1.6-siteed.1",
   "moonshineAndroidVersion": "0.1.6",
   "_moonshineCommit": "The upstream commit the submodule gitlink pins. It is the v0.1.6 tag.",
   "moonshineCommit": "d8d8fa29d05ca67441a7719e70099f9f48917a93",
   "moonshineArtifacts": {
     "android": {
-      "isolatedAarSha256": "111d4934aa256c5d3fcdfa814e15b29b2c9bba0459c6ff6b553b7d8be3b2b779"
+      "isolatedAarSha256": "1612258646c12d80ae3a45b6bc172b7723a573edabdf4256c04cd3ab245d0a5b"
     },
     "ios": {
-      "xcframeworkSha256": "9e591c697d6da5b19bacc72c5fc87043fe297585dccf5ccb718b4bb2772f973c"
+      "xcframeworkSha256": "3be725a2eb0b79fcb7e24dc6dda4e5d4ba05147ab4bd7eb92bae1e36581afef1"
     }
   },
   "eslintConfig": {

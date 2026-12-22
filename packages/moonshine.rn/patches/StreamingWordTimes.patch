@@ -1,0 +1,87 @@
+diff --git a/core/moonshine-streaming-model.cpp b/core/moonshine-streaming-model.cpp
+index 4257df6..b223077 100644
+--- a/core/moonshine-streaming-model.cpp
++++ b/core/moonshine-streaming-model.cpp
+@@ -1241,6 +1241,7 @@ int MoonshineStreamingModel::run_decoder_with_cross_kv(
+   state->cache_seq_len = new_cache_len;
+ 
+   // Collect cross-attention weights if decoder has them
++  size_t attention_start = 0;
+   for (int layer = 0; layer < config.depth; layer++) {
+     std::string attn_name = "cross_attentions." + std::to_string(layer);
+     auto it = output_index.find(attn_name);
+@@ -1268,19 +1269,28 @@ int MoonshineStreamingModel::run_decoder_with_cross_kv(
+     RETURN_ON_ORT_ERROR(ort_api, ort_api->GetTensorMutableData(
+                                      outputs[it->second], (void **)&attn_data));
+ 
+-    size_t step_size = 1;
+-    for (size_t d = 0; d < attn_ndims; d++) step_size *= attn_shape[d];
+-
+-    size_t old_size = cross_attention_buffer.size();
+-    cross_attention_buffer.resize(old_size + step_size);
+-    memcpy(cross_attention_buffer.data() + old_size, attn_data,
+-           step_size * sizeof(float));
+-
+-    if (cross_attn_steps == 0) {
+-      cross_attn_heads = heads;
+-      cross_attn_enc_len = enc_len;
++    // A call that checks a draft decodes several tokens at once, so split the
++    // attention into one entry per token and layer: [token][layer][head][frame].
++    const int token_count = static_cast<int>(tokens.size());
++    const size_t row = static_cast<size_t>(heads) * enc_len;
++    if (layer == 0) {
++      attention_start = cross_attention_buffer.size();
++      cross_attention_buffer.resize(attention_start +
++                                    token_count * config.depth * row);
++      if (cross_attn_steps == 0) {
++        cross_attn_heads = heads;
++        cross_attn_enc_len = enc_len;
++      }
++    }
++    for (int t = 0; t < token_count; t++) {
++      for (int h = 0; h < heads; h++) {
++        memcpy(cross_attention_buffer.data() + attention_start +
++                   (t * config.depth + layer) * row + h * enc_len,
++               attn_data + (static_cast<size_t>(h) * token_count + t) * enc_len,
++               enc_len * sizeof(float));
++      }
+     }
+-    cross_attn_steps++;
++    cross_attn_steps += token_count;
+   }
+ 
+   // Release outputs
+@@ -1552,6 +1562,8 @@ int MoonshineStreamingModel::decode_full(MoonshineStreamingState *state,
+       state->cache_seq_len = 0;
+       state->k_self.clear();
+       state->v_self.clear();
++      cross_attention_buffer.clear();
++      cross_attn_steps = 0;
+ 
+       std::vector<int64_t> accepted_tokens;
+       accepted_tokens.push_back(config.bos_id);
+diff --git a/core/transcriber.cpp b/core/transcriber.cpp
+index 35c7c09..78074fd 100644
+--- a/core/transcriber.cpp
++++ b/core/transcriber.cpp
+@@ -1081,11 +1081,16 @@ void Transcriber::update_transcript_from_segments(
+             }
+           }
+ 
++          // align_words drops the last token as EOS, but decode_full returns
++          // its tokens without one.
++          std::vector<int> align_tokens = this->last_streaming_tokens;
++          if (align_tokens.back() != this->streaming_model->config.eos_id) {
++            align_tokens.push_back(this->streaming_model->config.eos_id);
++          }
+           float time_per_frame = seg_duration / static_cast<float>(E);
+-          std::vector<TranscriberWord> words =
+-              align_words(rearranged.data(), L, H, total_steps, E,
+-                          this->last_streaming_tokens, time_per_frame,
+-                          this->streaming_model->tokenizer);
++          std::vector<TranscriberWord> words = align_words(
++              rearranged.data(), L, H, total_steps, E, align_tokens,
++              time_per_frame, this->streaming_model->tokenizer);
+ 
+           if (!words.empty()) {
+             for (auto &w : words) {

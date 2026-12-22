@@ -9,9 +9,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-SOURCE_VERSION="${SITEED_MOONSHINE_IOS_SOURCE_VERSION:-0.1.6}"
-SOURCE_SHA256="${SITEED_MOONSHINE_IOS_SOURCE_SHA256:-ab5adaf75d328eb87db72bc87efb8cf84c7d5220f1c8ed8819a9a85edf3efc33}"
-SOURCE_URL="${SITEED_MOONSHINE_IOS_SOURCE_URL:-https://github.com/moonshine-ai/moonshine-swift/releases/download/v${SOURCE_VERSION}/Moonshine.xcframework.zip}"
+# Built by build-moonshine-ios.sh from the pinned, patched Moonshine sources.
+SOURCE_XCFRAMEWORK="${SITEED_MOONSHINE_IOS_SOURCE_XCFRAMEWORK:-$PACKAGE_DIR/third_party/moonshine/core/build/Moonshine.xcframework}"
+MOONSHINE_BUILD="$(node -p "require('$PACKAGE_DIR/package.json').moonshineBuild")"
 OUTPUT_ZIP="${SITEED_MOONSHINE_IOS_ISOLATED_OUTPUT:-$PACKAGE_DIR/prebuilt/ios/Moonshine.xcframework.zip}"
 INSTALL_XCFRAMEWORK="$PACKAGE_DIR/prebuilt/ios/Moonshine.xcframework"
 EXPORTED_PREFIX="_moonshine_"
@@ -21,9 +21,15 @@ if ! command -v xcrun >/dev/null 2>&1; then
   exit 1
 fi
 
-# The version labels the installed copy, so a later upgrade knows to replace it.
-if [[ -n "${SITEED_MOONSHINE_IOS_SOURCE_SHA256:-}" ]] && [[ -z "${SITEED_MOONSHINE_IOS_SOURCE_VERSION:-}" ]]; then
-  echo "Set SITEED_MOONSHINE_IOS_SOURCE_VERSION to the Moonshine version of this archive." >&2
+if [[ ! -d "$SOURCE_XCFRAMEWORK" ]]; then
+  echo "Missing $SOURCE_XCFRAMEWORK. Run build-moonshine-ios.sh first." >&2
+  exit 1
+fi
+
+# An earlier build can still be there after an upgrade, so check that this one is the pinned build.
+BUILT="$(cat "$(dirname "$SOURCE_XCFRAMEWORK")/moonshine-build.txt" 2>/dev/null || true)"
+if [[ -z "${SITEED_MOONSHINE_IOS_SOURCE_XCFRAMEWORK:-}" && "$BUILT" != "$MOONSHINE_BUILD" ]]; then
+  echo "$SOURCE_XCFRAMEWORK isn't the pinned Moonshine build. Run build-moonshine-ios.sh first." >&2
   exit 1
 fi
 
@@ -33,40 +39,11 @@ hash_file() {
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-SOURCE_ZIP="$TMP_DIR/Moonshine.xcframework.zip"
-
-if [[ -n "${SITEED_MOONSHINE_IOS_SOURCE_ZIP:-}" ]]; then
-  cp "$SITEED_MOONSHINE_IOS_SOURCE_ZIP" "$SOURCE_ZIP"
-else
-  curl -fL --retry 3 --retry-delay 2 "$SOURCE_URL" -o "$SOURCE_ZIP"
-fi
-
-ACTUAL_SOURCE_SHA256="$(hash_file "$SOURCE_ZIP")"
-if [[ "$ACTUAL_SOURCE_SHA256" != "$SOURCE_SHA256" ]]; then
-  echo "Moonshine source xcframework checksum mismatch." >&2
-  echo "Expected: $SOURCE_SHA256" >&2
-  echo "Actual:   $ACTUAL_SOURCE_SHA256" >&2
-  exit 1
-fi
-
-unzip -q "$SOURCE_ZIP" -d "$TMP_DIR/unzipped"
 STAGE_DIR="$TMP_DIR/stage"
 mkdir -p "$STAGE_DIR"
-cp -R "$TMP_DIR/unzipped/Moonshine.xcframework" "$STAGE_DIR/"
+cp -R "$SOURCE_XCFRAMEWORK" "$STAGE_DIR/"
 XCFRAMEWORK="$STAGE_DIR/Moonshine.xcframework"
 echo "${EXPORTED_PREFIX}*" > "$TMP_DIR/exported-symbols.txt"
-
-# Upstream also ships a macOS slice. This package only targets iOS, so leave it out.
-INFO_PLIST="$XCFRAMEWORK/Info.plist"
-LIBRARY_INDEX="$(($(plutil -extract AvailableLibraries raw "$INFO_PLIST") - 1))"
-while [[ "$LIBRARY_INDEX" -ge 0 ]]; do
-  if [[ "$(plutil -extract "AvailableLibraries.$LIBRARY_INDEX.SupportedPlatform" raw "$INFO_PLIST")" == "macos" ]]; then
-    SLICE="$(plutil -extract "AvailableLibraries.$LIBRARY_INDEX.LibraryIdentifier" raw "$INFO_PLIST")"
-    plutil -remove "AvailableLibraries.$LIBRARY_INDEX" "$INFO_PLIST"
-    rm -rf "${XCFRAMEWORK:?}/${SLICE:?}"
-  fi
-  LIBRARY_INDEX=$((LIBRARY_INDEX - 1))
-done
 
 ISOLATED_SLICES=0
 for LIB in "$XCFRAMEWORK"/*/libmoonshine.a; do
@@ -138,7 +115,7 @@ rm -f "$OUTPUT_ZIP"
 
 rm -rf "$INSTALL_XCFRAMEWORK"
 cp -R "$XCFRAMEWORK" "$INSTALL_XCFRAMEWORK"
-printf 'local-v%s-%s' "$SOURCE_VERSION" "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
+printf 'local-%s-%s' "$MOONSHINE_BUILD" "$(hash_file "$OUTPUT_ZIP")" > "$INSTALL_XCFRAMEWORK/.installed-artifact"
 
 echo "Built isolated Moonshine iOS xcframework for $ISOLATED_SLICES slice(s)."
 echo "Installed: $INSTALL_XCFRAMEWORK"

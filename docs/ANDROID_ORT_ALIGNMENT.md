@@ -13,8 +13,8 @@ combination:
 | Sherpa | `libonnxruntime.so` | `libsherpa-onnx-jni.so` needs `libonnxruntime.so` |
 | Moonshine | `libmoonshine_onnxruntime.so` | `libmoonshine.so` and `libmoonshine-jni.so` need `libmoonshine_onnxruntime.so` |
 
-Moonshine's Android artifact starts from the checksum-pinned upstream
-`ai.moonshine:moonshine-voice:0.1.6` AAR. The release build renames its bundled
+Moonshine's Android artifact is built from the pinned Moonshine 0.1.6 source with
+the patches in `packages/moonshine.rn/patches`. The release build renames its bundled
 runtime, changes that runtime's SONAME, and rewrites both Moonshine consumers'
 `DT_NEEDED` entries. Consumers download the resulting AAR from the matching
 GitHub release and verify its SHA-256 checksum. `patchelf` runs only when the
@@ -71,10 +71,13 @@ the deterministic path.
 Build the isolated AAR with:
 
 ```bash
+SITEED_MOONSHINE_ANDROID_ABIS=arm64-v8a,armeabi-v7a,x86_64 \
+  bash packages/moonshine.rn/build-moonshine-android.sh
 bash packages/moonshine.rn/scripts/build-isolated-android-aar.sh
 ```
 
-The script verifies the upstream AAR checksum, patches every packaged ABI, and
+The first script builds the pinned, patched Moonshine source. The second gives
+every packaged ABI a private ONNX Runtime and
 produces reproducible output. Upload `Moonshine-Android-isolated.aar` to the
 GitHub release matching the npm package version, then set
 `moonshineArtifacts.android.isolatedAarSha256` in `package.json` to the printed
