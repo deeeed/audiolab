@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+Includes everything in 0.5.0-beta.1, with these fixes on top. Upgrading from 0.4.3 on iOS needs new model files; see the breaking changes under 0.5.0-beta.1.
+
 ### Fixed
 
 - Android: transcription works in release builds that use R8. The package now ships its own keep rules, so apps no longer need `-keep class ai.moonshine.voice.** { *; }`.
@@ -159,6 +163,7 @@ Long-streaming release focused on keeping Moonshine transcription memory bounded
 - Beta release plan and external consumer validation checklist.
 
 [unreleased]: https://github.com/deeeed/audiolab/compare/f86256ff1e8e66d1a6f623ccdc364ceb3134dc1a...HEAD
+[0.5.0]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.5.0-beta.1...@siteed/moonshine.rn@0.5.0
 [0.5.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...f86256ff1e8e66d1a6f623ccdc364ceb3134dc1a
 [0.4.3]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.2...@siteed/moonshine.rn@0.4.3
 [0.4.2]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.1...@siteed/moonshine.rn@0.4.2
