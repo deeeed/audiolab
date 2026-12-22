@@ -36,9 +36,46 @@ nodeLinker: node-modules
 
 ## Platform requirements
 
-- **Android:** `minSdkVersion 26`
-- **iOS:** native rebuild required after installing or upgrading the package
-- **Web:** `window.ort` must be available before creating a transcriber
+- **Android:** `minSdkVersion 26`. Expo apps default to 24; see [Expo](#expo).
+- **iOS:** iOS 16.4 or later. Rebuild the native app after installing or
+  upgrading the package.
+- **Web:** no setup. The package loads `onnxruntime-web` itself.
+- **Expo:** a development or release build. Expo Go does not include the
+  native code.
+
+### Expo
+
+Add `expo-build-properties` (`npx expo install expo-build-properties`) and set
+the Android minimum SDK. The keep rule stops R8, which new Expo apps enable for
+Android release builds, from renaming the Moonshine classes that the native
+library looks up by name. Without it, release builds fail to create a
+transcriber with `no "Ljava/lang/String;" field "name" in class
+"Lai/moonshine/voice/TranscriberOption;"`.
+
+```json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26,
+            "extraProguardRules": "-keep class ai.moonshine.voice.** { *; }"
+          }
+        }
+      ]
+    ]
+  }
+}
+```
+
+Then build the native app with `npx expo run:ios` / `npx expo run:android`, or
+`npx expo prebuild` and your usual native build. For an Android release APK,
+build the app module: `npx expo run:android --variant release` or
+`./gradlew :app:assembleRelease`. A bare `./gradlew assembleRelease` also tries
+to package this library as an AAR and fails with `Direct local .aar file
+dependencies are not supported when building an AAR`.
 
 ## Consumer setup at a glance
 
@@ -46,13 +83,32 @@ nodeLinker: node-modules
 | --- | --- | --- | --- |
 | iOS | Install the package, then run `pod install` / rebuild the native app. | Downloads the checksum-pinned `Moonshine.xcframework.zip` for the installed package version and caches it outside `node_modules`. | `SITEED_MOONSHINE_IOS_XCFRAMEWORK_URL`, `SITEED_MOONSHINE_IOS_XCFRAMEWORK_SHA256`, `SITEED_MOONSHINE_IOS_CACHE_DIR`. |
 | Android | Install the package and rebuild the app. | Downloads a checksum-pinned isolated AAR from the matching GitHub release; the heavy AAR is not shipped in npm. | `SITEED_MOONSHINE_ANDROID_ISOLATED_AAR_URL`, `SITEED_MOONSHINE_ANDROID_AAR`, `SITEED_MOONSHINE_ANDROID_USE_MAVEN`. |
-| Web | Load `onnxruntime-web`, configure asset URLs if needed, then create a transcriber. | Uses the package web backend and fetches model assets from the configured CDN/base path. | `configureMoonshineWeb()`, `webEncoderUrl`, `webDecoderUrl`, `webProgressModelBasePath`. |
+| Web | Create a transcriber; configure asset URLs only to self-host. | Loads `onnxruntime-web` and fetches model assets from the configured CDN/base path. | `configureMoonshineWeb()`, `webEncoderUrl`, `webDecoderUrl`, `webProgressModelBasePath`. |
 
 Most apps do not need native customization. Use the override hooks only for
 mirrors, offline CI cache seeding, source-built native artifacts, or self-hosted
 web model assets.
 
 ## Quick start
+
+### Get a model (Android and iOS)
+
+The package does not bundle speech models. Download one model directory to the
+device, for example with `expo-file-system`, and pass its path as `modelPath`.
+For `modelArch: 'small-streaming'`, download these files from
+`https://download.moonshine.ai/model/small-streaming-en/quantized_26_11_02/`
+(about 220 MB together):
+
+```text
+adapter.ort  cross_kv.ort  decoder_kv.ort  decoder_kv_with_attention.ort
+encoder.ort  frontend.model.ort  frontend.weights.ort
+streaming_config.json  tokenizer.bin
+```
+
+`tiny-streaming` uses the same file names under
+`https://download.moonshine.ai/model/tiny-streaming-en/quantized_26_11_02/`.
+`modelPath` takes an absolute path or a `file://` URI. Web needs no download;
+see [Web](#web).
 
 ### Create a transcriber from files
 
@@ -100,6 +156,23 @@ try {
   }
 }
 ```
+
+### Transcribe live microphone audio
+
+The package does not capture audio. Feed mono float samples from your own
+recorder, for example `@siteed/audio-studio` with `encoding: 'pcm_32bit'` and
+`streamFormat: 'float32'`. Web accepts only 16 kHz; record at 16 kHz on every
+platform to keep one code path.
+
+```ts
+await transcriber.start();
+// For each recorded chunk (Float32Array or number[]), in order:
+await transcriber.addAudio(chunk, 16000);
+// When recording stops:
+await transcriber.stop();
+```
+
+Lines arrive through the listener below.
 
 ### Listen for incremental transcript events
 
@@ -178,6 +251,23 @@ On Android and iOS, `modelPath` is a directory with `tokenizer.bin` and
 longer loads the `.onnx` and `.onnx_data` files, or the `fp32`, `fp16` and
 `q4f16` variants.
 
+On web, `modelPath` is the URL of a folder with the `.onnx` files, used as is:
+pass `https://download.moonshine.ai/model/embeddinggemma-300m` or your mirror.
+Unlike transcriber model paths, a relative path is not resolved against
+`modelAssetBasePath`.
+
+```ts
+const recognizer = await Moonshine.createIntentRecognizer({
+  modelPath, // directory (Android/iOS) or URL (web)
+  modelArch: 'gemma-300m',
+  modelVariant: 'q4',
+});
+await recognizer.registerIntent('turn on the lights');
+const { matched, match } = await recognizer.processUtterance(
+  'please switch the lights on'
+);
+```
+
 ## Model options
 
 Typed transcriber options include:
@@ -237,6 +327,7 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
 | Android | `SITEED_MOONSHINE_ANDROID_MAVEN_REPO` / `siteedMoonshineAndroidMavenRepo` | Use an internal Maven repository. |
 | Android | `SITEED_MOONSHINE_ANDROID_AAR` / `siteedMoonshineAndroidAar` | Use a custom source-built AAR. |
 | Android | `SITEED_MOONSHINE_ANDROID_USE_MAVEN` / `siteedMoonshineAndroidUseMaven` | Use the upstream Maven AAR instead of the isolated release artifact. Intended for standalone Moonshine apps. |
+| Android | `SITEED_MOONSHINE_ANDROID_ISOLATED_AAR_URL` / `SITEED_MOONSHINE_ANDROID_ISOLATED_AAR_SHA256` | Download the isolated AAR from a mirror, and override its pinned checksum. |
 
 ## Platform notes
 
@@ -248,7 +339,7 @@ release. It is built from Moonshine 0.1.6 with a fix for streaming word times
 (see [`patches/README`](patches/README)) and gives its bundled ONNX Runtime the
 private `libmoonshine_onnxruntime.so` SONAME.
 
-Set `SITEED_MOONSHINE_ANDROID_USE_SOURCE=1` to use the repo-local
+Inside the monorepo, set `SITEED_MOONSHINE_ANDROID_USE_SOURCE=1` to use the repo-local
 `prebuilt/android/moonshine-voice-source-release.aar`. You can also set
 `SITEED_MOONSHINE_ANDROID_AAR` /
 `siteedMoonshineAndroidAar` to point at a custom AAR.
@@ -266,7 +357,7 @@ The default isolated artifact can coexist with Sherpa without `pickFirst`.
 Moonshine loads `libmoonshine_onnxruntime.so`; Sherpa keeps
 `libonnxruntime.so`. The upstream Maven escape hatch keeps the shared runtime
 name and is incompatible with the current Sherpa runtime. See
-[Android ONNX Runtime coexistence](../../docs/ANDROID_ORT_ALIGNMENT.md).
+[Android ONNX Runtime coexistence](https://github.com/deeeed/audiolab/blob/main/docs/ANDROID_ORT_ALIGNMENT.md).
 
 ### iOS
 
@@ -320,7 +411,7 @@ The released xcframework exports only the Moonshine C API, so its embedded
 ONNX Runtime cannot shadow Sherpa's in the same app. It has the same word-time
 fix as Android. Build it with `build-moonshine-ios.sh`, then
 `scripts/build-isolated-ios-xcframework.sh`; see
-[iOS ONNX Runtime coexistence](../../docs/IOS_ORT_ALIGNMENT.md).
+[iOS ONNX Runtime coexistence](https://github.com/deeeed/audiolab/blob/main/docs/IOS_ORT_ALIGNMENT.md).
 
 After upgrading the package, rebuild the native iOS app so the JS layer and
 native bridge stay in sync.
@@ -415,7 +506,8 @@ On Android and iOS, `identifySpeakers` needs two models that are not bundled
 with the library. Download `segmentation.ort` and `embedding.ort` (about 8 MB
 together) from `https://download.moonshine.ai/model/diarization-community1/`
 and pass their directory as `diarizationModelDir`. Without them, creating the
-transcriber fails.
+transcriber fails. Pass a plain absolute path: on Android, a `file://` URI
+fails with `identifySpeakers needs segmentation.ort in diarizationModelDir`.
 
 Each line reports the speaker who talks longest in it. Moonshine can revise
 that speaker after the line is complete. When it does, the line has
@@ -446,7 +538,7 @@ yarn validate:offline:contract <model-id> [device-filter]
 `release:beta:preflight` validates local type/tests/tarball/native contracts.
 `validate:ios-release-artifact` is intentionally separate because it is a
 networked publish gate: it checks reachability and downloads the full iOS
-release archive, about `87 MiB` for the current native artifact line, to verify the pinned
+release archive, about `31 MiB` for the current native artifact line, to verify the pinned
 SHA-256 before npm publish.
 
 ## Known limitations
@@ -455,6 +547,6 @@ SHA-256 before npm publish.
   capture and audio routing.
 - Android apps that combine Moonshine with Sherpa or another ONNX Runtime
   provider must verify ONNX Runtime symbol compatibility; see
-  [Android ONNX Runtime coexistence](../../docs/ANDROID_ORT_ALIGNMENT.md). On
-  iOS, `yarn ios:ort:check` verifies the same; see
-  [iOS ONNX Runtime coexistence](../../docs/IOS_ORT_ALIGNMENT.md).
+  [Android ONNX Runtime coexistence](https://github.com/deeeed/audiolab/blob/main/docs/ANDROID_ORT_ALIGNMENT.md). On
+  iOS, the monorepo's `yarn ios:ort:check` verifies the same; see
+  [iOS ONNX Runtime coexistence](https://github.com/deeeed/audiolab/blob/main/docs/IOS_ORT_ALIGNMENT.md).

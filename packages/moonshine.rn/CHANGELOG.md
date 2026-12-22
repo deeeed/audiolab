@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0-beta.1] - 2026-12-22
+
 ### Changed
 
 - Android and iOS now both use Moonshine 0.1.6, built from upstream's source with fixes for streaming word times and the token limit (see Fixed). Its ONNX Runtime stays private as before. The iOS download drops from 86 MB to 32 MB. This upgrade does not touch web.
@@ -150,7 +152,8 @@ Long-streaming release focused on keeping Moonshine transcription memory bounded
 - Moonshine RN package with iOS, Android, and web transcription support, source-built native tooling, offline progress events, and word timestamp parity fixes.
 - Beta release plan and external consumer validation checklist.
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.5.0-beta.1...HEAD
+[0.5.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...@siteed/moonshine.rn@0.5.0-beta.1
 [0.4.3]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.2...@siteed/moonshine.rn@0.4.3
 [0.4.2]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.1...@siteed/moonshine.rn@0.4.2
 [0.4.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.1-beta.2...@siteed/moonshine.rn@0.4.1
