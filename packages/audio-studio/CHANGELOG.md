@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-24
+
 ### Fixed
 
 - On web, `extractAudioAnalysis` returns `melSpectrogram` frames when `features.melSpectrogram` is set. The option was ignored there, while iOS and Android honoured it.
@@ -882,7 +884,9 @@ Beta release for client validation of the progressive decode API.
 - Audio features extraction during recording
 - Consistent WAV PCM recording format across all platforms
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.0-beta.1...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.1...HEAD
+[4.0.1]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.0...@siteed/audio-studio@4.0.1
+[4.0.0]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.0-beta.1...@siteed/audio-studio@4.0.0
 [4.0.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@4.0.0-beta.0...@siteed/audio-studio@4.0.0-beta.1
 [4.0.0-beta.0]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@3.2.1...@siteed/audio-studio@4.0.0-beta.0
 [3.2.2]: https://github.com/deeeed/audiolab/compare/@siteed/audio-studio@3.2.1...@siteed/audio-studio@3.2.2

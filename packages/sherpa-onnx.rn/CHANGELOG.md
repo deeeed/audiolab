@@ -7,15 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-24
+
+### Breaking
+
+- Web: an app that serves the WASM files itself must call `configureSherpaOnnx({ wasmBasePath: '/wasm/' })`. The package no longer looks for a `/wasm/` folder on its own; without this call it loads from jsDelivr.
+- Web: self-hosted apps must replace every file in that folder with the ones from this version, including `sherpa-worker.js` and the new `sherpa-onnx-wasm-threaded.{js,wasm}`. Files from 2.0.2 do not work with this version.
+- Diarization without `threshold` or `numClusters` can return a different number of speakers. See "Speaker counts change" below.
+
 ### Changed
 
 - Update vendored sherpa-onnx to v2.0.4 (ONNX Runtime stays 1.28.2). Speaker diarization now clusters only embeddings with enough clean speech and skips a speaker with too few samples instead of exiting, so results can differ from 2.0.2. The Kotlin, Swift and web configs carry the new w2v-BERT CTC and Vosk (`kaldi`) model fields that the v2.0.4 native code reads. iOS links one new static library, `libsherpa-onnx-fstngram.a`.
-- **Speaker counts change:** diarization with neither `threshold` nor `numClusters` now picks the clustering threshold from the audio length, from 0.70 up to 5 minutes to 0.98 above 15 minutes. It was always 0.5, which found far too many speakers in long recordings. This applies to the English VoxCeleb CAM++ speaker model on web, iOS and Android; other models keep 0.5. Pass `threshold: 0.5` for the old result. Calls that give a speaker count are unaffected.
+- **Speaker counts change:** diarization with neither `threshold` nor `numClusters` now picks the clustering threshold from the audio length, from 0.70 up to 5 minutes to 0.98 above 15 minutes. It was always 0.5, which found far too many speakers in long recordings. This applies to the English VoxCeleb CAM++ speaker model on web, iOS and Android; other models keep 0.5. Pass `threshold: 0.5` for the old threshold; the clustering change in sherpa-onnx 2.0.4 can still move the result a little. Calls that give a speaker count are unaffected.
 - Web: live speech recognition now runs in the Web Worker too, not only files.
 
 ### Added
 
-- Web: `Diarization.processFile`, `Diarization.processFileWindow` and `ASR.recognizeFromFile` accept `{ signal, onProgress }` to cancel and follow a run.
+- Web: `Diarization.processFile`, `Diarization.processFileWindow` and `ASR.recognizeFromFile` accept `{ signal, onProgress }` to cancel and follow a run. Speech recognition reports how far it is only with streaming models.
 - Web: `embeddingModelFile` can be an `http(s)` URL.
 - Web: diarization uses up to 4 threads on cross-origin isolated pages, which makes it about 2.5 times as fast with the same result. Other pages use one thread as before. Self-hosted apps need `sherpa-onnx-wasm-threaded.{js,wasm}` next to the other WASM files.
 
@@ -293,7 +301,8 @@ First stable release — production-proven via the [Sherpa Voice](https://deeeed
 ## [0.1.0] - 2025-03-04
 - Initial development release
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@2.0.2...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@3.0.0...HEAD
+[3.0.0]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@2.0.2...@siteed/sherpa-onnx.rn@3.0.0
 [2.0.2]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@2.0.1...@siteed/sherpa-onnx.rn@2.0.2
 [2.0.1]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@2.0.0...@siteed/sherpa-onnx.rn@2.0.1
 [2.0.0]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@1.3.1...@siteed/sherpa-onnx.rn@2.0.0

@@ -12,6 +12,12 @@ function getPointId(point: WaveformBar | undefined): number {
     return point?.id ?? -1
 }
 
+/**
+ * Collects the mel frames of a growing analysis. Pass the accumulated
+ * `analysisData` of `useAudioRecorder`, or the analysis of a file. An analysis
+ * without the last point seen, such as a single `onAudioAnalysis` chunk, counts
+ * as a new one and starts over.
+ */
 export function useLiveMelSpectrogram(
     analysisData: WaveformAnalysis | undefined,
     maxFrames: number = 50

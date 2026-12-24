@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
+### Fixed
+
+- Web: `transcribe()` with `wordTimestamps` on audio up to 30 seconds no longer computes draft text when nothing listens for it. It used to transcribe everything so far again after each 200 ms of audio.
+- Web: `transcribe()` with `wordTimestamps` always reports 100% progress at the end. It stopped short when the audio was not a whole number of chunks.
+- Web: every line that starts in a live stream now ends with `lineCompleted`. When the final pass returned no text or failed, the event was skipped and the line stayed open, so an app could show it out of order.
+- Web: live streams with `wordTimestamps` complete lines longer than about 9 seconds. The decoder with word timings fails on audio that long, and the stream reported an error and dropped the line. It now transcribes such a line in 5 second windows, as `transcribe()` already did.
+
 ## [0.5.0] - 2026-12-22
 
 Includes everything in 0.5.0-beta.1, with these fixes on top. Upgrading from 0.4.3 on iOS needs new model files for intent recognition and `identifySpeakers`; see the breaking changes under 0.5.0-beta.1.
@@ -162,7 +171,8 @@ Long-streaming release focused on keeping Moonshine transcription memory bounded
 - Moonshine RN package with iOS, Android, and web transcription support, source-built native tooling, offline progress events, and word timestamp parity fixes.
 - Beta release plan and external consumer validation checklist.
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.5.0...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.5.1...HEAD
+[0.5.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.5.0...@siteed/moonshine.rn@0.5.1
 [0.5.0]: https://github.com/deeeed/audiolab/compare/65fa3f4a5284b714b461eb66aa4a295eda05c5bd...@siteed/moonshine.rn@0.5.0
 [0.5.0-beta.1]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.3...65fa3f4a5284b714b461eb66aa4a295eda05c5bd
 [0.4.3]: https://github.com/deeeed/audiolab/compare/@siteed/moonshine.rn@0.4.2...@siteed/moonshine.rn@0.4.3

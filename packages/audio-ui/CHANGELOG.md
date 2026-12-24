@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-24
+
 ### Fixed
 
-- `useLiveMelSpectrogram` starts over when it is given another analysis that ends on the same point id. It kept the result of the first one, so a file analysed twice could show no mel spectrogram.
+- `useLiveMelSpectrogram` starts over when it is given another analysis. It kept the frames of the first one, so a file analysed twice could show no mel spectrogram. Pass the accumulated `analysisData` of `useAudioRecorder`: single `onAudioAnalysis` chunks no longer add up.
 - `AudioVisualizer` no longer rebuilds every candle on every render: the merged candle colours were a new object each time, which defeated the candle memo. The debug `console.log` calls in `CanvasContainer` are removed.
+- `types` in `package.json` points at the type file the build writes, `dist/src/index.d.ts`. The old path only existed in packages built on top of an earlier build.
 
 ## [1.1.2] - 2026-11-02
 
@@ -134,7 +137,9 @@ Validated through playground 2.4.0 on Android Pixel 6a and iOS simulator, and sh
 - Feature: Seamless integration with @siteed/expo-audio-studio
 - Feature: Support for iOS, Android, and web platforms
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.1...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.3...HEAD
+[1.1.3]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.2...@siteed/audio-ui@1.1.3
+[1.1.2]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.1...@siteed/audio-ui@1.1.2
 [1.1.1]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.0...@siteed/audio-ui@1.1.1
 [1.1.0]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.0.1...@siteed/audio-ui@1.1.0
 [1.0.1]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.0.0...@siteed/audio-ui@1.0.1

@@ -1473,25 +1473,28 @@ export class MoonshineService {
     let lineStarted = false;
 
     try {
-      const progressModel = isLong
-        ? null
-        : (
-            await this.getOrCreateWebModel(
-              transcriberId,
-              progressConfig,
-              progressModelBasePath ??
-                (state.modelBasePath === '[web-url-source]'
-                  ? undefined
-                  : state.modelBasePath)
-            )
-          ).model;
+      let progressModel: MoonshineWebModel | undefined;
+      // Callers may add their listener right after calling transcribe().
+      await this.yieldToEventLoop();
 
       for (
         let endIndex = samplesPerChunk;
-        progressModel && endIndex <= samples.length;
+        !isLong && endIndex <= samples.length;
         endIndex += samplesPerChunk
       ) {
         this.throwIfOfflineTranscriptionCancelled(job);
+        // Drafts exist only to send events, and cost a full pass per chunk.
+        if (this.listeners.size === 0) break;
+        progressModel ??= (
+          await this.getOrCreateWebModel(
+            transcriberId,
+            progressConfig,
+            progressModelBasePath ??
+              (state.modelBasePath === '[web-url-source]'
+                ? undefined
+                : state.modelBasePath)
+          )
+        ).model;
         const partialSamples = samples.slice(
           0,
           Math.min(endIndex, samples.length)
@@ -1622,6 +1625,16 @@ export class MoonshineService {
         }
       }
       this.throwIfOfflineTranscriptionCancelled(job);
+      // Drafts can be skipped, and never cover a last chunk that is not full.
+      if (progressSettings.enabled && lastProgressEmitMs < durationMs) {
+        this.emitOfflineProgressEvent({
+          processedSampleCount: totalSampleCount,
+          sampleRate,
+          streamId,
+          totalSampleCount,
+          transcriberId,
+        });
+      }
       const finalText = normalizeTranscriptText(finalTranscription.text);
       const speakerMetadata =
         finalText && state.speakerClusterer
@@ -1884,13 +1897,27 @@ export class MoonshineService {
         Math.max(0, stream.processedDurationMs - durationMs);
 
       try {
-        const transcription = await transcriber.model.transcribeDetailed(
-          snapshotSamples,
-          {
-            wordTimestamps:
-              shouldFinalize && transcriber.config.options?.wordTimestamps,
-          }
-        );
+        const wordTimestamps = transcriber.config.options?.wordTimestamps;
+        const transcription = await transcriber.model
+          .transcribeDetailed(snapshotSamples, {
+            wordTimestamps: shouldFinalize && wordTimestamps,
+          })
+          .catch((error) => {
+            // The decoder with word timings fails on audio over about 9 seconds.
+            // Drafts use the same decoder, so they need this too.
+            if (
+              !wordTimestamps ||
+              !transcriber.activeStreamHandles.has(stream.streamId)
+            ) {
+              throw error;
+            }
+            return this.runWindowedWordTimestampPass(
+              transcriber,
+              sampleRate,
+              Array.from(snapshotSamples),
+              `live word-timestamp pass failed: ${String(error)}`
+            );
+          });
         const text = normalizeTranscriptText(transcription.text);
         if (
           stream.currentLineId !== lineId ||
@@ -1900,9 +1927,12 @@ export class MoonshineService {
         }
 
         const latencyMs = transcriber.model.getLatency();
+        // The final pass can return nothing for a line that already has text.
+        // Listeners still need its end, so complete it with that text.
+        const completedText = text || stream.lastEmittedText;
         const completedAtMs = Math.max(startedAtMs, startedAtMs + durationMs);
         const speakerMetadata =
-          shouldFinalize && text && transcriber.speakerClusterer
+          shouldFinalize && completedText && transcriber.speakerClusterer
             ? transcriber.speakerClusterer.assign(snapshotSamples, sampleRate)
             : undefined;
         const baseLine = {
@@ -1968,12 +1998,13 @@ export class MoonshineService {
         }
 
         if (shouldFinalize) {
-          if (text) {
+          if (completedText) {
             this.emit({
               line: {
                 ...baseLine,
                 completedAtMs,
                 isFinal: true,
+                text: completedText,
               },
               streamId: stream.streamId,
               transcriberId: transcriber.id,
@@ -1993,6 +2024,21 @@ export class MoonshineService {
           type: 'error',
         });
         if (shouldFinalize) {
+          if (stream.startedEventEmitted) {
+            this.emit({
+              line: {
+                completedAtMs: startedAtMs + durationMs,
+                durationMs,
+                isFinal: true,
+                lineId,
+                startedAtMs,
+                text: stream.lastEmittedText,
+              },
+              streamId: stream.streamId,
+              transcriberId: transcriber.id,
+              type: 'lineCompleted',
+            });
+          }
           this.resetCurrentLine(stream);
         }
       }

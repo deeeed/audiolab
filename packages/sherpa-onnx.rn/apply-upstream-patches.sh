@@ -8,7 +8,8 @@ PATCHES=(
   "patches/CombinedWasmTarget.patch"
 )
 
-if [ ! -d "$UPSTREAM_DIR/.git" ]; then
+# In a git submodule .git is a file.
+if [ ! -e "$UPSTREAM_DIR/.git" ]; then
   echo "Error: upstream sherpa-onnx checkout is missing. Run ./setup.sh first." >&2
   exit 1
 fi
