@@ -1,6 +1,6 @@
 {
   "name": "@siteed/sherpa-onnx.rn",
-  "version": "2.0.2",
+  "version": "3.0.0",
   "sherpaOnnxVersion": "2.0.4",
   "description": "React Native wrapper for sherpa-onnx TTS and STT capabilities",
   "source": "./src/index.tsx",
@@ -75,7 +75,7 @@
     "test:android": "cd ../../apps/sherpa-voice/android && ./gradlew :siteed_sherpa-onnx.rn:connectedAndroidTest",
     "test:ios:info": "./ios-testing-info.sh",
     "release:preflight": "node ./scripts/validate-prebuilt-release.js",
-    "prepublishOnly": "yarn release:preflight && yarn typecheck && yarn test && npm pack --json --dry-run"
+    "prepublishOnly": "yarn release:preflight && node ./scripts/validate-wasm-files.js && yarn typecheck && yarn test && npm pack --json --dry-run"
   },
   "keywords": [
     "react-native",
