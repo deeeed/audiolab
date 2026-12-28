@@ -151,7 +151,7 @@
       "press-download": {
         "action": "audiolab.query",
         "intent": "Press Download on the model card and let the app note each state it goes through.",
-        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';if(!A.findFiberByTestId('download-model-'+id))return JSON.stringify({ok:false});var w=globalThis.__ttsDownload={states:[],downloading:false};var t=Date.now();var iv=setInterval(function(){var s=(((A.getState().models||{}).statuses||{})[id]||{}).status||'none';var last=w.states[w.states.length-1];if(!last||last.status!==s)w.states.push({ms:Date.now()-t,status:s});if(s==='downloading')w.downloading=true;if((w.downloading&&s==='downloaded')||Date.now()-t>600000)clearInterval(iv);},50);A.pressTestId('download-model-'+id);return JSON.stringify({ok:true});})()",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';var r=A.pressTestId('download-model-'+id);if(!r.ok)return JSON.stringify(r);var w=globalThis.__ttsDownload={states:[],downloading:false};var t=Date.now();var iv=setInterval(function(){var s=(((A.getState().models||{}).statuses||{})[id]||{}).status||'none';var last=w.states[w.states.length-1];if(!last||last.status!==s)w.states.push({ms:Date.now()-t,status:s});if(s==='downloading')w.downloading=true;if((w.downloading&&s==='downloaded')||Date.now()-t>600000)clearInterval(iv);},50);return JSON.stringify(r);})()",
         "assert": {
           "operator": "eq",
           "field": "ok",
@@ -159,15 +159,6 @@
         },
         "poll": true,
         "timeout_ms": 20000,
-        "next": "wait-download"
-      },
-      "wait-download": {
-        "action": "call",
-        "ref": "sherpa.flows.model-download",
-        "params": {
-          "modelId": "{{params.modelId}}"
-        },
-        "intent": "Wait until the model is on the device.",
         "next": "read-download"
       },
       "read-download": {
@@ -179,6 +170,27 @@
           "field": "downloading",
           "value": true
         },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-download"
+      },
+      "wait-download": {
+        "action": "audiolab.query",
+        "intent": "Wait until the model is on the device. Nothing here starts a download.",
+        "expression": "JSON.stringify(((globalThis.__AGENTIC__.getState().models||{}).statuses||{})['{{params.modelId}}']||null)",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "downloaded"
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 3000,
+        "timeout_ms": 1800000,
         "next": "open-tts"
       },
       "open-tts": {
