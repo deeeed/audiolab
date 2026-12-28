@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa voice TTS screen: download, select, generate, play",
-  "description": "Android and iOS. Drives one catalog model through the app's own screens: download it from the model list if missing, select it on the TTS screen, load it, generate the default text, play the result and release. Buttons are pressed through their onPress handler in the app, so the same recipe runs on a physical iPhone. Pass --param modelId=<catalog id>.",
+  "description": "Android and iOS. Drives one catalog model through the app's own screens: download it from the model list if missing, select it on the TTS screen, load it, generate a short text, play the result and release. Buttons are pressed through their onPress handler in the app, so the same recipe runs on a physical iPhone. Start it in a freshly launched app: it fails if the app has logged any error since launch. Pass --param modelId=<catalog id>.",
   "paramsSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -22,6 +22,11 @@
       "id": "played",
       "claim": "The generated speech plays to the end from the screen's Play button.",
       "proofMode": "mixed"
+    },
+    {
+      "id": "no-errors",
+      "claim": "The app logs no error from launch to the end of the run.",
+      "proofMode": "state"
     },
     {
       "id": "restored",
@@ -47,6 +52,17 @@
       "status": {
         "action": "app.status",
         "intent": "Read the starting route so teardown can restore it.",
+        "next": "clean-start"
+      },
+      "clean-start": {
+        "action": "audiolab.query",
+        "intent": "The app has logged no error since it started.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.checkLoggedErrors())",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
         "next": "reset-stack"
       },
       "reset-stack": {
@@ -117,12 +133,25 @@
         },
         "poll": true,
         "timeout_ms": 15000,
+        "next": "show-card"
+      },
+      "show-card": {
+        "action": "audiolab.query",
+        "intent": "Bring the whole model card into view.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.scrollToEndOf('download-model-{{params.modelId}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 15000,
         "next": "press-download"
       },
       "press-download": {
         "action": "audiolab.query",
-        "intent": "Press Download on the model card.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('download-model-{{params.modelId}}'))",
+        "intent": "Press Download on the model card a few seconds from now, when the screenshot tool is about to capture: a small model downloads in under two seconds.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';if(!A.findFiberByTestId('download-model-'+id))return JSON.stringify({ok:false});var w=globalThis.__ttsDownload={states:[],downloading:false};var t=Date.now();var iv=setInterval(function(){var s=(((A.getState().models||{}).statuses||{})[id]||{}).status||'none';var last=w.states[w.states.length-1];if(!last||last.status!==s)w.states.push({ms:Date.now()-t,status:s});if(s==='downloading')w.downloading=true;if((w.downloading&&s==='downloaded')||Date.now()-t>600000)clearInterval(iv);},50);setTimeout(function(){A.pressTestId('download-model-'+id);},A.platform==='ios'?5600:2700);return JSON.stringify({ok:true});})()",
         "assert": {
           "operator": "eq",
           "field": "ok",
@@ -135,8 +164,8 @@
       "shot-download": {
         "action": "ui.screenshot",
         "path": "screenshots/tts-ui-download-{{params.modelId}}.png",
-        "label": "Model download",
-        "intent": "Show the download running.",
+        "label": "Model card while the model downloads or unpacks",
+        "intent": "Show the model card while it downloads or unpacks.",
         "next": "wait-download"
       },
       "wait-download": {
@@ -146,6 +175,17 @@
           "modelId": "{{params.modelId}}"
         },
         "intent": "Wait until the model is on the device.",
+        "next": "read-download"
+      },
+      "read-download": {
+        "action": "audiolab.query",
+        "intent": "The button started a real download.",
+        "expression": "JSON.stringify(globalThis.__ttsDownload||null)",
+        "assert": {
+          "operator": "eq",
+          "field": "downloading",
+          "value": true
+        },
         "next": "open-tts"
       },
       "open-tts": {
@@ -183,16 +223,38 @@
       },
       "wait-selected": {
         "action": "audiolab.query",
-        "intent": "The screen shows the selected model.",
+        "intent": "The screen shows the selected model and no earlier result.",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
         "assert": {
-          "operator": "eq",
-          "field": "selectedModelId",
-          "value": "{{params.modelId}}"
+          "all": [
+            {
+              "operator": "eq",
+              "field": "selectedModelId",
+              "value": "{{params.modelId}}"
+            },
+            {
+              "operator": "eq",
+              "field": "hasResult",
+              "value": false
+            }
+          ]
         },
         "poll": true,
         "timeout_ms": 15000,
         "next": "press-init"
+      },
+      "enter-text": {
+        "action": "audiolab.query",
+        "intent": "Enter a text long enough to photograph while it plays.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.setInputByTestId('tts-text-input',\"The quick brown fox jumps over the lazy dog near the river bank. The old man sat by the window and watched the rain. A small boat moved slowly across the lake while the children played on the shore. In the evening everyone walked home together. The next morning they found fresh snow on the hills. A dog ran ahead of them and barked at the birds. They stopped for warm bread and tea in the village, then took the long road back before it grew dark.\"))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "press-generate"
       },
       "press-init": {
         "action": "audiolab.query",
@@ -237,7 +299,7 @@
           "generated"
         ],
         "intent": "The screen reports the voice as loaded.",
-        "next": "press-generate"
+        "next": "enter-text"
       },
       "press-generate": {
         "action": "audiolab.query",
@@ -254,7 +316,7 @@
       },
       "wait-generated": {
         "action": "audiolab.query",
-        "intent": "Speech was generated from the default text.",
+        "intent": "Speech was generated with the selected model.",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
         "assert": {
           "all": [
@@ -277,20 +339,48 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
-        "next": "prove-generated"
+        "next": "prove-model"
       },
-      "prove-generated": {
+      "prove-model": {
         "action": "assert_output",
         "source": "wait-generated",
         "assert": {
-          "path": "$.hasResult",
+          "path": "$.selectedModelId",
+          "operator": "eq",
+          "value": "{{params.modelId}}"
+        },
+        "proves": [
+          "generated"
+        ],
+        "intent": "The result belongs to the selected model.",
+        "next": "prove-success"
+      },
+      "prove-success": {
+        "action": "assert_output",
+        "source": "wait-generated",
+        "assert": {
+          "path": "$.resultOk",
           "operator": "eq",
           "value": true
         },
         "proves": [
           "generated"
         ],
-        "intent": "The screen has generated audio.",
+        "intent": "Generation succeeded and the app found the file on the device.",
+        "next": "prove-file"
+      },
+      "prove-file": {
+        "action": "assert_output",
+        "source": "wait-generated",
+        "assert": {
+          "path": "$.resultPath",
+          "operator": "matches",
+          "value": "\\.wav$"
+        },
+        "proves": [
+          "generated"
+        ],
+        "intent": "The result is a WAV file.",
         "next": "scroll-play"
       },
       "scroll-play": {
@@ -307,7 +397,7 @@
       },
       "settle": {
         "action": "wait",
-        "duration_ms": 8000,
+        "duration_ms": 32000,
         "intent": "Let the automatic playback end, so the next check sees only the Play button.",
         "next": "press-play"
       },
@@ -321,6 +411,29 @@
           "value": true
         },
         "timeout_ms": 20000,
+        "next": "wait-playing"
+      },
+      "wait-playing": {
+        "action": "audiolab.query",
+        "intent": "The Play button reports playback.",
+        "expression": "JSON.stringify(globalThis.__ttsPlayback||null)",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "playing",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "finished",
+              "value": false
+            }
+          ]
+        },
+        "poll": true,
+        "poll_ms": 300,
+        "timeout_ms": 10000,
         "next": "shot-playing"
       },
       "shot-playing": {
@@ -329,8 +442,28 @@
         "covers": [
           "played"
         ],
-        "label": "Generated speech after pressing Play",
-        "intent": "Show the screen after pressing Play.",
+        "label": "Generated speech while it plays",
+        "intent": "Show the screen during playback.",
+        "next": "still-playing"
+      },
+      "still-playing": {
+        "action": "audiolab.query",
+        "intent": "The audio was still playing when the screenshot was taken.",
+        "expression": "JSON.stringify(globalThis.__ttsPlayback||null)",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "playing",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "finished",
+              "value": false
+            }
+          ]
+        },
         "next": "wait-played"
       },
       "wait-played": {
@@ -344,7 +477,7 @@
         },
         "poll": true,
         "poll_ms": 1000,
-        "timeout_ms": 40000,
+        "timeout_ms": 60000,
         "next": "prove-played"
       },
       "prove-played": {
@@ -385,6 +518,31 @@
         },
         "poll": true,
         "timeout_ms": 15000,
+        "next": "clean-end"
+      },
+      "clean-end": {
+        "action": "audiolab.query",
+        "intent": "The app has still logged no error.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.checkLoggedErrors())",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "prove-clean"
+      },
+      "prove-clean": {
+        "action": "assert_output",
+        "source": "clean-end",
+        "assert": {
+          "path": "$.ok",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "no-errors"
+        ],
+        "intent": "Nothing was logged as an error during the run.",
         "next": "done"
       },
       "done": {

@@ -60,6 +60,8 @@ export function useTts() {
             speakerId,
             speakingRate,
             hasResult: !!ttsResult,
+            resultOk: ttsResult?.success ?? null,
+            resultPath: ttsResult?.filePath ?? null,
         })
     }, [
         selectedModelId,
@@ -227,8 +229,9 @@ export function useTts() {
                     setStatusMessage('Speech played successfully!')
                 }
             } else {
-                logger.error(`TTS generation failed: ${result.error}`)
-                setErrorMessage(`TTS generation failed: ${result.error}`)
+                const reason = result.error || 'Unknown error'
+                logger.error(`TTS generation failed: ${reason}`)
+                setErrorMessage(`TTS generation failed: ${reason}`)
             }
         } catch (error) {
             logger.error(`TTS generation error: ${(error as Error).message}`)

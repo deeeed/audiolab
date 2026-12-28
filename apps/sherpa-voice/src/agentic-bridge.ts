@@ -28,7 +28,7 @@ import * as FileSystem from 'expo-file-system/legacy'
 import { router, type Href } from 'expo-router'
 import { AudioStudioModule, type AudioDataEvent } from '@siteed/audio-studio'
 import { LegacyEventEmitter } from 'expo-modules-core'
-import { Platform } from 'react-native'
+import { LogBox, Platform } from 'react-native'
 import {
     createAgenticHudStore,
     findFiberByTestId,
@@ -72,6 +72,20 @@ function _resolveModelsBase() {
     return `${docDir.replace('file://', '')}models`
 }
 const MODELS_BASE = _resolveModelsBase()
+
+// Every console.error since the app process started. React Native also sends uncaught errors and
+// promise rejections there. Kept on globalThis so a Fast Refresh does not lose or double it.
+const errorLog = globalThis as typeof globalThis & {
+    __AGENTIC_LOGGED_ERRORS__?: string[]
+}
+if (__DEV__ && !errorLog.__AGENTIC_LOGGED_ERRORS__) {
+    const logged: string[] = (errorLog.__AGENTIC_LOGGED_ERRORS__ = [])
+    const consoleError = console.error
+    console.error = (...args: unknown[]) => {
+        logged.push(args.map(String).join(' '))
+        consoleError(...args)
+    }
+}
 
 // State holders updated by AgenticBridgeSync component
 let _routeInfo: { pathname: string; segments: string[] } = {
@@ -1545,6 +1559,33 @@ if (__DEV__) {
             return { ok: true, supported: true }
         },
 
+        /**
+         * Compares everything logged with console.error since the app started with the messages
+         * a recipe caused on purpose. The model folder is written as <models> in both.
+         */
+        checkLoggedErrors: (expected: string[] = []) => {
+            const missing = [...expected]
+            const unexpected = (errorLog.__AGENTIC_LOGGED_ERRORS__ ?? [])
+                .map((message) => message.split(MODELS_BASE).join('<models>'))
+                .filter((message) => {
+                    const index = missing.indexOf(message)
+                    if (index >= 0) missing.splice(index, 1)
+                    return index < 0
+                })
+            return {
+                ok: !unexpected.length && !missing.length,
+                expected: expected.length,
+                unexpected,
+                missing,
+            }
+        },
+
+        /** Closes the error banner. checkLoggedErrors still sees what was logged. */
+        dismissErrorBanner: () => {
+            LogBox.clearAllLogs()
+            return { ok: true }
+        },
+
         getPageState: () => {
             return { route: _routeInfo.pathname, ..._pageState }
         },
@@ -1744,6 +1785,36 @@ if (__DEV__) {
         },
 
         setInputByTestId,
+
+        /** Scrolls the list around testID until that view is at the bottom of the visible part. */
+        scrollToEndOf: (testId: string) => {
+            type Host = { getBoundingClientRect?: () => { top: number; bottom: number } }
+            type Scroller = {
+                scrollTo?: (opts: { y: number; animated: boolean }) => void
+                getNativeScrollRef?: () => Host | null
+                getInnerViewRef?: () => Host | null
+            }
+            type Fiber = {
+                child: Fiber | null
+                return: Fiber | null
+                stateNode: (Scroller & { canonical?: { publicInstance?: Host } }) | null
+            }
+            const anchor = findFiberByTestId(testId) as Fiber | null
+            let host = anchor
+            while (host && !host.stateNode?.canonical) host = host.child
+            let parent = anchor?.return ?? null
+            while (parent && !parent.stateNode?.getInnerViewRef) parent = parent.return
+            const target = host?.stateNode?.canonical?.publicInstance?.getBoundingClientRect?.()
+            const viewport = parent?.stateNode?.getNativeScrollRef?.()?.getBoundingClientRect?.()
+            const content = parent?.stateNode?.getInnerViewRef?.()?.getBoundingClientRect?.()
+            if (!target || !viewport || !content) return { ok: false, testId }
+            const y = Math.max(
+                0,
+                target.bottom - content.top - (viewport.bottom - viewport.top) + 24
+            )
+            parent?.stateNode?.scrollTo?.({ y, animated: false })
+            return { ok: true, testId, y }
+        },
 
         scrollView: (
             options: { testId?: string; offset?: number; animated?: boolean } = {}
