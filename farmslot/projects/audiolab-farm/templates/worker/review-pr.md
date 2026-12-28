@@ -83,6 +83,7 @@ Execute top-to-bottom. Every step is mandatory. Do NOT skip, reorder, or batch s
   ```
   Skip this only if step 9 was legitimately skipped.
 - [ ] **11. Run live validation when step 8 said it was warranted**:
+  - Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}`. Do not fix the author's code: report errors the PR causes and faults in recipes it changes as findings, and put planned errors, faults in your own recipe and problems already on the base branch in the validation notes.
   - Stable `playground` UI flows may use:
     ```bash
     cd "{{REPO}}"

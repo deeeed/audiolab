@@ -64,6 +64,7 @@ Execute top-to-bottom. Every step is mandatory. Do NOT skip, reorder, or batch s
   ```
 - [ ] **8. Run typecheck and affected tests** — typecheck the impacted workspace and run the narrowest affected tests.
 - [ ] **9. Run live validation when step 6 produced or reused a recipe**. The proof this task claims is the attempt selected in `artifacts/latest-valid-recipe-run.json`.
+  - Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}`: relaunch the app and check for a clean screen before the run, then open every capture, find the cause of each error, handle it as listed there and rerun from a clean launch into a new artifacts folder after a fix.
   ```bash
   cd "{{REPO}}"
   yarn recipe run "$TASK_ARTIFACT_DIR/recipe.json" --app "${APP_DIR##*/}" --platform {{PLATFORM}} --artifacts-dir "$TASK_ARTIFACT_DIR/recipe-runs/pr-complete"

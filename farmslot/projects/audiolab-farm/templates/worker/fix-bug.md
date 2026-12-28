@@ -138,6 +138,7 @@ Recipe rules:
   If shared packages changed, also run the other app workspace typecheck.
 - [ ] **15. Run affected tests** — use the narrowest test command that covers the change.
 - [ ] **16. Run live recipe validation when a recipe exists**. The proof this task claims is the attempt selected in `artifacts/latest-valid-recipe-run.json`.
+  - Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}`: relaunch the app and check for a clean screen before the run, then open every capture, find the cause of each error, handle it as listed there and rerun from a clean launch into a new artifacts folder after a fix.
   - Stable `playground` UI flows:
     ```bash
     cd "{{REPO}}"

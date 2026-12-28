@@ -99,6 +99,7 @@ Execute top-to-bottom. Every step is mandatory. Do NOT skip, reorder, or batch s
   ```
   If shared packages changed, also run the other app workspace typecheck.
 - [ ] **12. Run a live validation pass**. The proof this task claims is the attempt selected in `artifacts/latest-valid-recipe-run.json`.
+  - Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}`: relaunch the app and check for a clean screen before the run, then open every capture, find the cause of each error, handle it as listed there and rerun from a clean launch into a new artifacts folder after a fix.
   - If a recipe exists and the flow is a stable `playground` UI flow, prefer:
     ```bash
     cd "{{REPO}}"
