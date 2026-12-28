@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-28
+
 ### Added
 
 - Kitten TTS on iOS and Android, through `KittenTtsModelConfig`. It needs `lexicon-en-us.txt` next to the model; see the README.
@@ -313,7 +315,8 @@ First stable release — production-proven via the [Sherpa Voice](https://deeeed
 ## [0.1.0] - 2025-03-04
 - Initial development release
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@3.0.0...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@3.1.0...HEAD
+[3.1.0]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@3.0.0...@siteed/sherpa-onnx.rn@3.1.0
 [3.0.0]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@2.0.2...@siteed/sherpa-onnx.rn@3.0.0
 [2.0.2]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@2.0.1...@siteed/sherpa-onnx.rn@2.0.2
 [2.0.1]: https://github.com/deeeed/audiolab/compare/@siteed/sherpa-onnx.rn@2.0.0...@siteed/sherpa-onnx.rn@2.0.1
