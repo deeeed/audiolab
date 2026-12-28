@@ -88,3 +88,51 @@ export async function readMonoPcm16Wav(uri: string): Promise<DecodedWavSamples> 
     const buffer = await readFileAsArrayBuffer(uri)
     return decodeMonoPcm16Wav(buffer)
 }
+
+/**
+ * Sample rate, length and level of a mono WAV. Reads 16-bit PCM (Android TTS
+ * output) and 32-bit float (iOS TTS output).
+ */
+export async function measureWav(uri: string) {
+    const view = new DataView(await readFileAsArrayBuffer(uri))
+    const tag = (at: number) =>
+        String.fromCharCode(...[0, 1, 2, 3].map((i) => view.getUint8(at + i)))
+    if (view.byteLength < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') {
+        throw new Error(`Not a WAV file: ${uri}`)
+    }
+
+    let sampleRate = 0
+    let bitsPerSample = 0
+    for (let offset = 12; offset + 8 <= view.byteLength; ) {
+        const id = tag(offset)
+        const size = view.getUint32(offset + 4, true)
+        const start = offset + 8
+        if (id === 'fmt ') {
+            sampleRate = view.getUint32(start + 4, true)
+            bitsPerSample = view.getUint16(start + 14, true)
+        } else if (id === 'data') {
+            const bytes = bitsPerSample / 8
+            const count = Math.floor(
+                Math.min(size, view.byteLength - start) / bytes
+            )
+            let sum = 0
+            let peak = 0
+            for (let i = 0; i < count; i += 1) {
+                const value =
+                    bytes === 4
+                        ? view.getFloat32(start + i * 4, true)
+                        : view.getInt16(start + i * 2, true) / 32768
+                sum += value * value
+                peak = Math.max(peak, Math.abs(value))
+            }
+            return {
+                sampleRate,
+                durationSec: count / sampleRate,
+                rms: Math.sqrt(sum / count),
+                peak,
+            }
+        }
+        offset = start + size + (size % 2)
+    }
+    throw new Error(`WAV file has no audio data: ${uri}`)
+}

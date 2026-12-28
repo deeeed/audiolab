@@ -63,9 +63,10 @@ interface AudioPlayButtonProps {
   style?: ViewStyle;
   /** compact = icon only (no label), default = icon + label */
   compact?: boolean;
+  testID?: string;
 }
 
-export function AudioPlayButton({ uri, label, disabled, style, compact = false }: AudioPlayButtonProps) {
+export function AudioPlayButton({ uri, label, disabled, style, compact = false, testID }: AudioPlayButtonProps) {
   const theme = useTheme();
   const [isPlaying, setIsPlaying] = useState(false);
   const playerRef = useRef<AudioPlayer | null>(null);
@@ -120,6 +121,7 @@ export function AudioPlayButton({ uri, label, disabled, style, compact = false }
   if (compact) {
     return (
       <TouchableOpacity
+        testID={testID}
         onPress={handlePress}
         disabled={disabled}
         style={[
@@ -146,6 +148,8 @@ export function AudioPlayButton({ uri, label, disabled, style, compact = false }
 
   return (
     <TouchableOpacity
+      testID={testID}
+      accessibilityState={{ selected: isPlaying }}
       onPress={handlePress}
       disabled={disabled}
       style={[

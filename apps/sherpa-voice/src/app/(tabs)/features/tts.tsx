@@ -85,8 +85,9 @@ export default function TtsScreen() {
               models={downloadedModels}
               selectedId={selectedModelId}
               onSelect={handleModelSelect}
+              testIdPrefix="tts-model"
             />
-            <TouchableOpacity onPress={() => router.push('/(tabs)/models?type=tts')} style={{ marginTop: theme.margin.s, alignItems: 'center' }}>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/models?type=tts')} testID="btn-more-tts-models" style={{ marginTop: theme.margin.s, alignItems: 'center' }}>
               <Text variant="labelMedium" style={{ color: theme.colors.primary }}>Download more models →</Text>
             </TouchableOpacity>
           </>
@@ -143,10 +144,10 @@ export default function TtsScreen() {
             <Text variant="bodySmall" style={{ color: theme.colors.success ?? '#4CAF50' }}>Ready</Text>
           </View>
         ) : (
-          <ThemedButton label="Initialize TTS" onPress={handleInitTts} disabled={!selectedModelId} />
+          <ThemedButton testID="btn-init-tts" label="Initialize TTS" onPress={handleInitTts} disabled={!selectedModelId} />
         )}
         {ttsInitialized && (
-          <ThemedButton label="Release" variant="secondary" onPress={handleReleaseTts} compact />
+          <ThemedButton testID="btn-release-tts" label="Release" variant="secondary" onPress={handleReleaseTts} compact />
         )}
       </View>
 
@@ -208,7 +209,7 @@ export default function TtsScreen() {
           </Section>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: theme.margin.m }}>
-            <ThemedButton label="Generate Speech" variant="primary" onPress={() => { logger.info(`action: generate speech (speakerId: ${speakerId}, rate: ${speakingRate})`); handleGenerateTts(); }} disabled={isLoading} style={{ flex: 1 }} />
+            <ThemedButton testID="btn-generate-tts" label="Generate Speech" variant="primary" onPress={() => { logger.info(`action: generate speech (speakerId: ${speakerId}, rate: ${speakingRate})`); handleGenerateTts(); }} disabled={isLoading} style={{ flex: 1 }} />
           </View>
         </>
       )}
@@ -245,6 +246,7 @@ export default function TtsScreen() {
           <AudioPlayButton
             uri={ttsResult.filePath.startsWith('file://') ? ttsResult.filePath : `file://${ttsResult.filePath}`}
             label="Play Generated Audio"
+            testID="btn-play-tts"
           />
         </Section>
       )}

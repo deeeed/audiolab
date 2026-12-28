@@ -1,0 +1,57 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice: download a catalog model if missing",
+  "description": "Starts the download of one catalog model through the app's model manager and waits until it is on the device. Does nothing when the model is already downloaded.",
+  "paramsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "modelId"
+    ],
+    "properties": {
+      "modelId": {
+        "type": "string"
+      }
+    }
+  },
+  "workflow": {
+    "entry": "start",
+    "nodes": {
+      "start": {
+        "action": "audiolab.query",
+        "async": true,
+        "intent": "Download {{params.modelId}} unless it is already on the device.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';var s=((A.getState().models||{}).statuses||{})[id];if(!s)return Promise.resolve({status:'unknown-model'});if(s.status==='downloaded')return Promise.resolve({status:'started',already:true});A.downloadModel(id);return new Promise(function(r){setTimeout(function(){r({status:'started'});},1500);});})()",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "started"
+        },
+        "next": "wait"
+      },
+      "wait": {
+        "action": "audiolab.query",
+        "intent": "Wait until {{params.modelId}} is on the device.",
+        "expression": "JSON.stringify(((globalThis.__AGENTIC__.getState().models||{}).statuses||{})['{{params.modelId}}']||null)",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "downloaded"
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 3000,
+        "timeout_ms": 1800000,
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}
