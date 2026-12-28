@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `TTS.initialize()` accepts `AnyTtsModelConfig`. `TtsModelConfig` and `TtsModelType` are unchanged.
 - A missing TTS file is named in the error on iOS and Android. A missing lexicon on Android stays a warning for VITS, Matcha and Kokoro.
-- iOS finds the model in any subdirectory of `modelDir`, as Android does. Before, it looked only when there was exactly one.
+- iOS finds the model in any immediate subdirectory of `modelDir`, as Android does. Before, it looked only when there was exactly one.
 
 ## [3.0.0] - 2026-12-24
 
