@@ -7,3 +7,29 @@
 - Establish and assert deterministic start state. Restore any persisted state the recipe changes during teardown.
 - Retain the recipe, summary, trace and artifact manifest under this task's artifacts directory. Evidence must come from this run and reviewed checkout; preserve failed runs and never cite them as passing proof.
 - Visual proof shows the intended target after a bounded wait and includes the recipe HUD when supported. Record unsupported or opaque targets explicitly. Before/after evidence uses separate captures for each claim.
+
+## Clean Start and Error Loop
+
+A recipe run exists to surface errors so they get fixed. A passing run with a red banner on screen is not a pass.
+
+Before every recorded run:
+
+1. Close the app, then start native logs and any recording, so startup errors are captured.
+2. Launch it as a new process, on the same device the recipe will use. LogBox keeps errors from the previous run until the app restarts.
+3. Open the start screen and check that it shows no LogBox banner, red screen or error toast. If a fresh launch shows one, that is a finding: analyze it before running.
+
+After every run, passed or failed:
+
+1. Collect the errors: failed steps, JS `console.error` and LogBox entries, native errors, and anything red on screen.
+2. Open every screenshot and look through each recording. Check that it shows what its caption says. The only error allowed on it is one the recipe planned and checked, at the step that caused it.
+3. Find the cause of each error and sort it:
+   - **Caused by this change:** fix it.
+   - **Recipe or test fault:** fix the recipe.
+   - **Planned by a failure test:** list its exact message in the recipe. Dismiss the banner only after checking that message.
+   - **There before this change:** show it on the base branch and report it. Do not fix it silently. Run the base check outside the task, so it cannot replace the selected proof in `artifacts/latest-valid-recipe-run.json`.
+4. After a fix, start again from a clean launch, in a new artifacts folder such as `recipe-runs/final-2`. The runner rejects a folder that already holds an attempt, and the failed one stays as evidence. Repeat until no unexplained error is left.
+5. Claim a run as proof only if it passed this check too. The runner selects any run whose steps passed, so if the selected one failed your check, rerun it or mark the proof unverified in the report.
+
+Never hide errors with `LogBox.ignoreLogs`, by disabling LogBox, or by cropping or retaking a screenshot. List every error and its cause in the report.
+
+When reviewing or doing QA on someone else's change, do not fix the app or its recipes; edit only your own recipes under the task directory. Errors the change causes are findings, and so are faults in recipes it adds or edits. Planned errors, faults in your own recipe and problems already on the base branch go in the validation notes.

@@ -9,5 +9,5 @@
 - [ ] 1. Read the task spec, acceptance criteria, and `learnings/LEARNINGS.md` (if present).
 - [ ] 2. Reproduce baseline behavior or verify current state before editing.
 - [ ] 3. Implement the minimal, clean root-cause change with targeted tests.
-- [ ] 4. Run full verification (typecheck, lint, tests, and live/recipe proof) on exact HEAD. The proof this task claims is the attempt selected in `artifacts/latest-valid-recipe-run.json`.
+- [ ] 4. Run full verification (typecheck, lint, tests, and live/recipe proof) on exact HEAD. The proof this task claims is the attempt selected in `artifacts/latest-valid-recipe-run.json`. Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}`: relaunch the app and check for a clean screen before the run, then open every capture, find the cause of each error, handle it as listed there and rerun from a clean launch into a new artifacts folder after a fix.
 - [ ] 5. Write `artifacts/report.md`, `artifacts/pr-description.md` and `artifacts/learnings.md` (Learnings v1: first line `# Learnings v1`, then `- None` or one entry per recurring failure), ensure clean git status, and mark complete.

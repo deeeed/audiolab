@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Recipe runs start from a freshly launched app with a clean screen, and workers explain every error, fix the ones their change caused and rerun until none is unexplained.
 - Slot setup moves submodules that are already checked out to the commit the checkout pins, so a Sherpa or Moonshine bump no longer leaves old native sources behind.
 - Checklists list the required Learnings v1 fields for each kind, matching the product repo copy.
 - Set `vars.knowledge_destination` to the product repo pack's `LEARNINGS.md`, matching `deeeed/audiolab`.
