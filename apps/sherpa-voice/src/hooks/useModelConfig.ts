@@ -133,7 +133,7 @@ const MODEL_CONFIGS: Record<string, PredefinedModelConfig> = {
             vocabFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/vocab.json',
             tokenScoresFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/token_scores.json',
         },
-        ttsReferenceAudio: '0a67.wav',
+        ttsReferenceAudio: '0a67_enhanced.wav',
     },
     'streaming-zipformer-en-20m-mobile': {
         id: 'streaming-zipformer-en-20m-mobile',

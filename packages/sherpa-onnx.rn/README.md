@@ -146,7 +146,7 @@ const speech = await SherpaOnnx.TTS.generateSpeech('Hello world', { speakerId: 2
 
 Pocket speaks in the voice of a recording you give it. Files: everything in [`sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2`](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2) except `test_wavs`. It needs no lexicon. The weights are CC BY 4.0 by [Kyutai](https://huggingface.co/kyutai/pocket-tts), whose terms forbid cloning a voice without its owner's consent.
 
-`referenceAudioFile` is required on every call: the path to a WAV file (8, 16 or 32-bit PCM, or 32-bit float) of one person speaking. Only the first 10 seconds are used, and any sample rate works. Kyutai's [voice donations](https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations) are CC0 recordings you can test with.
+`referenceAudioFile` is required on every call: the path to a WAV file (8, 16 or 32-bit PCM, or 32-bit float) of one person speaking. Only the first 10 seconds are used, and any sample rate works. Use a clean recording at normal speaking volume: with a quiet one, Pocket drops or garbles words more often. Kyutai's [voice donations](https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations) are CC0 recordings you can test with.
 
 ```typescript
 import type { PocketTtsModelConfig } from '@siteed/sherpa-onnx.rn';

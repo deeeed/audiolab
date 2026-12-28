@@ -60,14 +60,15 @@ const LEXICON_EN_US: DependencyMetadata = {
   description: 'Word-to-phoneme lexicon (required for English TTS since sherpa-onnx v2.0)',
 };
 
-// Pocket clones the voice in this clip. Voice 0a67 of kyutai/tts-voices, donated
-// by a volunteer under CC0.
+// Pocket clones the voice in this clip: voice 0a67 of kyutai/tts-voices, donated
+// by a volunteer under CC0. The raw 0a67.wav is quieter and makes Pocket drop or
+// garble words in about 1 of 10 runs.
 const REFERENCE_VOICE: DependencyMetadata = {
   id: 'reference-voice',
   name: 'Reference voice (CC0)',
   type: 'audio',
-  url: 'https://huggingface.co/kyutai/tts-voices/resolve/323332d33f997de8394f24a193e1a76df720e01a/voice-donations/0a67.wav',
-  size: 480044,
+  url: 'https://huggingface.co/kyutai/tts-voices/resolve/323332d33f997de8394f24a193e1a76df720e01a/voice-donations/0a67_enhanced.wav',
+  size: 640044,
   description: 'Recording whose voice Pocket copies (10 s)',
 };
 
