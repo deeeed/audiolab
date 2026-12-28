@@ -209,7 +209,7 @@ export default function TtsScreen() {
           </Section>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: theme.margin.m }}>
-            <ThemedButton testID="btn-generate-tts" label="Generate Speech" variant="primary" onPress={() => { logger.info(`action: generate speech (speakerId: ${speakerId}, rate: ${speakingRate})`); handleGenerateTts(); }} disabled={isLoading} style={{ flex: 1 }} />
+            <ThemedButton testID="btn-generate-tts" label="Generate Speech" variant="primary" onPress={() => { logger.info(`action: generate speech (speakerId: ${speakerId}, rate: ${speakingRate})`); void handleGenerateTts(); }} disabled={isLoading} style={{ flex: 1 }} />
           </View>
         </>
       )}
