@@ -1,5 +1,6 @@
+import { playAudioSamples } from '../web/audioUtils';
 import { TtsMixin } from '../web/features/tts';
-import type { TtsModelConfig } from '../types/interfaces';
+import type { AnyTtsModelConfig, TtsModelConfig } from '../types/interfaces';
 
 jest.mock('../web/wasmLoader', () => ({
   loadCombinedWasm: jest.fn().mockResolvedValue(undefined),
@@ -26,7 +27,11 @@ function memfs(files: Record<string, string>) {
 }
 
 function installSherpa(files: Record<string, string>, loadError?: Error) {
-  const engine = { sampleRate: 22050, numSpeakers: 1 };
+  const engine = {
+    sampleRate: 22050,
+    numSpeakers: 1,
+    generate: () => ({ samples: [0], sampleRate: 22050 }),
+  };
   const TTS = {
     loadModel: loadError
       ? jest.fn().mockRejectedValue(loadError)
@@ -123,17 +128,55 @@ describe('web initTts', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects model types the web engine cannot build', async () => {
+  it.each<AnyTtsModelConfig>([
+    config({ ttsModelType: 'kokoro', lexiconFile: 'lexicon-us-en.txt' }),
+    {
+      ttsModelType: 'kitten',
+      modelDir: '/m',
+      modelFile: 'model.int8.onnx',
+      voicesFile: 'voices.bin',
+      tokensFile: 'tokens.txt',
+    },
+    {
+      ttsModelType: 'pocket',
+      modelDir: '/m',
+      lmFlowFile: 'lm_flow.int8.onnx',
+      lmMainFile: 'lm_main.int8.onnx',
+      encoderFile: 'encoder.onnx',
+      decoderFile: 'decoder.int8.onnx',
+      textConditionerFile: 'text_conditioner.onnx',
+      vocabFile: 'vocab.json',
+      tokenScoresFile: 'token_scores.json',
+    },
+  ])('rejects $ttsModelType, which the web engine cannot build', async (unsupported) => {
     const { TTS } = installSherpa({});
 
-    const result = await new Tts().initTts(
-      config({ ttsModelType: 'kokoro', lexiconFile: 'lexicon-us-en.txt' })
-    );
+    const result = await new Tts().initTts(unsupported);
 
     expect(result).toMatchObject({
       success: false,
-      error: 'Web TTS supports VITS models only, not kokoro',
+      error: `Web TTS supports VITS models only, not ${unsupported.ttsModelType}`,
     });
     expect(TTS.loadModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('web generateTts', () => {
+  const speak = { text: 'Hello', speakerId: 0, speakingRate: 1, playAudio: true };
+
+  it('says why playback was refused', async () => {
+    installSherpa({ model: '/m/model.onnx', tokens: '/m/tokens.txt' });
+    jest.mocked(playAudioSamples).mockRejectedValueOnce(new Error('play() was blocked'));
+    const tts = new Tts();
+    await tts.initTts(config());
+
+    expect(await tts.generateTts(speak)).toEqual({ success: false, error: 'play() was blocked' });
+  });
+
+  it('says when no model is loaded', async () => {
+    expect(await new Tts().generateTts(speak)).toEqual({
+      success: false,
+      error: 'TTS not initialized',
+    });
   });
 });

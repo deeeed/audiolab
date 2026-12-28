@@ -1,8 +1,10 @@
 import {
     AsrModelConfig,
     AudioTaggingModelConfig,
+    KittenTtsModelConfig,
     KWSModelConfig,
     LanguageIdModelConfig,
+    PocketTtsModelConfig,
     PunctuationModelConfig,
     SpeakerIdModelConfig,
     TtsModelConfig,
@@ -16,10 +18,18 @@ import {
     DEFAULT_TOP_K,
 } from '../utils/constants'
 
+/** A TTS config without modelDir, which is only known once the model is downloaded. */
+export type TtsCatalogConfig =
+    | Omit<TtsModelConfig, 'modelDir'>
+    | Omit<KittenTtsModelConfig, 'modelDir'>
+    | Omit<PocketTtsModelConfig, 'modelDir'>
+
 export interface PredefinedModelConfig {
     id: string
     modelType: ModelType
-    ttsConfig?: Partial<TtsModelConfig>
+    ttsConfig?: TtsCatalogConfig
+    /** Recording of the voice to clone, relative to the model directory */
+    ttsReferenceAudio?: string
     asrConfig?: Partial<AsrModelConfig>
     audioTaggingConfig?: Partial<AudioTaggingModelConfig>
     speakerIdConfig?: Partial<SpeakerIdModelConfig>
@@ -98,6 +108,32 @@ const MODEL_CONFIGS: Record<string, PredefinedModelConfig> = {
             debug: true,
             provider: 'cpu',
         },
+    },
+    'kitten-nano-en': {
+        id: 'kitten-nano-en',
+        modelType: 'tts',
+        ttsConfig: {
+            ttsModelType: 'kitten',
+            modelFile: 'kitten-nano-en-v0_8-int8/model.int8.onnx',
+            tokensFile: 'kitten-nano-en-v0_8-int8/tokens.txt',
+            voicesFile: 'kitten-nano-en-v0_8-int8/voices.bin',
+            lexiconFile: 'lexicon-en-us.txt',
+        },
+    },
+    'pocket-en': {
+        id: 'pocket-en',
+        modelType: 'tts',
+        ttsConfig: {
+            ttsModelType: 'pocket',
+            lmFlowFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/lm_flow.int8.onnx',
+            lmMainFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/lm_main.int8.onnx',
+            encoderFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/encoder.onnx',
+            decoderFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/decoder.int8.onnx',
+            textConditionerFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/text_conditioner.onnx',
+            vocabFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/vocab.json',
+            tokenScoresFile: 'sherpa-onnx-pocket-tts-int8-2026-01-26/token_scores.json',
+        },
+        ttsReferenceAudio: '0a67_enhanced.wav',
     },
     'streaming-zipformer-en-20m-mobile': {
         id: 'streaming-zipformer-en-20m-mobile',
@@ -615,7 +651,7 @@ export function useTtsModelConfig({
     modelId,
 }: {
     modelId: string | null
-}): Partial<TtsModelConfig> | undefined {
+}): TtsCatalogConfig | undefined {
     const config = useModelConfig({ modelId })
     return config?.ttsConfig
 }

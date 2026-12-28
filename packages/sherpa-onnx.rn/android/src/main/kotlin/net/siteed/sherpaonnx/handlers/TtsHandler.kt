@@ -90,6 +90,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
     }
     private var audioTrack: AudioTrack? = null
     private var ttsModelConfig: OfflineTtsModelConfig? = null
+    private var needsReferenceAudio = false
     private var currentSampleRate: Int = 22050 // Default to 22050 Hz (common for speech)
     
     companion object {
@@ -118,236 +119,9 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 Log.i(TAG, "===== TTS INITIALIZATION START =====")
                 Log.i(TAG, "Initializing TTS with config: ${modelConfig.toHashMap()}")
                 
-                // Extract model config options
-                val modelDir = AssetUtils.cleanFilePath(modelConfig.getString("modelDir").orEmpty())
-                val modelFileName = modelConfig.getString("modelFile") ?: "model.onnx"
-                val tokensFileName = modelConfig.getString("tokensFile") ?: "tokens.txt"
-                val voicesFile = modelConfig.getString("voicesFile")
-                val lexiconFile = modelConfig.getString("lexiconFile")
-                val vocoderFile = modelConfig.getString("vocoderFile")
-                val dataDirInput = modelConfig.getString("dataDir")
-                val lang = modelConfig.getString("lang")
-                val modelType = modelConfig.getString("ttsModelType") ?: "vits"
-                val sampleRate = if (modelConfig.hasKey("sampleRate")) modelConfig.getInt("sampleRate") else 16000
-                val numThreads = if (modelConfig.hasKey("numThreads")) modelConfig.getInt("numThreads") else 1
-                val debug = if (modelConfig.hasKey("debug")) modelConfig.getBoolean("debug") else false
-                
-                // Log configuration for debugging
-                Log.i(TAG, "Model dir: $modelDir")
-                Log.i(TAG, "Model file: $modelFileName")
-                Log.i(TAG, "Tokens file: $tokensFileName")
-                Log.i(TAG, "Voices file (from 'voices' param): $voicesFile")
-                Log.i(TAG, "Lexicon file: $lexiconFile")
-                Log.i(TAG, "Data dir (input): $dataDirInput")
-                Log.i(TAG, "Model type: $modelType")
-                Log.i(TAG, "Sample rate: $sampleRate")
-                Log.i(TAG, "Num threads: $numThreads")
-                Log.i(TAG, "Debug: $debug")
-                
-                // --- Start Refined Path Adjustment Logic ---
-                var assetBasePath = modelDir // Start with the base directory provided
-                var modelFound = false
+                val ttsModelConfig = TtsModels.build(modelConfig)
+                needsReferenceAudio = modelConfig.getString("ttsModelType") in TtsModels.NEEDS_REFERENCE_AUDIO
 
-                // 1. Check directly in modelDir
-                val directModelPath = File(assetBasePath, modelFileName).absolutePath
-                Log.i(TAG, "Initial check for model at: $directModelPath")
-                if (File(directModelPath).exists()) {
-                    modelFound = true
-                    Log.i(TAG, "Model found directly in modelDir.")
-                }
-
-                // 2. If not found directly, search immediate subdirectories
-                if (!modelFound) {
-                    Log.w(TAG, "Model not found directly in modelDir. Searching immediate subdirectories...")
-                    try {
-                        val modelDirFile = File(modelDir)
-                        // Ensure the base directory exists and is a directory before listing
-                        if (modelDirFile.exists() && modelDirFile.isDirectory) {
-                            val subdirectories = modelDirFile.listFiles()?.filter { it.isDirectory }
-
-                            if (subdirectories.isNullOrEmpty()) {
-                                Log.w(TAG, "No subdirectories found in $modelDir")
-                            } else {
-                                Log.i(TAG, "Found subdirectories: ${subdirectories.joinToString { it.name }}")
-                                for (subDir in subdirectories) {
-                                    val subDirModelPath = File(subDir, modelFileName).absolutePath
-                                    Log.i(TAG, "Checking for model in subdirectory: $subDirModelPath")
-                                    if (File(subDirModelPath).exists()) {
-                                        assetBasePath = subDir.absolutePath // IMPORTANT: Update base path to the subdirectory where files were found
-                                        modelFound = true
-                                        Log.i(TAG, "Model found in subdirectory. Updated assetBasePath to: $assetBasePath")
-                                        break // Found it, stop searching subdirectories
-                                    }
-                                }
-                            }
-                        } else {
-                             Log.w(TAG, "Base model directory does not exist or is not a directory: $modelDir")
-                        }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error searching subdirectories: ${e.message}")
-                        // Continue, the final check below will handle the 'not found' case
-                    }
-                }
-
-                // 3. Final check: If model still not found, throw an error
-                if (!modelFound) {
-                    Log.e(TAG, "Model file '$modelFileName' not found directly in '$modelDir' or in any immediate subdirectories.")
-                    // Log directory contents for debugging before throwing
-                    try {
-                        val dirContents = File(modelDir).listFiles()?.joinToString { it.name } ?: "Unable to list contents or directory doesn't exist"
-                        Log.e(TAG, "Contents of '$modelDir': $dirContents")
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error listing directory contents for '$modelDir': ${e.message}")
-                    }
-                    throw Exception("Model file '$modelFileName' not found in '$modelDir' or its immediate subdirectories.")
-                }
-                // --- End Refined Path Adjustment Logic ---
-                
-                // Build file paths using the determined assetBasePath
-                val modelAbsPath = File(assetBasePath, modelFileName).absolutePath
-                val tokensAbsPath = File(assetBasePath, tokensFileName).absolutePath
-                val voicesAbsPath = voicesFile?.let { File(assetBasePath, it).absolutePath }
-                // Kokoro takes a comma-separated lexicon list; join each entry with the base path.
-                val lexiconAbsPaths = lexiconFile?.split(",")?.map { File(assetBasePath, it.trim()).absolutePath }
-                // Determine absolute data dir path based on input, relative to the final assetBasePath
-                val dataDirAbsPath = when {
-                    dataDirInput == null || dataDirInput.isEmpty() -> {
-                        Log.i(TAG, "No dataDir provided or empty.")
-                        "" // Default to empty
-                    }
-                    dataDirInput.startsWith("/") -> {
-                        Log.i(TAG, "Treating dataDir as absolute.")
-                        dataDirInput // Use absolute path directly
-                    }
-                    else -> {
-                        Log.i(TAG, "Treating dataDir as relative, joining with final assetBasePath.")
-                        File(assetBasePath, dataDirInput).absolutePath // Join relative path with final assetBasePath
-                    }
-                }
-                
-                // Log final paths being used
-                Log.i(TAG, "Using Model path: $modelAbsPath")
-                Log.i(TAG, "Using Tokens path: $tokensAbsPath")
-                Log.i(TAG, "Using Voices path: $voicesAbsPath")
-                Log.i(TAG, "Using Lexicon path: $lexiconAbsPaths")
-                Log.i(TAG, "Using Data path: $dataDirAbsPath")
-                
-                // Check if files exist (using the potentially adjusted paths)
-                val modelFileObj = File(modelAbsPath)
-                val tokensFileObj = File(tokensAbsPath)
-                
-                if (!modelFileObj.exists()) {
-                    throw Exception("Model file not found: $modelAbsPath")
-                }
-                
-                if (!tokensFileObj.exists()) {
-                    throw Exception("Tokens file not found: $tokensAbsPath")
-                }
-                
-                voicesAbsPath?.let {
-                    val file = File(it)
-                    if (!file.exists()) {
-                        Log.w(TAG, "Voices file not found: $it")
-                    }
-                }
-                
-                // Validate optional files — clear path if file is missing to avoid native protobuf parse failures
-                val effectiveLexiconAbsPath = lexiconAbsPaths?.filter {
-                    val file = File(it)
-                    if (!file.exists()) {
-                        Log.w(TAG, "Lexicon file not found, ignoring: $it")
-                    }
-                    file.exists()
-                }?.joinToString(",")?.ifEmpty { null }
-                val effectiveVoicesAbsPath = voicesAbsPath?.let {
-                    val file = File(it)
-                    if (!file.exists()) {
-                        Log.w(TAG, "Voices file not found, ignoring: $it")
-                        null
-                    } else it
-                }
-                
-                // Create TTS model config and main config objects
-                val ttsModelConfig = OfflineTtsModelConfig()
-                
-                // Configure specific model type
-                when (modelType) {
-                    "vits" -> {
-                        Log.i(TAG, "Configuring VITS model")
-                        // Create VITS config
-                        val vitsConfig = OfflineTtsVitsModelConfig(
-                            model = modelAbsPath,
-                            lexicon = effectiveLexiconAbsPath ?: "",
-                            tokens = tokensAbsPath
-                        )
-                        
-                        // Set data directory and noise scale settings
-                        vitsConfig.dataDir = dataDirAbsPath
-                        vitsConfig.noiseScale = 0.667f
-                        vitsConfig.noiseScaleW = 0.8f
-                        vitsConfig.lengthScale = 1.0f
-                        
-                        // Set in the model config
-                        ttsModelConfig.vits = vitsConfig
-                    }
-                    "kokoro" -> {
-                        Log.i(TAG, "Configuring Kokoro model")
-                        // Create Kokoro config
-                        val kokoroConfig = OfflineTtsKokoroModelConfig(
-                            model = modelAbsPath,
-                            voices = effectiveVoicesAbsPath ?: "",
-                            tokens = tokensAbsPath
-                        )
-                        
-                        // Set data directory and other properties
-                        kokoroConfig.dataDir = dataDirAbsPath
-                        kokoroConfig.lexicon = effectiveLexiconAbsPath ?: ""
-                        kokoroConfig.lengthScale = 1.0f
-                        if (!lang.isNullOrEmpty()) {
-                            kokoroConfig.lang = lang
-                        }
-                        
-                        // Set in the model config
-                        ttsModelConfig.kokoro = kokoroConfig
-                    }
-                    "matcha" -> {
-                        Log.i(TAG, "Configuring Matcha model")
-                        // Create Matcha config
-                        val matchaConfig = OfflineTtsMatchaModelConfig()
-                        
-                        // Set properties - Important: use modelAbsPath as acousticModel
-                        matchaConfig.acousticModel = modelAbsPath
-                        matchaConfig.tokens = tokensAbsPath
-                        
-                        // Set vocoder if provided (from vocoderFile parameter)
-                        if (vocoderFile != null) {
-                            val vocoderAbsPath = File(assetBasePath, vocoderFile).absolutePath
-                            matchaConfig.vocoder = vocoderAbsPath
-                        }
-                        // Fall back to voicesFile for backward compatibility
-                        else if (effectiveVoicesAbsPath != null) {
-                            matchaConfig.vocoder = effectiveVoicesAbsPath
-                        }
-
-                        // Set lexicon if provided and exists
-                        if (effectiveLexiconAbsPath != null) {
-                            matchaConfig.lexicon = effectiveLexiconAbsPath
-                        }
-                        
-                        // Set data directory
-                        matchaConfig.dataDir = dataDirAbsPath
-                        
-                        // Set in the model config
-                        ttsModelConfig.matcha = matchaConfig
-                    }
-                    else -> throw Exception("Unsupported model type: $modelType")
-                }
-                
-                // Set common model config properties
-                ttsModelConfig.numThreads = numThreads
-                ttsModelConfig.debug = debug
-                ttsModelConfig.provider = "cpu"
-                
                 // Create main TTS config
                 val ttsConfig = OfflineTtsConfig()
                 ttsConfig.model = ttsModelConfig
@@ -401,6 +175,24 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         }
     }
     
+    /** Decodes the voice to clone, or says why it cannot be used. */
+    private fun readReferenceAudio(path: String?): WaveData {
+        if (path.isNullOrEmpty()) {
+            throw Exception("This model needs referenceAudioFile, the path to a WAV file with the voice to clone")
+        }
+        val file = File(AssetUtils.cleanFilePath(path))
+        if (!file.isFile) throw Exception("Reference audio file not found: $file")
+        val wave = try {
+            WaveReader.readWave(file.path)
+        } catch (e: Exception) {
+            null
+        }
+        if (wave == null || wave.samples.isEmpty()) {
+            throw Exception("Could not read reference audio, expected a PCM or float WAV file: $file")
+        }
+        return wave
+    }
+
     /**
      * Generate speech from text using a config map
      */
@@ -428,8 +220,18 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         val generationConfig = GenerationConfig(
             sid = speakerId,
             speed = speakingRate,
-            phonemeCodepoints = phonemeCodepoints
+            phonemeCodepoints = phonemeCodepoints,
+            extra = config.getMap("extra")?.toHashMap()?.mapValues { it.value.toString() }
         )
+        if (config.hasKey("numSteps")) {
+            try {
+                generationConfig.numSteps = checkedNumSteps(config.getDouble("numSteps"))
+            } catch (e: IllegalArgumentException) {
+                promise.reject("ERR_INVALID_NUM_STEPS", e.message)
+                return
+            }
+        }
+        val referenceAudioFile = config.getString("referenceAudioFile")
         
         // Extract with validation and proper defaults
         val lengthScale = if (config.hasKey("lengthScale")) {
@@ -498,6 +300,12 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     // Cancelled while queued. Reject rather than resolve: nothing was
                     // produced, and reporting success here is the bug this guards.
                     throw Exception("TTS generation was cancelled before it started")
+                }
+
+                if (needsReferenceAudio) {
+                    val reference = readReferenceAudio(referenceAudioFile)
+                    generationConfig.referenceAudio = reference.samples
+                    generationConfig.referenceSampleRate = reference.sampleRate
                 }
 
                 isGenerating = true

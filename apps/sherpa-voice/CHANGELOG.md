@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Kitten Nano voice: a small English model with 8 speakers (iOS and Android).
+- Pocket TTS: speaks in the voice of a recording (iOS and Android). It comes with a CC0 sample voice.
+- When speech generation fails, the TTS screen says why.
+
 ### Changed
 - Speaker diarization sets the threshold from the length of the audio unless you enter one. Enter 0.5 for the old behaviour.
 - Web: speech recognition and diarization run in the background, show progress and can be cancelled.

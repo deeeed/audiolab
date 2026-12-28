@@ -1,0 +1,248 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice TTS: speech round trip for one model",
+  "description": "Android and iOS. Downloads the TTS model and the Whisper tiny.en ASR model if missing, generates a fixed English sentence through the public TTS service, checks the WAV's sample rate, length and level, transcribes that WAV on the device, checks the expected words and that the engine was released. Pass --param modelId=<catalog id> for any TTS model in the Sherpa Voice catalog.",
+  "paramsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "modelId": {
+        "type": "string",
+        "default": "vits-icefall-en-low"
+      }
+    }
+  },
+  "proofTargets": [
+    {
+      "id": "audio",
+      "claim": "The model generates audible speech of a plausible length at the engine's sample rate, and the engine is released afterwards.",
+      "proofMode": "state"
+    },
+    {
+      "id": "words",
+      "claim": "An on-device ASR model hears the expected words in the generated WAV. One misheard word is allowed: the ASR model is small and some voices vary from run to run.",
+      "proofMode": "state"
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "download-tts"
+      },
+      "download-tts": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "{{params.modelId}}"
+        },
+        "intent": "Make sure the speech model is on the device.",
+        "next": "download-asr"
+      },
+      "download-asr": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "whisper-tiny-en"
+        },
+        "intent": "Make sure the ASR model is on the device.",
+        "next": "speak"
+      },
+      "speak": {
+        "action": "audiolab.query",
+        "intent": "Generate the fixed sentence with {{params.modelId}}.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('{{params.modelId}}','Please open the window and let some fresh air into the kitchen this morning.'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-speech"
+      },
+      "wait-speech": {
+        "action": "audiolab.query",
+        "intent": "Speech is generated and measured.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "read-audio"
+      },
+      "read-audio": {
+        "action": "audiolab.query",
+        "intent": "Compare the WAV with what the engine reported.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({modelId:r.modelId,filePath:r.genResult.filePath,sampleRate:r.audio.sampleRate,sampleRateMatches:r.audio.sampleRate===r.initResult.sampleRate&&r.audio.sampleRate>=16000,durationSec:r.audio.durationSec,rms:r.audio.rms,peak:r.audio.peak,released:r.released,timing:r.timing});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "assert-rate"
+      },
+      "assert-rate": {
+        "action": "assert_output",
+        "source": "read-audio",
+        "assert": {
+          "path": "$.sampleRateMatches",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "audio"
+        ],
+        "intent": "The WAV uses the engine's sample rate.",
+        "next": "assert-min-length"
+      },
+      "assert-min-length": {
+        "action": "assert_output",
+        "source": "read-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 2
+        },
+        "proves": [
+          "audio"
+        ],
+        "intent": "The sentence is long enough to be complete.",
+        "next": "assert-max-length"
+      },
+      "assert-max-length": {
+        "action": "assert_output",
+        "source": "read-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 8
+        },
+        "proves": [
+          "audio"
+        ],
+        "intent": "The sentence does not run on.",
+        "next": "assert-level"
+      },
+      "assert-level": {
+        "action": "assert_output",
+        "source": "read-audio",
+        "assert": {
+          "path": "$.rms",
+          "operator": "gt",
+          "value": 0.005
+        },
+        "proves": [
+          "audio"
+        ],
+        "intent": "The audio is not silent.",
+        "next": "assert-released"
+      },
+      "assert-released": {
+        "action": "assert_output",
+        "source": "read-audio",
+        "assert": {
+          "path": "$.released",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "audio"
+        ],
+        "intent": "The TTS engine was released.",
+        "next": "transcribe"
+      },
+      "transcribe": {
+        "action": "audiolab.query",
+        "intent": "Transcribe the generated WAV on the device.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.benchmarkAsrFile('whisper-tiny-en','{{outputs.read-audio.filePath}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-transcript"
+      },
+      "wait-transcript": {
+        "action": "audiolab.query",
+        "intent": "The on-device ASR model finished.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "benchmarkAsrFile"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "read-words"
+      },
+      "read-words": {
+        "action": "audiolab.query",
+        "intent": "Look for the expected words in the transcript.",
+        "expression": "(function(){var t=globalThis.__AGENTIC__.getLastResult().result.transcript;var heard=t.toLowerCase().replace(/[^a-z ]/g,' ').split(/ +/);var missing=['open','window','fresh','air','kitchen','morning'].filter(function(w){return heard.indexOf(w)<0;});return JSON.stringify({transcript:t,missing:missing,missingCount:missing.length});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "transcript"
+        },
+        "next": "assert-words"
+      },
+      "assert-words": {
+        "action": "assert_output",
+        "source": "read-words",
+        "assert": {
+          "path": "$.missingCount",
+          "operator": "lt",
+          "value": 2
+        },
+        "proves": [
+          "words"
+        ],
+        "intent": "At most one of the six expected words was misheard.",
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}

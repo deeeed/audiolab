@@ -1,0 +1,88 @@
+import Foundation
+import CSherpaOnnx
+
+/// Turns the JS config into the engine config. To add a model, write its builder and add it
+/// to `build`; TtsModelFiles does the file lookup and names whatever is missing.
+enum TtsModels {
+    /// Models that copy the voice in referenceAudioFile and cannot speak without it.
+    static let needsReferenceAudio: Set<String> = ["pocket"]
+
+    static func build(_ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
+        let type = config["ttsModelType"] as? String ?? "vits"
+        var model: SherpaOnnxOfflineTtsModelConfig
+        switch type {
+        case "vits": model = try vits(TtsModelFiles(config: config), config)
+        case "matcha": model = try matcha(TtsModelFiles(config: config), config)
+        case "kokoro": model = try kokoro(TtsModelFiles(config: config), config)
+        case "kitten": model = try kitten(TtsModelFiles(config: config))
+        case "pocket": model = try pocket(TtsModelFiles(config: config, anchorKey: "lmMainFile"))
+        default: throw TtsConfigError("Unsupported model type: \(type)")
+        }
+        model.num_threads = (config["numThreads"] as? NSNumber)?.int32Value ?? 1
+        model.debug = (config["debug"] as? Bool ?? false) ? 1 : 0
+        return model
+    }
+
+    private static func vits(_ files: TtsModelFiles, _ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
+        sherpaOnnxOfflineTtsModelConfig(vits: sherpaOnnxOfflineTtsVitsModelConfig(
+            model: try files.required("modelFile"),
+            lexicon: try files.optionalList("lexiconFile"),
+            tokens: try files.required("tokensFile"),
+            dataDir: files.directory("dataDir"),
+            noiseScale: float(config, "noiseScale") ?? 0.667,
+            noiseScaleW: float(config, "noiseScaleW") ?? 0.8,
+            lengthScale: float(config, "lengthScale") ?? 1.0
+        ))
+    }
+
+    private static func matcha(_ files: TtsModelFiles, _ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
+        sherpaOnnxOfflineTtsModelConfig(matcha: sherpaOnnxOfflineTtsMatchaModelConfig(
+            acousticModel: try files.required("modelFile"),
+            // Some models have a built-in vocoder. voicesFile is the old name of vocoderFile.
+            vocoder: try files.optional(files.has("vocoderFile") ? "vocoderFile" : "voicesFile"),
+            lexicon: try files.optionalList("lexiconFile"),
+            tokens: try files.required("tokensFile"),
+            dataDir: files.directory("dataDir"),
+            noiseScale: float(config, "noiseScale") ?? 0.667,
+            lengthScale: float(config, "lengthScale") ?? 1.0
+        ))
+    }
+
+    private static func kokoro(_ files: TtsModelFiles, _ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
+        sherpaOnnxOfflineTtsModelConfig(kokoro: sherpaOnnxOfflineTtsKokoroModelConfig(
+            model: try files.required("modelFile"),
+            voices: try files.required("voicesFile"),
+            tokens: try files.required("tokensFile"),
+            dataDir: files.directory("dataDir"),
+            lengthScale: float(config, "lengthScale") ?? 1.0,
+            lexicon: try files.optionalList("lexiconFile")
+        ))
+    }
+
+    private static func kitten(_ files: TtsModelFiles) throws -> SherpaOnnxOfflineTtsModelConfig {
+        sherpaOnnxOfflineTtsModelConfig(kitten: sherpaOnnxOfflineTtsKittenModelConfig(
+            model: try files.required("modelFile"),
+            voices: try files.required("voicesFile"),
+            tokens: try files.required("tokensFile"),
+            lexicon: try files.optionalList("lexiconFile")
+        ))
+    }
+
+    private static func pocket(_ files: TtsModelFiles) throws -> SherpaOnnxOfflineTtsModelConfig {
+        sherpaOnnxOfflineTtsModelConfig(pocket: sherpaOnnxOfflineTtsPocketModelConfig(
+            lmFlow: try files.required("lmFlowFile"),
+            lmMain: try files.required("lmMainFile"),
+            encoder: try files.required("encoderFile"),
+            decoder: try files.required("decoderFile"),
+            textConditioner: try files.required("textConditionerFile"),
+            vocabJson: try files.required("vocabFile"),
+            tokenScoresJson: try files.required("tokenScoresFile")
+        ))
+    }
+
+    // `as? Float` on the bridge's double-backed NSNumber returns nil unless the value is
+    // exactly representable as Float32 (Swift SE-0170), so convert explicitly.
+    private static func float(_ config: NSDictionary, _ key: String) -> Float? {
+        (config[key] as? NSNumber)?.floatValue
+    }
+}

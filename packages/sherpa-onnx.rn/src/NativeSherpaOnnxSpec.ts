@@ -85,43 +85,16 @@ export interface Spec extends TurboModule {
   }>;
 
   // TTS methods
-  initTts(config: {
-    modelDir: string;
-    ttsModelType?: string;
-    modelFile?: string;
-    tokensFile?: string;
-    acousticModelName?: string;
-    vocoderFile?: string;
-    voicesFile?: string;
-    lexiconFile?: string;
-    dataDir?: string;
-    dictDir?: string;
-    ruleFsts?: string;
-    ruleFars?: string;
-    numThreads?: number;
-    debug?: boolean;
-    noiseScale?: number;
-    noiseScaleW?: number;
-    lengthScale?: number;
-    lang?: string;
-  }): Promise<{
+  // Untyped so a new model's config fields reach the native builders without
+  // being copied one by one in the iOS bridge. The public API types them.
+  initTts(config: Object): Promise<{
     success: boolean;
     sampleRate: number;
     numSpeakers: number;
     error?: string;
   }>;
 
-  generateTts(config: {
-    text: string;
-    speakerId: number;
-    speakingRate: number;
-    playAudio: boolean;
-    fileNamePrefix?: string;
-    lengthScale?: number;
-    noiseScale?: number;
-    noiseScaleW?: number;
-    phonemeCodepoints?: number[][];
-  }): Promise<{
+  generateTts(config: Object): Promise<{
     filePath: string;
     success: boolean;
     sampleRate: number;

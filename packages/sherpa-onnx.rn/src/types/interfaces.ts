@@ -155,6 +155,63 @@ export interface TtsModelConfig {
   onProgress?: (info: ModelDownloadProgress) => void;
 }
 
+/** Fields every per-model TTS config shares. File names are relative to modelDir. */
+interface TtsModelConfigBase {
+  /** Directory containing the model files, or one parent directory above them. */
+  modelDir: string;
+  /** Number of threads to use. Default: 1 */
+  numThreads?: number;
+  /** Enable the engine's debug logs. Default: false */
+  debug?: boolean;
+}
+
+/** Kitten TTS (iOS and Android). */
+export interface KittenTtsModelConfig extends TtsModelConfigBase {
+  ttsModelType: 'kitten';
+  /** e.g. model.int8.onnx */
+  modelFile: string;
+  /** e.g. voices.bin */
+  voicesFile: string;
+  /** e.g. tokens.txt */
+  tokensFile: string;
+  /**
+   * Lexicon file name, or a comma-separated list. The model archive does not
+   * include one. Without it only phonemeCodepoints input produces audio.
+   */
+  lexiconFile?: string;
+}
+
+/**
+ * Pocket TTS (iOS and Android). It clones the voice in a short recording, so
+ * every generateSpeech() call needs referenceAudioFile.
+ */
+export interface PocketTtsModelConfig extends TtsModelConfigBase {
+  ttsModelType: 'pocket';
+  /** e.g. lm_flow.int8.onnx */
+  lmFlowFile: string;
+  /** e.g. lm_main.int8.onnx */
+  lmMainFile: string;
+  /** e.g. encoder.onnx */
+  encoderFile: string;
+  /** e.g. decoder.int8.onnx */
+  decoderFile: string;
+  /** e.g. text_conditioner.onnx */
+  textConditionerFile: string;
+  /** e.g. vocab.json */
+  vocabFile: string;
+  /** e.g. token_scores.json */
+  tokenScoresFile: string;
+}
+
+/**
+ * Every config TTS.initialize() accepts. TtsModelConfig stays limited to vits,
+ * matcha and kokoro; each newer model has its own type, chosen by ttsModelType.
+ */
+export type AnyTtsModelConfig =
+  | TtsModelConfig
+  | KittenTtsModelConfig
+  | PocketTtsModelConfig;
+
 /**
  * Result of TTS initialization
  */
@@ -205,6 +262,12 @@ export interface TtsGenerateConfig {
    * When set it is used in place of `text` (sherpa-onnx v2.0+).
    */
   phonemeCodepoints?: number[][];
+  /** Path to the WAV file whose voice is cloned (Pocket) */
+  referenceAudioFile?: string;
+  /** Number of flow-matching steps (Pocket) */
+  numSteps?: number;
+  /** Model-specific engine options */
+  extra?: Record<string, string>;
 }
 
 /**
@@ -257,6 +320,24 @@ export interface TtsOptions {
    * external tool.
    */
   phonemeCodepoints?: number[][];
+
+  /**
+   * Path to a mono WAV file (8, 16 or 32-bit PCM, or 32-bit float) with the
+   * voice to clone. Required by Pocket, ignored by the other models.
+   */
+  referenceAudioFile?: string;
+
+  /**
+   * Number of flow-matching steps (Pocket only, default: 5). Fewer is faster.
+   */
+  numSteps?: number;
+
+  /**
+   * Model-specific options passed to sherpa-onnx as they are. Pocket reads
+   * temperature, seed, max_frames, frames_after_eos, chunk_size,
+   * max_reference_audio_len, max_char_in_sentence and min_char_in_sentence.
+   */
+  extra?: Record<string, string | number>;
 }
 
 /**
@@ -267,6 +348,8 @@ export interface TtsGenerateResult {
   success: boolean;
   /** The path to the generated audio file */
   filePath?: string;
+  /** Why generation failed, when success is false */
+  error?: string;
 }
 
 /**
@@ -1745,6 +1828,8 @@ export interface NativeSherpaOnnxInterface {
   getSystemInfo(): Promise<import('./api').SystemInfo>;
 
   // TTS methods
+  // The TtsModelConfig overload comes last so Parameters<> still resolves to it.
+  initTts(config: AnyTtsModelConfig): Promise<TtsInitResult>;
   initTts(config: TtsModelConfig): Promise<TtsInitResult>;
   generateTts(config: TtsGenerateConfig): Promise<TtsGenerateResult>;
   stopTts(): Promise<{ stopped: boolean; message?: string }>;

@@ -34,7 +34,7 @@ import type {
   TtsGenerateConfig,
   TtsGenerateResult,
   TtsInitResult,
-  TtsModelConfig,
+  AnyTtsModelConfig,
   ValidateResult,
   VerifySpeakerResult,
   KWSModelConfig,
@@ -110,7 +110,7 @@ const nativeAdapter: ApiInterface = {
    * @param config Configuration for the TTS model
    * @returns Promise that resolves with initialization result
    */
-  initTts(config: TtsModelConfig): Promise<TtsInitResult> {
+  initTts(config: AnyTtsModelConfig): Promise<TtsInitResult> {
     return NativeSherpaOnnx.initTts(config);
   },
 

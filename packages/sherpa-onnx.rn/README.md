@@ -12,7 +12,7 @@ React Native wrapper for [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) pr
 
 ## Features
 
-- Text-to-speech (TTS) — VITS, Kokoro, Matcha models
+- Text-to-speech (TTS) — VITS, Kokoro, Matcha, Kitten and Pocket (voice cloning) models
 - Speech-to-text (STT) — streaming + offline recognition (Whisper, Sense Voice, Moonshine, Paraformer, Zipformer, Fire Red ASR, Dolphin, Qwen3-ASR, and other sherpa-onnx backends)
 - Voice activity detection (VAD), keyword spotting (KWS)
 - Speaker identification, language identification, audio tagging
@@ -78,7 +78,7 @@ if (Platform.OS === 'web') {
 
 Self-hosting (optional): copy files from `node_modules/@siteed/sherpa-onnx.rn/wasm/` and call `configureSherpaOnnx({ wasmBasePath: '/your/wasm/path/' })`.
 
-Web TTS supports VITS models only; matcha and kokoro need iOS or Android. It fetches `model.onnx`, `tokens.txt` and `lexiconFile` from `modelBaseUrl`, so host the lexicon (for English, upstream `tts-models/lexicon-en-us.txt`) next to the voice files. The browser fetch needs the same origin or CORS headers; GitHub release download URLs send none. If a file is missing, `initTts` fails with `Failed to load TTS model files: <url>`.
+Web TTS supports VITS models only; matcha, kokoro, kitten and pocket need iOS or Android. It fetches `model.onnx`, `tokens.txt` and `lexiconFile` from `modelBaseUrl`, so host the lexicon (for English, upstream `tts-models/lexicon-en-us.txt`) next to the voice files. The browser fetch needs the same origin or CORS headers; GitHub release download URLs send none. If a file is missing, `initTts` fails with `Failed to load TTS model files: <url>`.
 
 See **[Getting Started: Web](docs/GETTING_STARTED_WEB.md)** for the full guide including `onProgress`, loading indicators, and model configuration.
 
@@ -115,6 +115,63 @@ console.log('Audio file:', result.filePath);
 // Clean up
 await SherpaOnnx.TTS.release();
 ```
+
+When generation fails, `result.success` is `false` and `result.error` says why.
+
+`TtsModelConfig` covers VITS, Matcha and Kokoro. Newer models have their own config type, and `ttsModelType` selects it. File names are relative to `modelDir`; a missing file is named in the error.
+
+#### Kitten (iOS and Android)
+
+Files: `model.int8.onnx`, `voices.bin` and `tokens.txt` from [`kitten-nano-en-v0_8-int8.tar.bz2`](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2) (Apache-2.0).
+
+The archive has no lexicon. Download [`lexicon-en-us.txt`](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt) next to the model and pass it as `lexiconFile`. Without a lexicon, text produces no audio and only `phonemeCodepoints` works.
+
+```typescript
+import type { KittenTtsModelConfig } from '@siteed/sherpa-onnx.rn';
+
+const kitten: KittenTtsModelConfig = {
+  ttsModelType: 'kitten',
+  modelDir: `${FileSystem.documentDirectory}models/kitten-nano-en-v0_8-int8/`,
+  modelFile: 'model.int8.onnx',
+  voicesFile: 'voices.bin',
+  tokensFile: 'tokens.txt',
+  lexiconFile: 'lexicon-en-us.txt',
+};
+
+await SherpaOnnx.TTS.initialize(kitten);
+const speech = await SherpaOnnx.TTS.generateSpeech('Hello world', { speakerId: 2 });
+```
+
+#### Pocket (iOS and Android)
+
+Pocket speaks in the voice of a recording you give it. Files: everything in [`sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2`](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2) except `test_wavs`. It needs no lexicon. The weights are CC BY 4.0 by [Kyutai](https://huggingface.co/kyutai/pocket-tts), whose terms forbid cloning a voice without its owner's consent.
+
+`referenceAudioFile` is required on every call: the path to a WAV file (8, 16 or 32-bit PCM, or 32-bit float) of one person speaking. Only the first 10 seconds are used, and any sample rate works. Use a clean recording at normal speaking volume: with a quiet one, Pocket drops or garbles words more often. Kyutai's [voice donations](https://huggingface.co/kyutai/tts-voices/tree/main/voice-donations) are CC0 recordings you can test with.
+
+```typescript
+import type { PocketTtsModelConfig } from '@siteed/sherpa-onnx.rn';
+
+const pocket: PocketTtsModelConfig = {
+  ttsModelType: 'pocket',
+  modelDir: `${FileSystem.documentDirectory}models/sherpa-onnx-pocket-tts-int8-2026-01-26/`,
+  lmFlowFile: 'lm_flow.int8.onnx',
+  lmMainFile: 'lm_main.int8.onnx',
+  encoderFile: 'encoder.onnx',
+  decoderFile: 'decoder.int8.onnx',
+  textConditionerFile: 'text_conditioner.onnx',
+  vocabFile: 'vocab.json',
+  tokenScoresFile: 'token_scores.json',
+};
+
+await SherpaOnnx.TTS.initialize(pocket);
+const speech = await SherpaOnnx.TTS.generateSpeech('Hello world', {
+  referenceAudioFile: `${FileSystem.documentDirectory}voices/me.wav`,
+  numSteps: 5, // fewer is faster
+  extra: { temperature: 0.7, seed: 42 },
+});
+```
+
+Pocket has one speaker and ignores `speakerId` and `speakingRate`.
 
 ### Speech-to-Text (Offline)
 

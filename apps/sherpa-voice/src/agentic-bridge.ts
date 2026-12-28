@@ -18,15 +18,17 @@ import SherpaOnnx, {
     LanguageId,
     Punctuation,
     SpeakerId,
+    TTS,
     VAD,
     LiveSpeakerTurnSession,
     LiveAttributedTranscriptionSession,
+    type TtsOptions,
 } from '@siteed/sherpa-onnx.rn'
 import * as FileSystem from 'expo-file-system/legacy'
 import { router, type Href } from 'expo-router'
 import { AudioStudioModule, type AudioDataEvent } from '@siteed/audio-studio'
 import { LegacyEventEmitter } from 'expo-modules-core'
-import { Platform } from 'react-native'
+import { LogBox, Platform } from 'react-native'
 import {
     createAgenticHudStore,
     findFiberByTestId,
@@ -47,7 +49,7 @@ import {
 } from './utils/constants'
 import { resolveModelDir } from './utils/fileUtils'
 import { getAsrModelConfigById, getModelConfigById } from './hooks/useModelConfig'
-import { readMonoPcm16Wav } from './utils/wav'
+import { measureWav, readMonoPcm16Wav } from './utils/wav'
 import { initializeLiveTranscriptionDiarizationModels } from './utils/liveTranscriptionDiarization'
 
 // App-variant-aware model base directory.
@@ -70,6 +72,20 @@ function _resolveModelsBase() {
     return `${docDir.replace('file://', '')}models`
 }
 const MODELS_BASE = _resolveModelsBase()
+
+// Every console.error since the app process started. React Native also sends uncaught errors and
+// promise rejections there. Kept on globalThis so a Fast Refresh does not lose or double it.
+const errorLog = globalThis as typeof globalThis & {
+    __AGENTIC_LOGGED_ERRORS__?: string[]
+}
+if (__DEV__ && !errorLog.__AGENTIC_LOGGED_ERRORS__) {
+    const logged: string[] = (errorLog.__AGENTIC_LOGGED_ERRORS__ = [])
+    const consoleError = console.error
+    console.error = (...args: unknown[]) => {
+        logged.push(args.map(String).join(' '))
+        consoleError(...args)
+    }
+}
 
 // State holders updated by AgenticBridgeSync component
 let _routeInfo: { pathname: string; segments: string[] } = {
@@ -1543,6 +1559,33 @@ if (__DEV__) {
             return { ok: true, supported: true }
         },
 
+        /**
+         * Compares everything logged with console.error since the app started with the messages
+         * a recipe caused on purpose. The model folder is written as <models> in both.
+         */
+        checkLoggedErrors: (expected: string[] = []) => {
+            const missing = [...expected]
+            const unexpected = (errorLog.__AGENTIC_LOGGED_ERRORS__ ?? [])
+                .map((message) => message.split(MODELS_BASE).join('<models>'))
+                .filter((message) => {
+                    const index = missing.indexOf(message)
+                    if (index >= 0) missing.splice(index, 1)
+                    return index < 0
+                })
+            return {
+                ok: !unexpected.length && !missing.length,
+                expected: expected.length,
+                unexpected,
+                missing,
+            }
+        },
+
+        /** Closes the error banner. checkLoggedErrors still sees what was logged. */
+        dismissErrorBanner: () => {
+            LogBox.clearAllLogs()
+            return { ok: true }
+        },
+
         getPageState: () => {
             return { route: _routeInfo.pathname, ..._pageState }
         },
@@ -1742,6 +1785,36 @@ if (__DEV__) {
         },
 
         setInputByTestId,
+
+        /** Scrolls the list around testID until that view is at the bottom of the visible part. */
+        scrollToEndOf: (testId: string) => {
+            type Host = { getBoundingClientRect?: () => { top: number; bottom: number } }
+            type Scroller = {
+                scrollTo?: (opts: { y: number; animated: boolean }) => void
+                getNativeScrollRef?: () => Host | null
+                getInnerViewRef?: () => Host | null
+            }
+            type Fiber = {
+                child: Fiber | null
+                return: Fiber | null
+                stateNode: (Scroller & { canonical?: { publicInstance?: Host } }) | null
+            }
+            const anchor = findFiberByTestId(testId) as Fiber | null
+            let host = anchor
+            while (host && !host.stateNode?.canonical) host = host.child
+            let parent = anchor?.return ?? null
+            while (parent && !parent.stateNode?.getInnerViewRef) parent = parent.return
+            const target = host?.stateNode?.canonical?.publicInstance?.getBoundingClientRect?.()
+            const viewport = parent?.stateNode?.getNativeScrollRef?.()?.getBoundingClientRect?.()
+            const content = parent?.stateNode?.getInnerViewRef?.()?.getBoundingClientRect?.()
+            if (!target || !viewport || !content) return { ok: false, testId }
+            const y = Math.max(
+                0,
+                target.bottom - content.top - (viewport.bottom - viewport.top) + 24
+            )
+            parent?.stateNode?.scrollTo?.({ y, animated: false })
+            return { ok: true, testId, y }
+        },
 
         scrollView: (
             options: { testId?: string; offset?: number; animated?: boolean } = {}
@@ -2378,128 +2451,58 @@ if (__DEV__) {
             return { op, status: 'pending' }
         },
 
-        // Test any TTS model by ID using predefined config (modelId → config lookup)
-        testTTSModel: (modelId: string, text = 'Hello from sherpa onnx.') => {
+        // Test any catalog TTS model through the public TTS service:
+        // init → generate → measure the WAV → release. `overrides` replaces
+        // single config or generation options, e.g. to name a missing file.
+        testTTSModel: (
+            modelId: string,
+            text = 'Hello from sherpa onnx.',
+            overrides: {
+                config?: Record<string, unknown>
+                options?: TtsOptions
+            } = {}
+        ) => {
             const op = 'ttsModel'
-            const BASE = MODELS_BASE
-            // Inline configs for all 5 TTS models
-            const CONFIGS: Record<
-                string,
-                {
-                    dir: string
-                    modelType: string
-                    modelFile: string
-                    tokensFile: string
-                    lexiconFile?: string
-                    voicesFile?: string
-                    vocoderFile?: string
-                    dataDir?: string
-                    lang?: string
-                }
-            > = {
-                'vits-icefall-en-low': {
-                    dir: `${BASE}/vits-icefall-en-low`,
-                    modelType: 'vits',
-                    modelFile: 'vits-icefall-en_US-ljspeech-low/model.onnx',
-                    tokensFile: 'vits-icefall-en_US-ljspeech-low/tokens.txt',
-                    lexiconFile: 'lexicon-en-us.txt',
-                },
-                'vits-piper-en-medium': {
-                    dir: `${BASE}/vits-piper-en-medium`,
-                    modelType: 'vits',
-                    modelFile:
-                        'vits-piper-en_US-ljspeech-medium/en_US-ljspeech-medium.onnx',
-                    tokensFile: 'vits-piper-en_US-ljspeech-medium/tokens.txt',
-                    lexiconFile: 'lexicon-en-us.txt',
-                },
-                'vits-piper-en-libritts_r-medium': {
-                    dir: `${BASE}/vits-piper-en-libritts_r-medium`,
-                    modelType: 'vits',
-                    modelFile:
-                        'vits-piper-en_US-libritts_r-medium/en_US-libritts_r-medium.onnx',
-                    tokensFile: 'vits-piper-en_US-libritts_r-medium/tokens.txt',
-                    lexiconFile: 'lexicon-en-us.txt',
-                },
-                'kokoro-en': {
-                    dir: `${BASE}/kokoro-en`,
-                    modelType: 'kokoro',
-                    modelFile: 'kokoro-en-v0_19/model.onnx',
-                    tokensFile: 'kokoro-en-v0_19/tokens.txt',
-                    voicesFile: 'kokoro-en-v0_19/voices.bin',
-                    lexiconFile: 'lexicon-en-us.txt',
-                },
-                'kokoro-multi-lang-v1_1': {
-                    dir: `${BASE}/kokoro-multi-lang-v1_1`,
-                    modelType: 'kokoro',
-                    modelFile: 'model.onnx',
-                    tokensFile: 'tokens.txt',
-                    voicesFile: 'voices.bin',
-                    lexiconFile: 'lexicon-us-en.txt,lexicon-zh.txt',
-                    lang: 'en',
-                },
-                'matcha-icefall-en': {
-                    dir: `${BASE}/matcha-icefall-en`,
-                    modelType: 'matcha',
-                    modelFile:
-                        'matcha-icefall-en_US-ljspeech/model-steps-3.onnx',
-                    tokensFile: 'matcha-icefall-en_US-ljspeech/tokens.txt',
-                    vocoderFile: 'vocos-22khz-univ.onnx',
-                    lexiconFile: 'lexicon-en-us.txt',
-                },
-            }
-            const cfg = CONFIGS[modelId]
-            if (!cfg) {
+            const catalog = getModelConfigById(modelId)
+            const ttsConfig = catalog?.ttsConfig
+            if (!ttsConfig) {
                 _lastAsyncResult = {
                     op,
                     status: 'error',
-                    error: `Unknown modelId: ${modelId}. Valid: ${Object.keys(CONFIGS).join(', ')}`,
+                    error: `No TTS config for modelId: ${modelId}`,
                 }
                 return { op, status: 'error' }
             }
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {
                 const timing: Record<string, number> = {}
+                const modelDir = `${MODELS_BASE}/${modelId}`
                 try {
                     const t0 = Date.now()
-                    const initResult = await SherpaOnnx.initTts({
-                        modelDir: cfg.dir,
-                        ttsModelType: cfg.modelType as
-                            | 'vits'
-                            | 'kokoro'
-                            | 'matcha',
-                        modelFile: cfg.modelFile,
-                        tokensFile: cfg.tokensFile,
-                        lexiconFile: cfg.lexiconFile,
-                        voicesFile: cfg.voicesFile,
-                        vocoderFile: cfg.vocoderFile,
-                        dataDir: cfg.dataDir,
-                        lang: cfg.lang,
-                        numThreads: 1,
-                        debug: false,
-                    })
+                    const initResult = await TTS.initialize({
+                        ...ttsConfig,
+                        modelDir,
+                        ...overrides.config,
+                    } as Parameters<typeof TTS.initialize>[0])
                     timing.initMs = Date.now() - t0
                     if (!initResult.success)
-                        throw new Error(
-                            'initTts failed: ' +
-                            (
-                                initResult as unknown as Record<
-                                    string,
-                                    unknown
-                                >
-                            ).error
-                        )
+                        throw new Error('initTts failed: ' + initResult.error)
 
                     const t1 = Date.now()
-                    const genResult = await SherpaOnnx.generateTts({
-                        text,
-                        speakerId: 0,
-                        speakingRate: 1.0,
-                        playAudio: false,
+                    const genResult = await TTS.generateSpeech(text, {
+                        referenceAudioFile:
+                            catalog.ttsReferenceAudio &&
+                            `${modelDir}/${catalog.ttsReferenceAudio}`,
+                        ...overrides.options,
                     })
                     timing.generateMs = Date.now() - t1
+                    if (!genResult.success || !genResult.filePath)
+                        throw new Error('generateTts failed: ' + genResult.error)
+
+                    const audio = await measureWav(genResult.filePath)
 
                     const t2 = Date.now()
-                    await SherpaOnnx.releaseTts()
+                    const { released } = await TTS.release()
                     timing.releaseMs = Date.now() - t2
 
                     _lastAsyncResult = {
@@ -2508,12 +2511,15 @@ if (__DEV__) {
                         result: {
                             initResult,
                             genResult,
+                            audio,
+                            released: released && !TTS.isInitialized(),
                             timing,
                             modelId,
                             text,
                         },
                     }
                 } catch (e) {
+                    await TTS.release().catch(() => {})
                     _lastAsyncResult = {
                         op,
                         status: 'error',

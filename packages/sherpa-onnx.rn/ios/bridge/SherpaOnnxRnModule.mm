@@ -568,53 +568,15 @@ static dispatch_queue_t ttsSerialQueue(void) {
 }
 
 
-RCT_EXPORT_METHOD(initTts:(JS::NativeSherpaOnnxSpec::SpecInitTtsConfig &)config
+RCT_EXPORT_METHOD(initTts:(NSDictionary *)config
                  resolve:(RCTPromiseResolveBlock)resolve
                  reject:(RCTPromiseRejectBlock)reject)
 {
-    NSString *modelDir = config.modelDir();
-    NSString *ttsModelType = config.ttsModelType();
-    NSString *modelFile = config.modelFile();
-    NSString *tokensFile = config.tokensFile();
-    NSString *acousticModelName = config.acousticModelName();
-    NSString *vocoderFile = config.vocoderFile();
-    NSString *voicesFile = config.voicesFile();
-    NSString *lexiconFile = config.lexiconFile();
-    NSString *dataDir = config.dataDir();
-    NSString *dictDir = config.dictDir();
-    NSString *ruleFsts = config.ruleFsts();
-    NSString *ruleFars = config.ruleFars();
-    auto numThreads = config.numThreads();
-    auto debug = config.debug();
-    auto noiseScale = config.noiseScale();
-    auto noiseScaleW = config.noiseScaleW();
-    auto lengthScale = config.lengthScale();
-    NSString *lang = config.lang();
-
-    NSMutableDictionary *configDict = [NSMutableDictionary dictionary];
-    if (modelDir) [configDict setObject:modelDir forKey:@"modelDir"];
-    if (ttsModelType) [configDict setObject:ttsModelType forKey:@"ttsModelType"];
-    if (modelFile) [configDict setObject:modelFile forKey:@"modelFile"];
-    if (tokensFile) [configDict setObject:tokensFile forKey:@"tokensFile"];
-    if (acousticModelName) [configDict setObject:acousticModelName forKey:@"acousticModelName"];
-    if (vocoderFile) [configDict setObject:vocoderFile forKey:@"vocoderFile"];
-    if (voicesFile) [configDict setObject:voicesFile forKey:@"voicesFile"];
-    if (lexiconFile) [configDict setObject:lexiconFile forKey:@"lexiconFile"];
-    if (dataDir) [configDict setObject:dataDir forKey:@"dataDir"];
-    if (dictDir) [configDict setObject:dictDir forKey:@"dictDir"];
-    if (ruleFsts) [configDict setObject:ruleFsts forKey:@"ruleFsts"];
-    if (ruleFars) [configDict setObject:ruleFars forKey:@"ruleFars"];
-    if (numThreads) [configDict setObject:@(*numThreads) forKey:@"numThreads"];
-    if (debug) [configDict setObject:@(*debug) forKey:@"debug"];
-    if (noiseScale) [configDict setObject:@(*noiseScale) forKey:@"noiseScale"];
-    if (noiseScaleW) [configDict setObject:@(*noiseScaleW) forKey:@"noiseScaleW"];
-    if (lengthScale) [configDict setObject:@(*lengthScale) forKey:@"lengthScale"];
-    if (lang) [configDict setObject:lang forKey:@"lang"];
     RCTLogInfo(@"[SherpaOnnxRnModule.mm] initTts entered.");
     dispatch_async(ttsSerialQueue(), ^{
         @try {
             RCTLogInfo(@"[SherpaOnnxRnModule.mm] Calling Swift ttsHandler.initTts...");
-            NSDictionary *result = [self.ttsHandler initTts:configDict]; // Directly pass the dictionary
+            NSDictionary *result = [self.ttsHandler initTts:config]; // Directly pass the dictionary
             RCTLogInfo(@"[SherpaOnnxRnModule.mm] Swift ttsHandler.initTts returned: %@", result);
             if ([result[@"success"] boolValue]) {
                 resolve(result);
@@ -627,41 +589,13 @@ RCT_EXPORT_METHOD(initTts:(JS::NativeSherpaOnnxSpec::SpecInitTtsConfig &)config
     });
 }
 
-RCT_EXPORT_METHOD(generateTts:(JS::NativeSherpaOnnxSpec::SpecGenerateTtsConfig &)config
+RCT_EXPORT_METHOD(generateTts:(NSDictionary *)config
                    resolve:(RCTPromiseResolveBlock)resolve
                    reject:(RCTPromiseRejectBlock)reject)
 {
-    NSString *text = config.text();
-    double speakerId = config.speakerId();
-    double speakingRate = config.speakingRate();
-    bool playAudio = config.playAudio();
-    NSString *fileNamePrefix = config.fileNamePrefix();
-    auto lengthScale = config.lengthScale();
-    auto noiseScale = config.noiseScale();
-    auto noiseScaleW = config.noiseScaleW();
-    auto phonemeCodepoints = config.phonemeCodepoints();
-
-    NSMutableDictionary *configDict = [NSMutableDictionary dictionary];
-    if (text) [configDict setObject:text forKey:@"text"];
-    [configDict setObject:@(speakerId) forKey:@"speakerId"];
-    [configDict setObject:@(speakingRate) forKey:@"speakingRate"];
-    [configDict setObject:@(playAudio) forKey:@"playAudio"];
-    if (fileNamePrefix) [configDict setObject:fileNamePrefix forKey:@"fileNamePrefix"];
-    if (lengthScale) [configDict setObject:@(*lengthScale) forKey:@"lengthScale"];
-    if (noiseScale) [configDict setObject:@(*noiseScale) forKey:@"noiseScale"];
-    if (noiseScaleW) [configDict setObject:@(*noiseScaleW) forKey:@"noiseScaleW"];
-    if (phonemeCodepoints) {
-        NSMutableArray *sentences = [NSMutableArray array];
-        for (const auto &sentence : *phonemeCodepoints) {
-            NSMutableArray *codepoints = [NSMutableArray array];
-            for (double codepoint : sentence) [codepoints addObject:@(codepoint)];
-            [sentences addObject:codepoints];
-        }
-        [configDict setObject:sentences forKey:@"phonemeCodepoints"];
-    }
     dispatch_async(ttsSerialQueue(), ^{
         @try {
-            NSDictionary *result = [self.ttsHandler generateTts:configDict]; // Directly pass dict
+            NSDictionary *result = [self.ttsHandler generateTts:config]; // Directly pass dict
             if ([result[@"success"] boolValue]) {
                 resolve(result);
             } else {
