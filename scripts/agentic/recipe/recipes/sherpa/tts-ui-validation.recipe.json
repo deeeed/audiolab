@@ -150,8 +150,8 @@
       },
       "press-download": {
         "action": "audiolab.query",
-        "intent": "Press Download on the model card a few seconds from now, when the screenshot tool is about to capture: a small model downloads in under two seconds.",
-        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';if(!A.findFiberByTestId('download-model-'+id))return JSON.stringify({ok:false});var w=globalThis.__ttsDownload={states:[],downloading:false};var t=Date.now();var iv=setInterval(function(){var s=(((A.getState().models||{}).statuses||{})[id]||{}).status||'none';var last=w.states[w.states.length-1];if(!last||last.status!==s)w.states.push({ms:Date.now()-t,status:s});if(s==='downloading')w.downloading=true;if((w.downloading&&s==='downloaded')||Date.now()-t>600000)clearInterval(iv);},50);setTimeout(function(){A.pressTestId('download-model-'+id);},A.platform==='ios'?5600:2700);return JSON.stringify({ok:true});})()",
+        "intent": "Press Download on the model card and let the app note each state it goes through.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';if(!A.findFiberByTestId('download-model-'+id))return JSON.stringify({ok:false});var w=globalThis.__ttsDownload={states:[],downloading:false};var t=Date.now();var iv=setInterval(function(){var s=(((A.getState().models||{}).statuses||{})[id]||{}).status||'none';var last=w.states[w.states.length-1];if(!last||last.status!==s)w.states.push({ms:Date.now()-t,status:s});if(s==='downloading')w.downloading=true;if((w.downloading&&s==='downloaded')||Date.now()-t>600000)clearInterval(iv);},50);A.pressTestId('download-model-'+id);return JSON.stringify({ok:true});})()",
         "assert": {
           "operator": "eq",
           "field": "ok",
@@ -159,13 +159,6 @@
         },
         "poll": true,
         "timeout_ms": 20000,
-        "next": "shot-download"
-      },
-      "shot-download": {
-        "action": "ui.screenshot",
-        "path": "screenshots/tts-ui-download-{{params.modelId}}.png",
-        "label": "Model card while the model downloads or unpacks",
-        "intent": "Show the model card while it downloads or unpacks.",
         "next": "wait-download"
       },
       "wait-download": {
@@ -179,7 +172,7 @@
       },
       "read-download": {
         "action": "audiolab.query",
-        "intent": "The button started a real download.",
+        "intent": "The button started a real download. A small model downloads faster than a screenshot tool starts, so a recording shows it, not a screenshot.",
         "expression": "JSON.stringify(globalThis.__ttsDownload||null)",
         "assert": {
           "operator": "eq",
