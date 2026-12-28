@@ -1,0 +1,360 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice TTS: failures are reported and the app recovers",
+  "description": "Android and iOS. Gives Kitten a model file and a voices file that do not exist, and Pocket no reference audio, a missing one and one that is not audio. Each call must return an error that says what is wrong. Afterwards the same app session must still pass the speech round trip.",
+  "proofTargets": [
+    {
+      "id": "missing-file",
+      "claim": "A missing model file fails with an error that names the file.",
+      "proofMode": "state"
+    },
+    {
+      "id": "reference",
+      "claim": "Pocket without usable reference audio returns an error that says why.",
+      "proofMode": "state"
+    },
+    {
+      "id": "recovers",
+      "claim": "The app still generates intelligible speech after the failures.",
+      "proofMode": "state"
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "download-kitten"
+      },
+      "download-kitten": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "kitten-nano-en"
+        },
+        "intent": "Make sure Kitten is on the device.",
+        "next": "download-pocket"
+      },
+      "download-pocket": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "pocket-en"
+        },
+        "intent": "Make sure Pocket is on the device.",
+        "next": "start-no-model"
+      },
+      "start-no-model": {
+        "action": "audiolab.query",
+        "intent": "A Kitten model file that does not exist.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en','This must fail.',{config:{modelFile:'missing.onnx'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-no-model"
+      },
+      "wait-no-model": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "prove-no-model"
+      },
+      "prove-no-model": {
+        "action": "assert_output",
+        "source": "wait-no-model",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "modelFile 'missing\\.onnx' not found"
+        },
+        "proves": [
+          "missing-file"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "start-no-voices"
+      },
+      "start-no-voices": {
+        "action": "audiolab.query",
+        "intent": "A Kitten voices file that does not exist.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en','This must fail.',{config:{voicesFile:'missing.bin'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-no-voices"
+      },
+      "wait-no-voices": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "prove-no-voices"
+      },
+      "prove-no-voices": {
+        "action": "assert_output",
+        "source": "wait-no-voices",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "voicesFile 'missing\\.bin' not found"
+        },
+        "proves": [
+          "missing-file"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "start-no-reference"
+      },
+      "start-no-reference": {
+        "action": "audiolab.query",
+        "intent": "Pocket without reference audio.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en','This must fail.',{options:{referenceAudioFile:''}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-no-reference"
+      },
+      "wait-no-reference": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "prove-no-reference"
+      },
+      "prove-no-reference": {
+        "action": "assert_output",
+        "source": "wait-no-reference",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "needs referenceAudioFile"
+        },
+        "proves": [
+          "reference"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "start-lost-reference"
+      },
+      "start-lost-reference": {
+        "action": "audiolab.query",
+        "intent": "Pocket with a reference path that does not exist.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en','This must fail.',{options:{referenceAudioFile:'/nowhere/voice.wav'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-lost-reference"
+      },
+      "wait-lost-reference": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "prove-lost-reference"
+      },
+      "prove-lost-reference": {
+        "action": "assert_output",
+        "source": "wait-lost-reference",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "Reference audio file not found: /nowhere/voice\\.wav"
+        },
+        "proves": [
+          "reference"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "start-bad-reference"
+      },
+      "start-bad-reference": {
+        "action": "audiolab.query",
+        "intent": "Pocket with a reference file that is not audio.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en','This must fail.',{options:{referenceAudioFile:((globalThis.__AGENTIC__.getState().models.statuses['pocket-en'].localPath)+'/sherpa-onnx-pocket-tts-int8-2026-01-26/vocab.json')}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-bad-reference"
+      },
+      "wait-bad-reference": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "prove-bad-reference"
+      },
+      "prove-bad-reference": {
+        "action": "assert_output",
+        "source": "wait-bad-reference",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "Could not read reference audio"
+        },
+        "proves": [
+          "reference"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "recover"
+      },
+      "recover": {
+        "action": "call",
+        "ref": "sherpa.tts-speech-roundtrip",
+        "params": {
+          "modelId": "pocket-en"
+        },
+        "intent": "The same app session still generates speech, checked by the round trip.",
+        "next": "read-recover"
+      },
+      "read-recover": {
+        "action": "audiolab.query",
+        "intent": "Read the app state after the failures.",
+        "expression": "JSON.stringify({alive:true,lastOp:globalThis.__AGENTIC__.getLastResult().op,lastStatus:globalThis.__AGENTIC__.getLastResult().status})",
+        "assert": {
+          "operator": "eq",
+          "field": "lastStatus",
+          "value": "success"
+        },
+        "next": "prove-recover"
+      },
+      "prove-recover": {
+        "action": "assert_output",
+        "source": "read-recover",
+        "assert": {
+          "path": "$.lastStatus",
+          "operator": "eq",
+          "value": "success"
+        },
+        "proves": [
+          "recovers"
+        ],
+        "intent": "The round trip after the failures succeeded.",
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}

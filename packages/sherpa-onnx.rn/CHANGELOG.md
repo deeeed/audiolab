@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Kitten TTS on iOS and Android, through `KittenTtsModelConfig`. It needs `lexicon-en-us.txt` next to the model; see the README.
+- Pocket TTS on iOS and Android, through `PocketTtsModelConfig`. It copies the voice in `referenceAudioFile`, a WAV path passed to `generateSpeech()`. `numSteps` and `extra` tune the generation. A missing or unreadable recording returns an error.
+- `generateSpeech()` returns `error` when it fails. Before, it returned only `success: false`.
+
+### Changed
+
+- `TTS.initialize()` accepts `AnyTtsModelConfig`. `TtsModelConfig` and `TtsModelType` are unchanged.
+- A missing TTS file is named in the error on iOS and Android. A missing lexicon on Android stays a warning for VITS, Matcha and Kokoro.
+- iOS finds the model in any subdirectory of `modelDir`, as Android does. Before, it looked only when there was exactly one.
+
 ## [3.0.0] - 2026-12-24
 
 ### Breaking

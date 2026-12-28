@@ -1,0 +1,441 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice TTS screen: download, select, generate, play",
+  "description": "Android and iOS. Drives one catalog model through the app's own screens: download it from the model list if missing, select it on the TTS screen, load it, generate the default text, play the result and release. Buttons are pressed through their onPress handler in the app, so the same recipe runs on a physical iPhone. Pass --param modelId=<catalog id>.",
+  "paramsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "modelId": {
+        "type": "string",
+        "default": "kitten-nano-en"
+      }
+    }
+  },
+  "proofTargets": [
+    {
+      "id": "generated",
+      "claim": "The TTS screen loads the selected model and generates speech with it.",
+      "proofMode": "state"
+    },
+    {
+      "id": "played",
+      "claim": "The generated speech plays to the end from the screen's Play button.",
+      "proofMode": "mixed"
+    },
+    {
+      "id": "restored",
+      "claim": "The run ends on the route it started from."
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "teardown": "restore",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "status"
+      },
+      "status": {
+        "action": "app.status",
+        "intent": "Read the starting route so teardown can restore it.",
+        "next": "reset-stack"
+      },
+      "reset-stack": {
+        "action": "audiolab.query",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;if(!A||!A.canGoBack||!A.goBack){return Promise.resolve({status:'error',error:'bridge missing canGoBack/goBack'});}var n=0;return new Promise(function(resolve){function step(){if(!A.canGoBack()||n>=30){resolve({status:'reset',popped:n,atRoot:!A.canGoBack()});return;}A.goBack();n++;setTimeout(step,300);}step();});})()",
+        "async": true,
+        "timeout_ms": 20000,
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "reset"
+            },
+            {
+              "operator": "eq",
+              "field": "atRoot",
+              "value": true
+            }
+          ]
+        },
+        "intent": "Pop earlier screens so the run starts from the root of the stack.",
+        "next": "open-models"
+      },
+      "open-models": {
+        "action": "ui.navigate",
+        "path": "/models?type=tts",
+        "intent": "Open the model list, filtered to speech models.",
+        "next": "show-available"
+      },
+      "show-available": {
+        "action": "audiolab.query",
+        "intent": "Unfold the available models.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';var s=((A.getState().models||{}).statuses||{})[id];if(!s)return JSON.stringify({ok:false,error:'unknown model '+id});if(s.status==='downloaded')return JSON.stringify({ok:true,downloaded:true});if(!A.findFiberByTestId('download-model-'+id)){A.pressTestId('section-header-available');return JSON.stringify({ok:false});}return JSON.stringify({ok:true,downloaded:false});})()",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "poll_ms": 1500,
+        "timeout_ms": 30000,
+        "next": "choose-download"
+      },
+      "choose-download": {
+        "action": "audiolab.choose",
+        "intent": "Download the model unless it is already on the device.",
+        "rules": [
+          {
+            "operator": "eq",
+            "field": "last.downloaded",
+            "value": true
+          }
+        ],
+        "cases": {
+          "case-0": "open-tts"
+        },
+        "default": "press-download"
+      },
+      "press-download": {
+        "action": "audiolab.query",
+        "intent": "Press Download on the model card.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('download-model-{{params.modelId}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "shot-download"
+      },
+      "shot-download": {
+        "action": "ui.screenshot",
+        "path": "screenshots/tts-ui-download.png",
+        "label": "Model download",
+        "intent": "Show the download running.",
+        "next": "wait-download"
+      },
+      "wait-download": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "{{params.modelId}}"
+        },
+        "intent": "Wait until the model is on the device.",
+        "next": "open-tts"
+      },
+      "open-tts": {
+        "action": "ui.navigate",
+        "path": "/features/tts",
+        "intent": "Open the text-to-speech screen.",
+        "next": "unload"
+      },
+      "unload": {
+        "action": "audiolab.query",
+        "intent": "Release a voice left loaded by an earlier run.",
+        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;var p=A.getPageState();if(!p||!('ttsInitialized' in p))return {ok:false};if(p.ttsInitialized){A.pressTestId('btn-release-tts');return {ok:false};}return {ok:true};})())",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "poll_ms": 1500,
+        "timeout_ms": 30000,
+        "next": "select"
+      },
+      "select": {
+        "action": "audiolab.query",
+        "intent": "Select the model.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('tts-model-{{params.modelId}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-selected"
+      },
+      "wait-selected": {
+        "action": "audiolab.query",
+        "intent": "The screen shows the selected model.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "operator": "eq",
+          "field": "selectedModelId",
+          "value": "{{params.modelId}}"
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "press-init"
+      },
+      "press-init": {
+        "action": "audiolab.query",
+        "intent": "Press Initialize TTS.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-init-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-init"
+      },
+      "wait-init": {
+        "action": "audiolab.query",
+        "intent": "The voice is loaded.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "operator": "eq",
+          "field": "ttsInitialized",
+          "value": true
+        },
+        "fail_when": {
+          "operator": "not_null",
+          "field": "errorMessage"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "prove-init"
+      },
+      "prove-init": {
+        "action": "assert_output",
+        "source": "wait-init",
+        "assert": {
+          "path": "$.ttsInitialized",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "generated"
+        ],
+        "intent": "The screen reports the voice as loaded.",
+        "next": "press-generate"
+      },
+      "press-generate": {
+        "action": "audiolab.query",
+        "intent": "Press Generate Speech.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-generate-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-generated"
+      },
+      "wait-generated": {
+        "action": "audiolab.query",
+        "intent": "Speech was generated from the default text.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "hasResult",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "isLoading",
+              "value": false
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "not_null",
+          "field": "errorMessage"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "prove-generated"
+      },
+      "prove-generated": {
+        "action": "assert_output",
+        "source": "wait-generated",
+        "assert": {
+          "path": "$.hasResult",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "generated"
+        ],
+        "intent": "The screen has generated audio.",
+        "next": "scroll-play"
+      },
+      "scroll-play": {
+        "action": "audiolab.query",
+        "intent": "Bring the play button into view.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.scrollView({testId:'btn-play-tts',offset:4000}))",
+        "assert": {
+          "operator": "not_null",
+          "field": "ok"
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "settle"
+      },
+      "settle": {
+        "action": "wait",
+        "duration_ms": 8000,
+        "intent": "Let the automatic playback end, so the next check sees only the Play button.",
+        "next": "press-play"
+      },
+      "press-play": {
+        "action": "audiolab.query",
+        "intent": "Press Play Generated Audio.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-play-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-playing"
+      },
+      "wait-playing": {
+        "action": "audiolab.query",
+        "intent": "The audio is playing.",
+        "expression": "JSON.stringify((function(){var f=globalThis.__AGENTIC__.findFiberByTestId('btn-play-tts');var s=f&&f.memoizedProps.accessibilityState;return {playing:!!(s&&s.selected)};})())",
+        "assert": {
+          "operator": "eq",
+          "field": "playing",
+          "value": true
+        },
+        "poll": true,
+        "poll_ms": 250,
+        "timeout_ms": 10000,
+        "next": "prove-playing"
+      },
+      "prove-playing": {
+        "action": "assert_output",
+        "source": "wait-playing",
+        "assert": {
+          "path": "$.playing",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "played"
+        ],
+        "intent": "The player reports that it is playing.",
+        "next": "shot-playing"
+      },
+      "shot-playing": {
+        "action": "ui.screenshot",
+        "path": "screenshots/tts-ui-playing.png",
+        "covers": [
+          "played"
+        ],
+        "label": "Generated speech playing",
+        "intent": "Show the generated speech playing.",
+        "next": "wait-played"
+      },
+      "wait-played": {
+        "action": "audiolab.query",
+        "intent": "The audio plays to the end.",
+        "expression": "JSON.stringify((function(){var f=globalThis.__AGENTIC__.findFiberByTestId('btn-play-tts');var s=f&&f.memoizedProps.accessibilityState;return {playing:!!(s&&s.selected)};})())",
+        "assert": {
+          "operator": "eq",
+          "field": "playing",
+          "value": false
+        },
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 30000,
+        "next": "prove-played"
+      },
+      "prove-played": {
+        "action": "assert_output",
+        "source": "wait-played",
+        "assert": {
+          "path": "$.playing",
+          "operator": "eq",
+          "value": false
+        },
+        "proves": [
+          "played"
+        ],
+        "intent": "Playback finished.",
+        "next": "press-release"
+      },
+      "press-release": {
+        "action": "audiolab.query",
+        "intent": "Press Release.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-release-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-release"
+      },
+      "wait-release": {
+        "action": "audiolab.query",
+        "intent": "The voice is released.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "operator": "eq",
+          "field": "ttsInitialized",
+          "value": false
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      },
+      "restore": {
+        "action": "ui.navigate",
+        "path": "{{outputs.status.pathname}}",
+        "intent": "Return to the starting route.",
+        "next": "observe-restored"
+      },
+      "observe-restored": {
+        "action": "app.status",
+        "intent": "Read the route after restoring it.",
+        "next": "assert-restored"
+      },
+      "assert-restored": {
+        "action": "assert_output",
+        "source": "observe-restored",
+        "assert": {
+          "path": "$.pathname",
+          "operator": "eq",
+          "value": "{{outputs.status.pathname}}"
+        },
+        "proves": [
+          "restored"
+        ],
+        "intent": "The starting route is restored.",
+        "next": "cleanup-done"
+      },
+      "cleanup-done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}
