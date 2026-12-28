@@ -134,7 +134,7 @@
       },
       "shot-download": {
         "action": "ui.screenshot",
-        "path": "screenshots/tts-ui-download.png",
+        "path": "screenshots/tts-ui-download-{{params.modelId}}.png",
         "label": "Model download",
         "intent": "Show the download running.",
         "next": "wait-download"
@@ -325,7 +325,7 @@
       },
       "shot-playing": {
         "action": "ui.screenshot",
-        "path": "screenshots/tts-ui-playing.png",
+        "path": "screenshots/tts-ui-playing-{{params.modelId}}.png",
         "covers": [
           "played"
         ],
