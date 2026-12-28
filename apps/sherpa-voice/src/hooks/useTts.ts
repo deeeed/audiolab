@@ -1,8 +1,8 @@
 import type {
+    AnyTtsModelConfig,
     ModelProvider,
     TtsGenerateResult,
     TtsInitResult,
-    TtsModelConfig,
 } from '@siteed/sherpa-onnx.rn'
 import { TTS } from '@siteed/sherpa-onnx.rn'
 import * as FileSystem from 'expo-file-system/legacy'
@@ -45,7 +45,7 @@ export function useTts() {
     const [autoPlay, setAutoPlay] = useState(true)
 
     const { downloadedModels } = useTtsModels()
-    const { ttsConfig, localPath, isDownloaded } = useTtsModelWithConfig({
+    const { config, ttsConfig, localPath, isDownloaded } = useTtsModelWithConfig({
         modelId: selectedModelId,
     })
 
@@ -77,7 +77,7 @@ export function useTts() {
         if (ttsConfig) {
             setNumThreads(ttsConfig.numThreads ?? DEFAULT_NUM_THREADS)
             setDebugMode(ttsConfig.debug ?? false)
-            setProvider(ttsConfig.provider ?? 'cpu')
+            setProvider(('provider' in ttsConfig && ttsConfig.provider) || 'cpu')
             setSpeakerId(0)
             setSpeakingRate(1.0)
         }
@@ -132,20 +132,24 @@ export function useTts() {
 
         try {
             const cleanLocalPath = localPath.replace('file://', '')
-            logger.info(`Initializing TTS model: ${selectedModelId}, type: ${ttsConfig.ttsModelType || 'vits'}, dir: ${cleanLocalPath}`)
+            logger.info(`Initializing TTS model: ${selectedModelId}, type: ${ttsConfig.ttsModelType}, dir: ${cleanLocalPath}`)
 
-            const modelConfig: TtsModelConfig = {
+            const common = {
                 modelDir: cleanLocalPath,
-                ttsModelType: ttsConfig.ttsModelType || 'vits',
-                modelFile: ttsConfig.modelFile || '',
-                tokensFile: ttsConfig.tokensFile || '',
-                ...ttsConfig,
                 numThreads,
                 debug: debugMode,
-                provider,
-                modelBaseUrl: getWebModelBaseUrl('tts'),
-                onProgress: makeWebProgressHandler(setStatusMessage),
             }
+            const modelConfig: AnyTtsModelConfig =
+                ttsConfig.ttsModelType === 'kitten' ||
+                ttsConfig.ttsModelType === 'pocket'
+                    ? { ...ttsConfig, ...common }
+                    : {
+                          ...ttsConfig,
+                          ...common,
+                          provider,
+                          modelBaseUrl: getWebModelBaseUrl('tts'),
+                          onProgress: makeWebProgressHandler(setStatusMessage),
+                      }
 
             const result = await TTS.initialize(modelConfig)
             setInitResult(result)
@@ -189,6 +193,9 @@ export function useTts() {
                 speakerId,
                 speakingRate,
                 playAudio: autoPlay,
+                referenceAudioFile:
+                    config?.ttsReferenceAudio &&
+                    `${localPath}/${config.ttsReferenceAudio}`,
             })
 
             if (result.success || result.filePath) {
@@ -220,8 +227,8 @@ export function useTts() {
                     setStatusMessage('Speech played successfully!')
                 }
             } else {
-                logger.error('TTS generation failed: no filePath and success=false')
-                setErrorMessage('TTS generation failed')
+                logger.error(`TTS generation failed: ${result.error}`)
+                setErrorMessage(`TTS generation failed: ${result.error}`)
             }
         } catch (error) {
             logger.error(`TTS generation error: ${(error as Error).message}`)

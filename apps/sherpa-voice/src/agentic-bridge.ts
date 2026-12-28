@@ -2392,7 +2392,8 @@ if (__DEV__) {
             } = {}
         ) => {
             const op = 'ttsModel'
-            const ttsConfig = getModelConfigById(modelId)?.ttsConfig
+            const catalog = getModelConfigById(modelId)
+            const ttsConfig = catalog?.ttsConfig
             if (!ttsConfig) {
                 _lastAsyncResult = {
                     op,
@@ -2404,11 +2405,12 @@ if (__DEV__) {
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {
                 const timing: Record<string, number> = {}
+                const modelDir = `${MODELS_BASE}/${modelId}`
                 try {
                     const t0 = Date.now()
                     const initResult = await TTS.initialize({
                         ...ttsConfig,
-                        modelDir: `${MODELS_BASE}/${modelId}`,
+                        modelDir,
                         ...overrides.config,
                     } as Parameters<typeof TTS.initialize>[0])
                     timing.initMs = Date.now() - t0
@@ -2416,10 +2418,15 @@ if (__DEV__) {
                         throw new Error('initTts failed: ' + initResult.error)
 
                     const t1 = Date.now()
-                    const genResult = await TTS.generateSpeech(text, overrides.options)
+                    const genResult = await TTS.generateSpeech(text, {
+                        referenceAudioFile:
+                            catalog.ttsReferenceAudio &&
+                            `${modelDir}/${catalog.ttsReferenceAudio}`,
+                        ...overrides.options,
+                    })
                     timing.generateMs = Date.now() - t1
                     if (!genResult.success || !genResult.filePath)
-                        throw new Error('generateTts failed: ' + JSON.stringify(genResult))
+                        throw new Error('generateTts failed: ' + genResult.error)
 
                     const audio = await measureWav(genResult.filePath)
 

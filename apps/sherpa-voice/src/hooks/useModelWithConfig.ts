@@ -1,9 +1,9 @@
-import type { AsrModelConfig, AudioTaggingModelConfig, KWSModelConfig, LanguageIdModelConfig, PunctuationModelConfig, SpeakerIdModelConfig, TtsModelConfig, VadModelConfig } from '@siteed/sherpa-onnx.rn';
+import type { AsrModelConfig, AudioTaggingModelConfig, KWSModelConfig, LanguageIdModelConfig, PunctuationModelConfig, SpeakerIdModelConfig, VadModelConfig } from '@siteed/sherpa-onnx.rn';
 import { useMemo } from 'react';
 import { useModelManagement } from '../contexts/ModelManagement';
 import type { ModelState } from '../contexts/ModelManagement/types';
 import type { ModelMetadata, ModelType } from '../utils/models';
-import { useAsrModelConfig, useAudioTaggingModelConfig, useKwsModelConfig, useLanguageIdModelConfig, useModelConfig, usePunctuationModelConfig, useSpeakerIdModelConfig, useTtsModelConfig, useVadModelConfig } from './useModelConfig';
+import { useAsrModelConfig, useAudioTaggingModelConfig, useKwsModelConfig, useLanguageIdModelConfig, useModelConfig, usePunctuationModelConfig, useSpeakerIdModelConfig, useTtsModelConfig, useVadModelConfig, type TtsCatalogConfig } from './useModelConfig';
 
 interface UseModelWithConfigProps {
   modelId: string | null;
@@ -105,7 +105,7 @@ export function useSpeakerIdModels(): UseModelsResult {
 }
 
 interface UseTtsModelWithConfigResult extends UseModelWithConfigResult {
-  ttsConfig?: Partial<TtsModelConfig>;
+  ttsConfig?: TtsCatalogConfig;
 }
 
 /**

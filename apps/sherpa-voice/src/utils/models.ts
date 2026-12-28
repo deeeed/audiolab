@@ -60,6 +60,17 @@ const LEXICON_EN_US: DependencyMetadata = {
   description: 'Word-to-phoneme lexicon (required for English TTS since sherpa-onnx v2.0)',
 };
 
+// Pocket clones the voice in this clip. Voice 0a67 of kyutai/tts-voices, donated
+// by a volunteer under CC0.
+const REFERENCE_VOICE: DependencyMetadata = {
+  id: 'reference-voice',
+  name: 'Reference voice (CC0)',
+  type: 'audio',
+  url: 'https://huggingface.co/kyutai/tts-voices/resolve/323332d33f997de8394f24a193e1a76df720e01a/voice-donations/0a67.wav',
+  size: 480044,
+  description: 'Recording whose voice Pocket copies (10 s)',
+};
+
 export const AVAILABLE_MODELS: ModelMetadata[] = [
   // ASR Models
   {
@@ -301,6 +312,34 @@ export const AVAILABLE_MODELS: ModelMetadata[] = [
           'Universal 22kHz vocoder for Matcha TTS models (required for speech generation)',
       },
     ],
+  },
+
+  {
+    id: 'kitten-nano-en',
+    name: 'Kitten Nano v0.8 (English, 8 speakers)',
+    description:
+      'Very small English model (int8) with 8 voices, 24 kHz output. Apache-2.0.',
+    type: 'tts',
+    platforms: ['android', 'ios'],
+    size: 31220690,
+    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2',
+    version: '0.8',
+    language: 'en',
+    dependencies: [LEXICON_EN_US],
+  },
+
+  {
+    id: 'pocket-en',
+    name: 'Pocket TTS (English, voice cloning)',
+    description:
+      'Speaks in the voice of a short recording (int8), 24 kHz output. CC BY 4.0, by Kyutai. Only clone a voice with its owner\'s consent.',
+    type: 'tts',
+    platforms: ['android', 'ios'],
+    size: 98337865,
+    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2',
+    version: '2026-01-26',
+    language: 'en',
+    dependencies: [REFERENCE_VOICE],
   },
 
   // VAD Models
