@@ -5,7 +5,7 @@ postRunDebrief: true
 
 # Audiolab fix-bug
 
-- [ ] Reproduce the bug in the selected app and retain baseline evidence.
+- [ ] Reproduce the bug in the selected app and retain baseline evidence. Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}` for the baseline run too.
 - [ ] Fix its cause with the smallest change.
 - [ ] Run the same proof after the fix and validate its artifact package. Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}`. The proof this task claims is the after-fix attempt selected in `artifacts/latest-valid-recipe-run.json`. To publish baseline captures, declare them as before evidence in the optional `artifacts/evidence-manifest.json`.
 - [ ] Write artifacts/pr-description.md with the cause, evidence and validation.

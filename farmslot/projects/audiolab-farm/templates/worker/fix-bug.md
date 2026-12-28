@@ -106,7 +106,7 @@ Signal shape:
 
 ### Reproduce
 
-- [ ] **7. Reproduce the bug before changing code** — use the app-local agentic commands to reach the affected route or flow.
+- [ ] **7. Reproduce the bug before changing code** — use the app-local agentic commands to reach the affected route or flow. Follow "Clean Start and Error Loop" in `{{recipe_quality_path}}` for the baseline run too.
 - [ ] **8. If the bug affects a user-visible or stateful flow, write `"$TASK_ARTIFACT_DIR/recipe.json"` before code changes.**
 
 

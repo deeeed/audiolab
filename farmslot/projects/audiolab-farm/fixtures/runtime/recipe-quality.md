@@ -28,7 +28,9 @@ After every run, passed or failed:
    - **Planned by a failure test:** list its exact message in the recipe. Dismiss the banner only after checking that message.
    - **There before this change:** show it on the base branch and report it. Do not fix it silently. Run the base check outside the task, so it cannot replace the selected proof in `artifacts/latest-valid-recipe-run.json`.
 4. After a fix, start again from a clean launch, in a new artifacts folder such as `recipe-runs/final-2`. The runner rejects a folder that already holds an attempt, and the failed one stays as evidence. Repeat until no unexplained error is left.
-5. Claim a run as proof only if it passed this check too. The runner selects any run whose steps passed, so if the selected one failed your check, rerun it or mark the proof unverified in the report.
+5. Claim a run as proof only if it also passed this check: its captures are clean as in step 2, every other error is sorted, and none comes from this change or the recipe. The runner selects any run whose steps passed, so a run that fails this check stays selected until a clean run replaces it. Rerun until one does. If you cannot get a clean run and the task needs proof, do not complete it: write the errors, their causes and the capture paths in `artifacts/report.md`, then run `mark blocked` with the reason. In QA or review, an error caused by the change is your result, not a blocker: report it as a finding and finish the task.
+
+For a baseline run that reproduces a bug, use the same clean start and open every capture. The errors of that bug are the evidence: record them and do not fix them before the baseline is saved.
 
 Never hide errors with `LogBox.ignoreLogs`, by disabling LogBox, or by cropping or retaking a screenshot. List every error and its cause in the report.
 
