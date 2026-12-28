@@ -71,6 +71,8 @@ android/src/main/kotlin/net/siteed/sherpaonnx/handlers/PrefillPolicy.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/PunctuationHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/SpeakerIdHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsHandler.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsModelFiles.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsModels.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/VadHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/ArchiveUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AssetUtils.kt
@@ -78,6 +80,7 @@ android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioExtractor.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioUtils.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/PrefillPolicyTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsHandlerWiringTest.kt
+android/src/test/java/net/siteed/sherpaonnx/handlers/TtsModelFilesTest.kt
 android/src/test/resources/README.md
 app.plugin.js
 build-all.sh
@@ -118,6 +121,8 @@ ios/handlers/SherpaOnnxPunctuationHandler.swift
 ios/handlers/SherpaOnnxSpeakerIdHandler.swift
 ios/handlers/SherpaOnnxTtsHandler.swift
 ios/handlers/SherpaOnnxVADHandler.swift
+ios/handlers/TtsModelFiles.swift
+ios/handlers/TtsModels.swift
 ios/native/SherpaOnnx.swift
 ios/native/SherpaOnnxClasses.swift
 ios/sherpa-onnx-rn.swift
