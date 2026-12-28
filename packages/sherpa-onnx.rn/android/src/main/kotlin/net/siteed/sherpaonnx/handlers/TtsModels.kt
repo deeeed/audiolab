@@ -1,0 +1,68 @@
+package net.siteed.sherpaonnx.handlers
+
+import android.util.Log
+import com.facebook.react.bridge.ReadableMap
+import com.k2fsa.sherpa.onnx.*
+import net.siteed.sherpaonnx.utils.AssetUtils
+
+/**
+ * Turns the JS config into the engine config. To add a model, write its builder and add it
+ * to [build]; [TtsModelFiles] does the file lookup and names whatever is missing.
+ */
+internal object TtsModels {
+    private const val TAG = "SherpaOnnxTTS"
+
+    private val DEFAULT_NAMES = mapOf("modelFile" to "model.onnx", "tokensFile" to "tokens.txt")
+
+    fun build(config: ReadableMap): OfflineTtsModelConfig {
+        val modelDir = AssetUtils.cleanFilePath(config.getString("modelDir").orEmpty())
+        fun files(anchorKey: String = "modelFile") =
+            TtsModelFiles(modelDir, anchorKey) { config.getString(it) ?: DEFAULT_NAMES[it] }
+
+        val model = when (val type = config.getString("ttsModelType") ?: "vits") {
+            "vits" -> vits(files())
+            "matcha" -> matcha(files())
+            "kokoro" -> kokoro(files(), config.getString("lang").orEmpty())
+            else -> throw Exception("Unsupported model type: $type")
+        }
+        model.numThreads = if (config.hasKey("numThreads")) config.getInt("numThreads") else 1
+        model.debug = config.hasKey("debug") && config.getBoolean("debug")
+        return model
+    }
+
+    private fun vits(files: TtsModelFiles) = OfflineTtsModelConfig(
+        vits = OfflineTtsVitsModelConfig(
+            model = files.required("modelFile"),
+            tokens = files.required("tokensFile"),
+            lexicon = files.optional("lexiconFile", ::ignoreMissingLexicon),
+            dataDir = files.directory("dataDir"),
+        )
+    )
+
+    private fun matcha(files: TtsModelFiles) = OfflineTtsModelConfig(
+        matcha = OfflineTtsMatchaModelConfig(
+            acousticModel = files.required("modelFile"),
+            // Some models have a built-in vocoder. voicesFile is the old name of vocoderFile.
+            vocoder = files.optional(if (files.has("vocoderFile")) "vocoderFile" else "voicesFile"),
+            tokens = files.required("tokensFile"),
+            lexicon = files.optional("lexiconFile", ::ignoreMissingLexicon),
+            dataDir = files.directory("dataDir"),
+        )
+    )
+
+    private fun kokoro(files: TtsModelFiles, lang: String) = OfflineTtsModelConfig(
+        kokoro = OfflineTtsKokoroModelConfig(
+            model = files.required("modelFile"),
+            voices = files.required("voicesFile"),
+            tokens = files.required("tokensFile"),
+            lexicon = files.optional("lexiconFile", ::ignoreMissingLexicon),
+            lang = lang,
+            dataDir = files.directory("dataDir"),
+        )
+    )
+
+    /** These models can still speak phonemeCodepoints, so a missing lexicon stays a warning. */
+    private fun ignoreMissingLexicon(path: String) {
+        Log.w(TAG, "Lexicon file not found, ignoring: $path")
+    }
+}

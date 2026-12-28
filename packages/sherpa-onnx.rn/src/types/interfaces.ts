@@ -156,6 +156,12 @@ export interface TtsModelConfig {
 }
 
 /**
+ * Every config TTS.initialize() accepts. TtsModelConfig stays limited to vits,
+ * matcha and kokoro; each newer model has its own type, chosen by ttsModelType.
+ */
+export type AnyTtsModelConfig = TtsModelConfig;
+
+/**
  * Result of TTS initialization
  */
 export interface TtsInitResult {
@@ -267,6 +273,8 @@ export interface TtsGenerateResult {
   success: boolean;
   /** The path to the generated audio file */
   filePath?: string;
+  /** Why generation failed, when success is false */
+  error?: string;
 }
 
 /**
@@ -1745,6 +1753,8 @@ export interface NativeSherpaOnnxInterface {
   getSystemInfo(): Promise<import('./api').SystemInfo>;
 
   // TTS methods
+  // The TtsModelConfig overload comes last so Parameters<> still resolves to it.
+  initTts(config: AnyTtsModelConfig): Promise<TtsInitResult>;
   initTts(config: TtsModelConfig): Promise<TtsInitResult>;
   generateTts(config: TtsGenerateConfig): Promise<TtsGenerateResult>;
   stopTts(): Promise<{ stopped: boolean; message?: string }>;

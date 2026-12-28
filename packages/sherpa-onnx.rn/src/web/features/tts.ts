@@ -5,7 +5,7 @@ import type {
   TtsGenerateConfig,
   TtsGenerateResult,
   TtsInitResult,
-  TtsModelConfig,
+  AnyTtsModelConfig,
 } from '../../types/interfaces';
 import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
 
@@ -15,13 +15,14 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
     public ttsSampleRate = 0;
     public ttsNumSpeakers = 0;
 
-    async initTts(config: TtsModelConfig): Promise<TtsInitResult> {
+    async initTts(config: AnyTtsModelConfig): Promise<TtsInitResult> {
       try {
-        const type = config.ttsModelType || 'vits';
         // The WASM glue builds an engine config for VITS only; its matcha and
         // kokoro branches are empty, so createOfflineTts would crash on them.
-        if (type !== 'vits') {
-          throw new Error(`Web TTS supports VITS models only, not ${type}`);
+        if (config.ttsModelType && config.ttsModelType !== 'vits') {
+          throw new Error(
+            `Web TTS supports VITS models only, not ${config.ttsModelType}`
+          );
         }
 
         await loadCombinedWasm();
@@ -30,7 +31,7 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
         const numThreads = 1; // WASM is single-threaded
 
         console.log(
-          `[TTS] Loading ${type} model (threads=${numThreads}, debug=${debug})...`
+          `[TTS] Loading vits model (threads=${numThreads}, debug=${debug})...`
         );
         // Web-only: config.modelDir is set to '/wasm/tts' by ModelManagement
         // (createWebTtsModelState in constants.ts), pointing to model files
@@ -48,7 +49,7 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
         try {
           loadedModel = await withDownloadProgress(config.onProgress, () =>
             window.SherpaOnnx.TTS.loadModel({
-              type,
+              type: 'vits',
               model,
               tokens,
               lexicon,

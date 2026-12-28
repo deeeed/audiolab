@@ -1,6 +1,7 @@
 import type {
   TestOnnxIntegrationResult,
   ValidateResult,
+  AnyTtsModelConfig,
   TtsModelConfig,
   TtsInitResult,
   TtsGenerateConfig,
@@ -177,6 +178,8 @@ export interface ApiInterface {
   getSystemInfo(): Promise<SystemInfo>;
 
   // TTS methods
+  // The TtsModelConfig overload comes last so Parameters<> still resolves to it.
+  initTts(config: AnyTtsModelConfig): Promise<TtsInitResult>;
   initTts(config: TtsModelConfig): Promise<TtsInitResult>;
   generateTts(config: TtsGenerateConfig): Promise<TtsGenerateResult>;
   stopTts(): Promise<{ stopped: boolean; message?: string }>;
