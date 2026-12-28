@@ -1,16 +1,14 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa voice: download a catalog model if missing",
-  "description": "Starts the download of one catalog model through the app's model manager and waits until it is on the device. Does nothing when the model is already downloaded.",
+  "description": "Starts the download of one catalog model through the app's model manager and waits until it is on the device. Does not start a second download when one is running or the model is already there.",
   "paramsSchema": {
     "type": "object",
     "additionalProperties": false,
-    "required": [
-      "modelId"
-    ],
     "properties": {
       "modelId": {
-        "type": "string"
+        "type": "string",
+        "default": "vits-piper-en-medium"
       }
     }
   },
@@ -21,7 +19,7 @@
         "action": "audiolab.query",
         "async": true,
         "intent": "Download {{params.modelId}} unless it is already on the device.",
-        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';var s=((A.getState().models||{}).statuses||{})[id];if(!s)return Promise.resolve({status:'unknown-model'});if(s.status==='downloaded')return Promise.resolve({status:'started',already:true});A.downloadModel(id);return new Promise(function(r){setTimeout(function(){r({status:'started'});},1500);});})()",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';var st=function(){return (((A.getState().models||{}).statuses||{})[id]||{}).status;};if(['downloaded','downloading','extracting'].indexOf(st())>=0)return Promise.resolve({status:'started',already:true});A.downloadModel(id);return new Promise(function(r){setTimeout(function(){r({status:st()?'started':'unknown-model'});},1500);});})()",
         "assert": {
           "operator": "eq",
           "field": "status",

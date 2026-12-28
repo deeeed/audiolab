@@ -80,7 +80,7 @@
       "show-available": {
         "action": "audiolab.query",
         "intent": "Unfold the available models.",
-        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';var s=((A.getState().models||{}).statuses||{})[id];if(!s)return JSON.stringify({ok:false,error:'unknown model '+id});if(s.status==='downloaded')return JSON.stringify({ok:true,downloaded:true});if(!A.findFiberByTestId('download-model-'+id)){A.pressTestId('section-header-available');return JSON.stringify({ok:false});}return JSON.stringify({ok:true,downloaded:false});})()",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var id='{{params.modelId}}';var s=((A.getState().models||{}).statuses||{})[id]||{};if(s.status==='downloaded')return JSON.stringify({ok:true,downloaded:true});if(!A.findFiberByTestId('download-model-'+id)){A.pressTestId('section-header-available');return JSON.stringify({ok:false});}return JSON.stringify({ok:true,downloaded:false});})()",
         "assert": {
           "operator": "eq",
           "field": "ok",
@@ -104,7 +104,20 @@
         "cases": {
           "case-0": "open-tts"
         },
-        "default": "press-download"
+        "default": "scroll-card"
+      },
+      "scroll-card": {
+        "action": "audiolab.query",
+        "intent": "Scroll to the end of the list, where the new models are.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.scrollView({testId:'download-model-{{params.modelId}}',offset:4000}))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "press-download"
       },
       "press-download": {
         "action": "audiolab.query",
@@ -300,43 +313,14 @@
       },
       "press-play": {
         "action": "audiolab.query",
-        "intent": "Press Play Generated Audio.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-play-tts'))",
+        "intent": "Press Play Generated Audio and let the app note when playback starts and ends.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var btn=function(){var f=A.findFiberByTestId('btn-play-tts');while(f&&!(f.memoizedProps&&f.memoizedProps.onPress))f=f.child;return f&&f.memoizedProps;};var b=btn();if(!b)return JSON.stringify({ok:false});var w=globalThis.__ttsPlayback={playing:false,finished:false,playedMs:0};var t=Date.now();b.onPress();var iv=setInterval(function(){var p=btn();var on=!!(p&&p.accessibilityState&&p.accessibilityState.selected);var now=Date.now();if(on&&!w.playing){w.playing=true;t=now;}if(!on&&w.playing){w.finished=true;w.playedMs=now-t;}if(w.finished||now-t>60000)clearInterval(iv);},100);return JSON.stringify({ok:true});})()",
         "assert": {
           "operator": "eq",
           "field": "ok",
           "value": true
         },
-        "poll": true,
         "timeout_ms": 20000,
-        "next": "wait-playing"
-      },
-      "wait-playing": {
-        "action": "audiolab.query",
-        "intent": "The audio is playing.",
-        "expression": "JSON.stringify((function(){var f=globalThis.__AGENTIC__.findFiberByTestId('btn-play-tts');var s=f&&f.memoizedProps.accessibilityState;return {playing:!!(s&&s.selected)};})())",
-        "assert": {
-          "operator": "eq",
-          "field": "playing",
-          "value": true
-        },
-        "poll": true,
-        "poll_ms": 250,
-        "timeout_ms": 10000,
-        "next": "prove-playing"
-      },
-      "prove-playing": {
-        "action": "assert_output",
-        "source": "wait-playing",
-        "assert": {
-          "path": "$.playing",
-          "operator": "eq",
-          "value": true
-        },
-        "proves": [
-          "played"
-        ],
-        "intent": "The player reports that it is playing.",
         "next": "shot-playing"
       },
       "shot-playing": {
@@ -345,36 +329,36 @@
         "covers": [
           "played"
         ],
-        "label": "Generated speech playing",
-        "intent": "Show the generated speech playing.",
+        "label": "Generated speech after pressing Play",
+        "intent": "Show the screen after pressing Play.",
         "next": "wait-played"
       },
       "wait-played": {
         "action": "audiolab.query",
         "intent": "The audio plays to the end.",
-        "expression": "JSON.stringify((function(){var f=globalThis.__AGENTIC__.findFiberByTestId('btn-play-tts');var s=f&&f.memoizedProps.accessibilityState;return {playing:!!(s&&s.selected)};})())",
+        "expression": "JSON.stringify(globalThis.__ttsPlayback||null)",
         "assert": {
           "operator": "eq",
-          "field": "playing",
-          "value": false
+          "field": "finished",
+          "value": true
         },
         "poll": true,
-        "poll_ms": 500,
-        "timeout_ms": 30000,
+        "poll_ms": 1000,
+        "timeout_ms": 40000,
         "next": "prove-played"
       },
       "prove-played": {
         "action": "assert_output",
         "source": "wait-played",
         "assert": {
-          "path": "$.playing",
-          "operator": "eq",
-          "value": false
+          "path": "$.playedMs",
+          "operator": "gt",
+          "value": 1000
         },
         "proves": [
           "played"
         ],
-        "intent": "Playback finished.",
+        "intent": "The player ran for more than a second, then finished.",
         "next": "press-release"
       },
       "press-release": {
