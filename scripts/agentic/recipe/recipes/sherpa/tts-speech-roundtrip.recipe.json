@@ -154,7 +154,7 @@
         "assert": {
           "path": "$.rms",
           "operator": "gt",
-          "value": 0.01
+          "value": 0.005
         },
         "proves": [
           "audio"

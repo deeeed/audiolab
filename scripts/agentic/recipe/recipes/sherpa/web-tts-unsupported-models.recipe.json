@@ -1,0 +1,139 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice web TTS: Kitten and Pocket are refused with a clear error",
+  "description": "Web only. Loads Kitten and Pocket through the public TTS service and checks that each returns \"Web TTS supports VITS models only, not <type>\".",
+  "proofTargets": [
+    {
+      "id": "refused",
+      "claim": "Web refuses Kitten and Pocket with an error that says web supports VITS only.",
+      "proofMode": "state"
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "start-kitten"
+      },
+      "start-kitten": {
+        "action": "audiolab.query",
+        "intent": "Load kitten on web.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-kitten"
+      },
+      "wait-kitten": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "next": "prove-kitten"
+      },
+      "prove-kitten": {
+        "action": "assert_output",
+        "source": "wait-kitten",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "Web TTS supports VITS models only, not kitten"
+        },
+        "proves": [
+          "refused"
+        ],
+        "intent": "The error names the model and what web supports.",
+        "next": "start-pocket"
+      },
+      "start-pocket": {
+        "action": "audiolab.query",
+        "intent": "Load pocket on web.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait-pocket"
+      },
+      "wait-pocket": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 60000,
+        "next": "prove-pocket"
+      },
+      "prove-pocket": {
+        "action": "assert_output",
+        "source": "wait-pocket",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "Web TTS supports VITS models only, not pocket"
+        },
+        "proves": [
+          "refused"
+        ],
+        "intent": "The error names the model and what web supports.",
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}
