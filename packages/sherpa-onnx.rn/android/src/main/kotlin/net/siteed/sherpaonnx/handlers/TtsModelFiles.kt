@@ -29,11 +29,14 @@ internal class TtsModelFiles(
     /** Path of a file the model cannot run without. */
     fun required(key: String): String = existing(key, requiredName(key))
 
+    /** Path of a file, or "" when the config has none. A named file that is missing is an error. */
+    fun optional(key: String): String = if (has(key)) required(key) else ""
+
     /**
-     * Path of a file, or paths of a comma-separated list, or "" when the config has none.
+     * Paths of the files in a comma-separated list, or "" when the config has none.
      * A named file that is missing is an error unless [onMissing] handles it.
      */
-    fun optional(key: String, onMissing: ((path: String) -> Unit)? = null): String {
+    fun optionalList(key: String, onMissing: ((path: String) -> Unit)? = null): String {
         if (!has(key)) return ""
         val names = nameOf(key)!!.split(",").map { it.trim() }
         if (onMissing == null) return names.joinToString(",") { existing(key, it) }

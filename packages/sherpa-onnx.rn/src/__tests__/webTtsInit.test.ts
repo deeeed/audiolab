@@ -1,3 +1,4 @@
+import { playAudioSamples } from '../web/audioUtils';
 import { TtsMixin } from '../web/features/tts';
 import type { AnyTtsModelConfig, TtsModelConfig } from '../types/interfaces';
 
@@ -26,7 +27,11 @@ function memfs(files: Record<string, string>) {
 }
 
 function installSherpa(files: Record<string, string>, loadError?: Error) {
-  const engine = { sampleRate: 22050, numSpeakers: 1 };
+  const engine = {
+    sampleRate: 22050,
+    numSpeakers: 1,
+    generate: () => ({ samples: [0], sampleRate: 22050 }),
+  };
   const TTS = {
     loadModel: loadError
       ? jest.fn().mockRejectedValue(loadError)
@@ -153,5 +158,25 @@ describe('web initTts', () => {
       error: `Web TTS supports VITS models only, not ${unsupported.ttsModelType}`,
     });
     expect(TTS.loadModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('web generateTts', () => {
+  const speak = { text: 'Hello', speakerId: 0, speakingRate: 1, playAudio: true };
+
+  it('says why playback was refused', async () => {
+    installSherpa({ model: '/m/model.onnx', tokens: '/m/tokens.txt' });
+    jest.mocked(playAudioSamples).mockRejectedValueOnce(new Error('play() was blocked'));
+    const tts = new Tts();
+    await tts.initTts(config());
+
+    expect(await tts.generateTts(speak)).toEqual({ success: false, error: 'play() was blocked' });
+  });
+
+  it('says when no model is loaded', async () => {
+    expect(await new Tts().generateTts(speak)).toEqual({
+      success: false,
+      error: 'TTS not initialized',
+    });
   });
 });

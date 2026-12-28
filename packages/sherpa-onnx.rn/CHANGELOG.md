@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Kitten TTS on iOS and Android, through `KittenTtsModelConfig`. It needs `lexicon-en-us.txt` next to the model; see the README.
-- Pocket TTS on iOS and Android, through `PocketTtsModelConfig`. It copies the voice in `referenceAudioFile`, a WAV path passed to `generateSpeech()`. `numSteps` and `extra` tune the generation. A missing or unreadable recording returns an error.
+- Pocket TTS on iOS and Android, through `PocketTtsModelConfig`. It copies the voice in `referenceAudioFile`, a WAV path passed to `generateSpeech()`. `numSteps` and `extra` tune the generation. A missing or unreadable recording returns an error, and so does a `numSteps` that is not a whole number of at least 1.
 - `generateSpeech()` returns `error` when it fails. Before, it returned only `success: false`.
 
 ### Changed

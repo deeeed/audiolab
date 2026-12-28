@@ -108,7 +108,7 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
 
     async generateTts(config: TtsGenerateConfig): Promise<TtsGenerateResult> {
       if (!this.tts) {
-        return { success: false };
+        return { success: false, error: 'TTS not initialized' };
       }
       try {
         const audio = this.tts.generate({
@@ -130,7 +130,10 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
         return result;
       } catch (error) {
         console.error('[TTS] generateTts failed:', error);
-        return { success: false };
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
       }
     }
 

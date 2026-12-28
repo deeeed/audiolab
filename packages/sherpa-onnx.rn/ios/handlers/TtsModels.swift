@@ -26,7 +26,7 @@ enum TtsModels {
     private static func vits(_ files: TtsModelFiles, _ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
         sherpaOnnxOfflineTtsModelConfig(vits: sherpaOnnxOfflineTtsVitsModelConfig(
             model: try files.required("modelFile"),
-            lexicon: try files.optional("lexiconFile"),
+            lexicon: try files.optionalList("lexiconFile"),
             tokens: try files.required("tokensFile"),
             dataDir: files.directory("dataDir"),
             noiseScale: float(config, "noiseScale") ?? 0.667,
@@ -40,7 +40,7 @@ enum TtsModels {
             acousticModel: try files.required("modelFile"),
             // Some models have a built-in vocoder. voicesFile is the old name of vocoderFile.
             vocoder: try files.optional(files.has("vocoderFile") ? "vocoderFile" : "voicesFile"),
-            lexicon: try files.optional("lexiconFile"),
+            lexicon: try files.optionalList("lexiconFile"),
             tokens: try files.required("tokensFile"),
             dataDir: files.directory("dataDir"),
             noiseScale: float(config, "noiseScale") ?? 0.667,
@@ -55,7 +55,7 @@ enum TtsModels {
             tokens: try files.required("tokensFile"),
             dataDir: files.directory("dataDir"),
             lengthScale: float(config, "lengthScale") ?? 1.0,
-            lexicon: try files.optional("lexiconFile")
+            lexicon: try files.optionalList("lexiconFile")
         ))
     }
 
@@ -64,7 +64,7 @@ enum TtsModels {
             model: try files.required("modelFile"),
             voices: try files.required("voicesFile"),
             tokens: try files.required("tokensFile"),
-            lexicon: try files.optional("lexiconFile")
+            lexicon: try files.optionalList("lexiconFile")
         ))
     }
 

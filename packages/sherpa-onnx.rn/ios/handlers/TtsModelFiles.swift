@@ -37,9 +37,12 @@ struct TtsModelFiles {
         try existing(key, Self.requiredName(config, key))
     }
 
-    /// Path of a file, or paths of a comma-separated list, or "" when the config has none.
+    /// Path of a file, or "" when the config has none. A named file that is missing is an error.
+    func optional(_ key: String) throws -> String { has(key) ? try required(key) : "" }
+
+    /// Paths of the files in a comma-separated list, or "" when the config has none.
     /// A named file that is missing is an error.
-    func optional(_ key: String) throws -> String {
+    func optionalList(_ key: String) throws -> String {
         guard let names = Self.name(config, key) else { return "" }
         return try names.split(separator: ",")
             .map { try existing(key, $0.trimmingCharacters(in: .whitespaces)) }

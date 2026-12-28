@@ -144,7 +144,13 @@ import CSherpaOnnx
             // Generate speech
             var options = SherpaOnnxGenerationConfigSwift(
                 speed: speakingRate, sid: speakerId, phonemeCodepoints: phonemeCodepoints)
-            if let numSteps = config["numSteps"] as? NSNumber { options.numSteps = numSteps.intValue }
+            if let numSteps = config["numSteps"] as? NSNumber {
+                // The engine takes a 32-bit step count. A JS number can be a fraction or out of range.
+                guard let steps = Int32(exactly: numSteps.doubleValue), steps >= 1 else {
+                    throw TtsConfigError("numSteps must be a whole number from 1 to \(Int32.max)")
+                }
+                options.numSteps = Int(steps)
+            }
             if let extra = config["extra"] as? [String: String] { options.extra = extra }
             if needsReferenceAudio {
                 (options.referenceAudio, options.referenceSampleRate) =

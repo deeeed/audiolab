@@ -5,6 +5,15 @@ import com.facebook.react.bridge.ReadableMap
 import com.k2fsa.sherpa.onnx.*
 import net.siteed.sherpaonnx.utils.AssetUtils
 
+/** The engine takes a 32-bit step count. A JS number can be a fraction or out of range. */
+internal fun checkedNumSteps(value: Double): Int {
+    val steps = value.toInt()
+    require(steps >= 1 && steps.toDouble() == value) {
+        "numSteps must be a whole number from 1 to ${Int.MAX_VALUE}"
+    }
+    return steps
+}
+
 /**
  * Turns the JS config into the engine config. To add a model, write its builder and add it
  * to [build]; [TtsModelFiles] does the file lookup and names whatever is missing.
@@ -39,7 +48,7 @@ internal object TtsModels {
         vits = OfflineTtsVitsModelConfig(
             model = files.required("modelFile"),
             tokens = files.required("tokensFile"),
-            lexicon = files.optional("lexiconFile", ::ignoreMissingLexicon),
+            lexicon = files.optionalList("lexiconFile", ::ignoreMissingLexicon),
             dataDir = files.directory("dataDir"),
         )
     )
@@ -50,7 +59,7 @@ internal object TtsModels {
             // Some models have a built-in vocoder. voicesFile is the old name of vocoderFile.
             vocoder = files.optional(if (files.has("vocoderFile")) "vocoderFile" else "voicesFile"),
             tokens = files.required("tokensFile"),
-            lexicon = files.optional("lexiconFile", ::ignoreMissingLexicon),
+            lexicon = files.optionalList("lexiconFile", ::ignoreMissingLexicon),
             dataDir = files.directory("dataDir"),
         )
     )
@@ -60,7 +69,7 @@ internal object TtsModels {
             model = files.required("modelFile"),
             voices = files.required("voicesFile"),
             tokens = files.required("tokensFile"),
-            lexicon = files.optional("lexiconFile", ::ignoreMissingLexicon),
+            lexicon = files.optionalList("lexiconFile", ::ignoreMissingLexicon),
             lang = lang,
             dataDir = files.directory("dataDir"),
         )
@@ -71,7 +80,7 @@ internal object TtsModels {
             model = files.required("modelFile"),
             voices = files.required("voicesFile"),
             tokens = files.required("tokensFile"),
-            lexicon = files.optional("lexiconFile"),
+            lexicon = files.optionalList("lexiconFile"),
         )
     )
 

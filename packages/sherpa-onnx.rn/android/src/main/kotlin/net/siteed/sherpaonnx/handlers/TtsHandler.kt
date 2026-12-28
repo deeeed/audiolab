@@ -223,7 +223,14 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
             phonemeCodepoints = phonemeCodepoints,
             extra = config.getMap("extra")?.toHashMap()?.mapValues { it.value.toString() }
         )
-        if (config.hasKey("numSteps")) generationConfig.numSteps = config.getInt("numSteps")
+        if (config.hasKey("numSteps")) {
+            try {
+                generationConfig.numSteps = checkedNumSteps(config.getDouble("numSteps"))
+            } catch (e: IllegalArgumentException) {
+                promise.reject("ERR_INVALID_NUM_STEPS", e.message)
+                return
+            }
+        }
         val referenceAudioFile = config.getString("referenceAudioFile")
         
         // Extract with validation and proper defaults

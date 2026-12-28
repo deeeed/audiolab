@@ -49,13 +49,34 @@ class TtsModelFilesTest {
         touch("model.onnx")
         val us = touch("us.txt")
         val zh = touch("zh.txt")
-        assertEquals("", files("modelFile" to "model.onnx").optional("lexiconFile"))
-        assertEquals("$us,$zh", files("modelFile" to "model.onnx", "lexiconFile" to "us.txt, zh.txt").optional("lexiconFile"))
+        assertEquals("", files("modelFile" to "model.onnx").optionalList("lexiconFile"))
+        assertEquals("$us,$zh", files("modelFile" to "model.onnx", "lexiconFile" to "us.txt, zh.txt").optionalList("lexiconFile"))
 
         val partial = files("modelFile" to "model.onnx", "lexiconFile" to "us.txt,gone.txt")
-        assertThrows(Exception::class.java) { partial.optional("lexiconFile") }
+        assertThrows(Exception::class.java) { partial.optionalList("lexiconFile") }
         val ignored = mutableListOf<String>()
-        assertEquals(us, partial.optional("lexiconFile") { ignored += it })
+        assertEquals(us, partial.optionalList("lexiconFile") { ignored += it })
         assertEquals(listOf(File(folder.root, "gone.txt").absolutePath), ignored)
+    }
+
+    @Test fun keepsACommaInASingleFileName() {
+        touch("model.onnx")
+        val vocoder = touch("vocos,22khz.onnx")
+        val found = files("modelFile" to "model.onnx", "vocoderFile" to "vocos,22khz.onnx")
+        assertEquals(vocoder, found.optional("vocoderFile"))
+        assertEquals("", found.optional("voicesFile"))
+
+        val missing = files("modelFile" to "model.onnx", "vocoderFile" to "gone,22khz.onnx")
+        val error = assertThrows(Exception::class.java) { missing.optional("vocoderFile") }
+        assertTrue(error.message!!, error.message!!.startsWith("vocoderFile 'gone,22khz.onnx' not found in"))
+    }
+
+    @Test fun acceptsOnlyWholeStepCountsTheEngineCanHold() {
+        assertEquals(1, checkedNumSteps(1.0))
+        assertEquals(Int.MAX_VALUE, checkedNumSteps(2147483647.0))
+        for (bad in listOf(0.0, -1.0, 2.5, 2147483648.0, 1e12, Double.NaN, Double.POSITIVE_INFINITY)) {
+            val error = assertThrows(IllegalArgumentException::class.java) { checkedNumSteps(bad) }
+            assertEquals("numSteps must be a whole number from 1 to 2147483647", error.message)
+        }
     }
 }
