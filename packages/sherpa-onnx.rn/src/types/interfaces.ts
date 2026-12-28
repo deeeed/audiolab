@@ -155,11 +155,37 @@ export interface TtsModelConfig {
   onProgress?: (info: ModelDownloadProgress) => void;
 }
 
+/** Fields every per-model TTS config shares. File names are relative to modelDir. */
+interface TtsModelConfigBase {
+  /** Directory containing the model files, or one parent directory above them. */
+  modelDir: string;
+  /** Number of threads to use. Default: 1 */
+  numThreads?: number;
+  /** Enable the engine's debug logs. Default: false */
+  debug?: boolean;
+}
+
+/** Kitten TTS (iOS and Android). */
+export interface KittenTtsModelConfig extends TtsModelConfigBase {
+  ttsModelType: 'kitten';
+  /** e.g. model.int8.onnx */
+  modelFile: string;
+  /** e.g. voices.bin */
+  voicesFile: string;
+  /** e.g. tokens.txt */
+  tokensFile: string;
+  /**
+   * Lexicon file name, or a comma-separated list. The model archive does not
+   * include one. Without it only phonemeCodepoints input produces audio.
+   */
+  lexiconFile?: string;
+}
+
 /**
  * Every config TTS.initialize() accepts. TtsModelConfig stays limited to vits,
  * matcha and kokoro; each newer model has its own type, chosen by ttsModelType.
  */
-export type AnyTtsModelConfig = TtsModelConfig;
+export type AnyTtsModelConfig = TtsModelConfig | KittenTtsModelConfig;
 
 /**
  * Result of TTS initialization

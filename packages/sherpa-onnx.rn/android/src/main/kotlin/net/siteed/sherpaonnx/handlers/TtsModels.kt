@@ -23,6 +23,7 @@ internal object TtsModels {
             "vits" -> vits(files())
             "matcha" -> matcha(files())
             "kokoro" -> kokoro(files(), config.getString("lang").orEmpty())
+            "kitten" -> kitten(files())
             else -> throw Exception("Unsupported model type: $type")
         }
         model.numThreads = if (config.hasKey("numThreads")) config.getInt("numThreads") else 1
@@ -61,7 +62,16 @@ internal object TtsModels {
         )
     )
 
-    /** These models can still speak phonemeCodepoints, so a missing lexicon stays a warning. */
+    private fun kitten(files: TtsModelFiles) = OfflineTtsModelConfig(
+        kitten = OfflineTtsKittenModelConfig(
+            model = files.required("modelFile"),
+            voices = files.required("voicesFile"),
+            tokens = files.required("tokensFile"),
+            lexicon = files.optional("lexiconFile"),
+        )
+    )
+
+    /** vits, matcha and kokoro can still speak phonemeCodepoints, so a missing lexicon stays a warning. */
     private fun ignoreMissingLexicon(path: String) {
         Log.w(TAG, "Lexicon file not found, ignoring: $path")
     }

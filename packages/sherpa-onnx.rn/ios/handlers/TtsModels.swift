@@ -11,6 +11,7 @@ enum TtsModels {
         case "vits": model = try vits(TtsModelFiles(config: config), config)
         case "matcha": model = try matcha(TtsModelFiles(config: config), config)
         case "kokoro": model = try kokoro(TtsModelFiles(config: config), config)
+        case "kitten": model = try kitten(TtsModelFiles(config: config))
         default: throw TtsConfigError("Unsupported model type: \(type)")
         }
         model.num_threads = (config["numThreads"] as? NSNumber)?.int32Value ?? 1
@@ -50,6 +51,15 @@ enum TtsModels {
             tokens: try files.required("tokensFile"),
             dataDir: files.directory("dataDir"),
             lengthScale: float(config, "lengthScale") ?? 1.0,
+            lexicon: try files.optional("lexiconFile")
+        ))
+    }
+
+    private static func kitten(_ files: TtsModelFiles) throws -> SherpaOnnxOfflineTtsModelConfig {
+        sherpaOnnxOfflineTtsModelConfig(kitten: sherpaOnnxOfflineTtsKittenModelConfig(
+            model: try files.required("modelFile"),
+            voices: try files.required("voicesFile"),
+            tokens: try files.required("tokensFile"),
             lexicon: try files.optional("lexiconFile")
         ))
     }

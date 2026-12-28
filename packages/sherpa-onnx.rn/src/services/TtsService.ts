@@ -9,7 +9,7 @@ import type {
 import { cleanFilePath } from '../utils/fileUtils';
 
 /** vits, matcha and kokoro share one config; newer models have their own. */
-function isTtsModelConfig(config: AnyTtsModelConfig): boolean {
+function isTtsModelConfig(config: AnyTtsModelConfig): config is TtsModelConfig {
   return ['vits', 'matcha', 'kokoro'].includes(config.ttsModelType);
 }
 
