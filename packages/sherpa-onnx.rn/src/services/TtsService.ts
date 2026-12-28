@@ -218,6 +218,15 @@ export class TtsService {
         noiseScale: options.noiseScale,
         noiseScaleW: options.noiseScaleW,
         phonemeCodepoints: options.phonemeCodepoints,
+        referenceAudioFile:
+          options.referenceAudioFile &&
+          cleanFilePath(options.referenceAudioFile),
+        numSteps: options.numSteps,
+        extra:
+          options.extra &&
+          Object.fromEntries(
+            Object.entries(options.extra).map(([k, v]) => [k, String(v)])
+          ),
       });
 
       return result;

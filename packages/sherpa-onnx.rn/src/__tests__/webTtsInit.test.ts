@@ -1,5 +1,5 @@
 import { TtsMixin } from '../web/features/tts';
-import type { TtsModelConfig } from '../types/interfaces';
+import type { AnyTtsModelConfig, TtsModelConfig } from '../types/interfaces';
 
 jest.mock('../web/wasmLoader', () => ({
   loadCombinedWasm: jest.fn().mockResolvedValue(undefined),
@@ -123,16 +123,34 @@ describe('web initTts', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects model types the web engine cannot build', async () => {
+  it.each<AnyTtsModelConfig>([
+    config({ ttsModelType: 'kokoro', lexiconFile: 'lexicon-us-en.txt' }),
+    {
+      ttsModelType: 'kitten',
+      modelDir: '/m',
+      modelFile: 'model.int8.onnx',
+      voicesFile: 'voices.bin',
+      tokensFile: 'tokens.txt',
+    },
+    {
+      ttsModelType: 'pocket',
+      modelDir: '/m',
+      lmFlowFile: 'lm_flow.int8.onnx',
+      lmMainFile: 'lm_main.int8.onnx',
+      encoderFile: 'encoder.onnx',
+      decoderFile: 'decoder.int8.onnx',
+      textConditionerFile: 'text_conditioner.onnx',
+      vocabFile: 'vocab.json',
+      tokenScoresFile: 'token_scores.json',
+    },
+  ])('rejects $ttsModelType, which the web engine cannot build', async (unsupported) => {
     const { TTS } = installSherpa({});
 
-    const result = await new Tts().initTts(
-      config({ ttsModelType: 'kokoro', lexiconFile: 'lexicon-us-en.txt' })
-    );
+    const result = await new Tts().initTts(unsupported);
 
     expect(result).toMatchObject({
       success: false,
-      error: 'Web TTS supports VITS models only, not kokoro',
+      error: `Web TTS supports VITS models only, not ${unsupported.ttsModelType}`,
     });
     expect(TTS.loadModel).not.toHaveBeenCalled();
   });

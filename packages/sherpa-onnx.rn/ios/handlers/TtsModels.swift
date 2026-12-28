@@ -4,6 +4,9 @@ import CSherpaOnnx
 /// Turns the JS config into the engine config. To add a model, write its builder and add it
 /// to `build`; TtsModelFiles does the file lookup and names whatever is missing.
 enum TtsModels {
+    /// Models that copy the voice in referenceAudioFile and cannot speak without it.
+    static let needsReferenceAudio: Set<String> = ["pocket"]
+
     static func build(_ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
         let type = config["ttsModelType"] as? String ?? "vits"
         var model: SherpaOnnxOfflineTtsModelConfig
@@ -12,6 +15,7 @@ enum TtsModels {
         case "matcha": model = try matcha(TtsModelFiles(config: config), config)
         case "kokoro": model = try kokoro(TtsModelFiles(config: config), config)
         case "kitten": model = try kitten(TtsModelFiles(config: config))
+        case "pocket": model = try pocket(TtsModelFiles(config: config, anchorKey: "lmMainFile"))
         default: throw TtsConfigError("Unsupported model type: \(type)")
         }
         model.num_threads = (config["numThreads"] as? NSNumber)?.int32Value ?? 1
@@ -61,6 +65,18 @@ enum TtsModels {
             voices: try files.required("voicesFile"),
             tokens: try files.required("tokensFile"),
             lexicon: try files.optional("lexiconFile")
+        ))
+    }
+
+    private static func pocket(_ files: TtsModelFiles) throws -> SherpaOnnxOfflineTtsModelConfig {
+        sherpaOnnxOfflineTtsModelConfig(pocket: sherpaOnnxOfflineTtsPocketModelConfig(
+            lmFlow: try files.required("lmFlowFile"),
+            lmMain: try files.required("lmMainFile"),
+            encoder: try files.required("encoderFile"),
+            decoder: try files.required("decoderFile"),
+            textConditioner: try files.required("textConditionerFile"),
+            vocabJson: try files.required("vocabFile"),
+            tokenScoresJson: try files.required("tokenScoresFile")
         ))
     }
 

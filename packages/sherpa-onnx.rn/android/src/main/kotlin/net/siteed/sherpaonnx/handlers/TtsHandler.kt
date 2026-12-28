@@ -90,6 +90,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
     }
     private var audioTrack: AudioTrack? = null
     private var ttsModelConfig: OfflineTtsModelConfig? = null
+    private var needsReferenceAudio = false
     private var currentSampleRate: Int = 22050 // Default to 22050 Hz (common for speech)
     
     companion object {
@@ -119,6 +120,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 Log.i(TAG, "Initializing TTS with config: ${modelConfig.toHashMap()}")
                 
                 val ttsModelConfig = TtsModels.build(modelConfig)
+                needsReferenceAudio = modelConfig.getString("ttsModelType") in TtsModels.NEEDS_REFERENCE_AUDIO
 
                 // Create main TTS config
                 val ttsConfig = OfflineTtsConfig()
@@ -173,6 +175,24 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         }
     }
     
+    /** Decodes the voice to clone, or says why it cannot be used. */
+    private fun readReferenceAudio(path: String?): WaveData {
+        if (path.isNullOrEmpty()) {
+            throw Exception("This model needs referenceAudioFile, the path to a WAV file with the voice to clone")
+        }
+        val file = File(AssetUtils.cleanFilePath(path))
+        if (!file.isFile) throw Exception("Reference audio file not found: $file")
+        val wave = try {
+            WaveReader.readWave(file.path)
+        } catch (e: Exception) {
+            null
+        }
+        if (wave == null || wave.samples.isEmpty()) {
+            throw Exception("Could not read reference audio, expected a PCM or float WAV file: $file")
+        }
+        return wave
+    }
+
     /**
      * Generate speech from text using a config map
      */
@@ -200,8 +220,11 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         val generationConfig = GenerationConfig(
             sid = speakerId,
             speed = speakingRate,
-            phonemeCodepoints = phonemeCodepoints
+            phonemeCodepoints = phonemeCodepoints,
+            extra = config.getMap("extra")?.toHashMap()?.mapValues { it.value.toString() }
         )
+        if (config.hasKey("numSteps")) generationConfig.numSteps = config.getInt("numSteps")
+        val referenceAudioFile = config.getString("referenceAudioFile")
         
         // Extract with validation and proper defaults
         val lengthScale = if (config.hasKey("lengthScale")) {
@@ -270,6 +293,12 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     // Cancelled while queued. Reject rather than resolve: nothing was
                     // produced, and reporting success here is the bug this guards.
                     throw Exception("TTS generation was cancelled before it started")
+                }
+
+                if (needsReferenceAudio) {
+                    val reference = readReferenceAudio(referenceAudioFile)
+                    generationConfig.referenceAudio = reference.samples
+                    generationConfig.referenceSampleRate = reference.sampleRate
                 }
 
                 isGenerating = true

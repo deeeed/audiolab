@@ -14,6 +14,9 @@ internal object TtsModels {
 
     private val DEFAULT_NAMES = mapOf("modelFile" to "model.onnx", "tokensFile" to "tokens.txt")
 
+    /** Models that copy the voice in referenceAudioFile and cannot speak without it. */
+    val NEEDS_REFERENCE_AUDIO = setOf("pocket")
+
     fun build(config: ReadableMap): OfflineTtsModelConfig {
         val modelDir = AssetUtils.cleanFilePath(config.getString("modelDir").orEmpty())
         fun files(anchorKey: String = "modelFile") =
@@ -24,6 +27,7 @@ internal object TtsModels {
             "matcha" -> matcha(files())
             "kokoro" -> kokoro(files(), config.getString("lang").orEmpty())
             "kitten" -> kitten(files())
+            "pocket" -> pocket(files(anchorKey = "lmMainFile"))
             else -> throw Exception("Unsupported model type: $type")
         }
         model.numThreads = if (config.hasKey("numThreads")) config.getInt("numThreads") else 1
@@ -68,6 +72,18 @@ internal object TtsModels {
             voices = files.required("voicesFile"),
             tokens = files.required("tokensFile"),
             lexicon = files.optional("lexiconFile"),
+        )
+    )
+
+    private fun pocket(files: TtsModelFiles) = OfflineTtsModelConfig(
+        pocket = OfflineTtsPocketModelConfig(
+            lmFlow = files.required("lmFlowFile"),
+            lmMain = files.required("lmMainFile"),
+            encoder = files.required("encoderFile"),
+            decoder = files.required("decoderFile"),
+            textConditioner = files.required("textConditionerFile"),
+            vocabJson = files.required("vocabFile"),
+            tokenScoresJson = files.required("tokenScoresFile"),
         )
     )
 

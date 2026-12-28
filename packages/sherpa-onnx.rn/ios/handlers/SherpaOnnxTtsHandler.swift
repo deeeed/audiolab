@@ -16,6 +16,7 @@ import CSherpaOnnx
 @objc public class SherpaOnnxTtsHandler: NSObject {
     private var tts: OpaquePointer?
     private var isInitialized: Bool = false
+    private var needsReferenceAudio = false
     private var sampleRate: Int = 16000
     private var audioPlayer: AVAudioPlayer?
     private var isGenerating: Bool = false
@@ -47,6 +48,8 @@ import CSherpaOnnx
         do {
             // Create the final TTS config for the C API
             var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: try TtsModels.build(config))
+
+            needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
 
             // Log and Create TTS instance
             NSLog("--> Calling SherpaOnnxCreateOfflineTts...")
@@ -139,8 +142,15 @@ import CSherpaOnnx
             NSLog("Generating TTS for text: '\(text)' with speakerId: \(speakerId), speed: \(speakingRate)")
             
             // Generate speech
-            let generationConfig = SherpaOnnxGenerationConfigC(SherpaOnnxGenerationConfigSwift(
-                speed: speakingRate, sid: speakerId, phonemeCodepoints: phonemeCodepoints))
+            var options = SherpaOnnxGenerationConfigSwift(
+                speed: speakingRate, sid: speakerId, phonemeCodepoints: phonemeCodepoints)
+            if let numSteps = config["numSteps"] as? NSNumber { options.numSteps = numSteps.intValue }
+            if let extra = config["extra"] as? [String: String] { options.extra = extra }
+            if needsReferenceAudio {
+                (options.referenceAudio, options.referenceSampleRate) =
+                    try readReferenceAudio(config["referenceAudioFile"] as? String)
+            }
+            let generationConfig = SherpaOnnxGenerationConfigC(options)
             let result = withUnsafePointer(to: &generationConfig.cConfig) { configPtr in
                 SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
             }
@@ -240,6 +250,23 @@ import CSherpaOnnx
     
     // MARK: - Private Helper Methods
     
+    /// Decodes the voice to clone, or says why it cannot be used.
+    private func readReferenceAudio(_ path: String?) throws -> ([Float], Int) {
+        guard let path, !path.isEmpty else {
+            throw TtsConfigError("This model needs referenceAudioFile, the path to a WAV file with the voice to clone")
+        }
+        guard FileManager.default.fileExists(atPath: path) else {
+            throw TtsConfigError("Reference audio file not found: \(path)")
+        }
+        let wave = SherpaOnnxReadWave(path)
+        defer { SherpaOnnxFreeWave(wave) }
+        guard let wave, let samples = wave.pointee.samples, wave.pointee.num_samples > 0 else {
+            throw TtsConfigError("Could not read reference audio, expected a PCM or float WAV file: \(path)")
+        }
+        return (Array(UnsafeBufferPointer(start: samples, count: Int(wave.pointee.num_samples))),
+                Int(wave.pointee.sample_rate))
+    }
+
     /**
      * Release TTS resources
      */

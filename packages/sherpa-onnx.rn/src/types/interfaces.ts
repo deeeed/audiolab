@@ -182,10 +182,35 @@ export interface KittenTtsModelConfig extends TtsModelConfigBase {
 }
 
 /**
+ * Pocket TTS (iOS and Android). It clones the voice in a short recording, so
+ * every generateSpeech() call needs referenceAudioFile.
+ */
+export interface PocketTtsModelConfig extends TtsModelConfigBase {
+  ttsModelType: 'pocket';
+  /** e.g. lm_flow.int8.onnx */
+  lmFlowFile: string;
+  /** e.g. lm_main.int8.onnx */
+  lmMainFile: string;
+  /** e.g. encoder.onnx */
+  encoderFile: string;
+  /** e.g. decoder.int8.onnx */
+  decoderFile: string;
+  /** e.g. text_conditioner.onnx */
+  textConditionerFile: string;
+  /** e.g. vocab.json */
+  vocabFile: string;
+  /** e.g. token_scores.json */
+  tokenScoresFile: string;
+}
+
+/**
  * Every config TTS.initialize() accepts. TtsModelConfig stays limited to vits,
  * matcha and kokoro; each newer model has its own type, chosen by ttsModelType.
  */
-export type AnyTtsModelConfig = TtsModelConfig | KittenTtsModelConfig;
+export type AnyTtsModelConfig =
+  | TtsModelConfig
+  | KittenTtsModelConfig
+  | PocketTtsModelConfig;
 
 /**
  * Result of TTS initialization
@@ -237,6 +262,12 @@ export interface TtsGenerateConfig {
    * When set it is used in place of `text` (sherpa-onnx v2.0+).
    */
   phonemeCodepoints?: number[][];
+  /** Path to the WAV file whose voice is cloned (Pocket) */
+  referenceAudioFile?: string;
+  /** Number of flow-matching steps (Pocket) */
+  numSteps?: number;
+  /** Model-specific engine options */
+  extra?: Record<string, string>;
 }
 
 /**
@@ -289,6 +320,24 @@ export interface TtsOptions {
    * external tool.
    */
   phonemeCodepoints?: number[][];
+
+  /**
+   * Path to a mono WAV file (8, 16 or 32-bit PCM, or 32-bit float) with the
+   * voice to clone. Required by Pocket, ignored by the other models.
+   */
+  referenceAudioFile?: string;
+
+  /**
+   * Number of flow-matching steps (Pocket only, default: 5). Fewer is faster.
+   */
+  numSteps?: number;
+
+  /**
+   * Model-specific options passed to sherpa-onnx as they are. Pocket reads
+   * temperature, seed, max_frames, frames_after_eos, chunk_size,
+   * max_reference_audio_len, max_char_in_sentence and min_char_in_sentence.
+   */
+  extra?: Record<string, string | number>;
 }
 
 /**
