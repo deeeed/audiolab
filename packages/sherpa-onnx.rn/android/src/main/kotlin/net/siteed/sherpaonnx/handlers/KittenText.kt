@@ -151,7 +151,7 @@ internal class KittenText(lexicon: String) {
         val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
         val tokens = IntArray(words.size) { i ->
             val exact = if (words[i].isEmpty()) 0 else phonemes(words[i])
-            if (exact > 0) exact else words[i].split('-').sumOf { phonemes(it) }
+            if (exact > 0) exact else words[i].split('-').sumOf { phonemes(it).toLong() }.coerceAtMost(MAX_TOKENS * 2L).toInt()
         }
         var next = 0
         for (start in words.indices) {

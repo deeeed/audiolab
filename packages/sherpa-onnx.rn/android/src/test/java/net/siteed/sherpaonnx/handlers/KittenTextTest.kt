@@ -141,6 +141,7 @@ class KittenTextTest {
         val kitten = KittenText(folder.newFile().apply { writeText("x || ${"h ".repeat(60_000)}\none || h\n") }.path)
         assertTrue(kitten.split(List(9_000) { "one" }.joinToString(" ")).size > 1)
         assertThrows(IllegalArgumentException::class.java) { kitten.split("x") }
+        assertThrows(IllegalArgumentException::class.java) { kitten.split("x-".repeat(2_100_000)) }
     }
 
     @Test fun `vertical tabs and form feeds become spaces`() {

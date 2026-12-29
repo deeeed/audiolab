@@ -122,7 +122,8 @@ import CSherpaOnnx
             let playAudio = config["playAudio"] as? Bool ?? true
             let fileNamePrefix = config["fileNamePrefix"] as? String
             // Pre-phonemized input (sherpa-onnx v2.0+); when present it replaces `text`.
-            let phonemeCodepoints = (config["phonemeCodepoints"] as? [[NSNumber]])?.map { $0.map { $0.int32Value } } ?? []
+            // The engine skips an empty sentence, and with only those it would speak the text.
+            let phonemeCodepoints = (config["phonemeCodepoints"] as? [[NSNumber]])?.map { $0.map { $0.int32Value } }.filter { !$0.isEmpty } ?? []
             
             // Apply custom parameters if provided
             if config["lengthScale"] as? NSNumber != nil { // Use _ to ignore the value
