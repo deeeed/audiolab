@@ -10,4 +10,6 @@ platforms: [web, mobile, ios, android]
 - [ ] Write artifacts/report.md with the result.
 - [ ] Changed-file CI [DETERMINISTIC: ci.local_check] - call this step through `./mark N`; the engine runs the frozen command. Read failures and fix them; do not launch validation commands.
 
-When every row is done, finish with `./mark complete --mark-last`. Append `--no-review` only when there were no conflicts, or every conflict was trivial (lockfile, version bumps, generated files).
+## Completion
+
+When every row is done, finish with `./mark complete --mark-last`. Append `--no-review` only when you changed no source code yourself: the merge had no conflicts, or only trivial ones (lockfile, version bumps, generated files), and needed no fixes afterwards.
