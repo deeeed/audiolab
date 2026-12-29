@@ -146,14 +146,17 @@ internal class KittenText(lexicon: String) {
      * parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
      * word of a phrase counts for at least its share, and for its own phonemes, because the
      * engine can end a sentence inside the phrase and compares its spaces. A phrase whose words do
-     * not fit is refused even if the phrase would: a wrong guess crashes the app. [last] gets the last piece of the phrase
-     * that starts at a piece, or the piece itself.
+     * not fit is refused even if the phrase would: a wrong guess crashes the app. [last] gets
+     * the last piece of the phrase that starts at a piece, or the piece itself.
      */
     private fun countTokens(text: String, ranges: List<IntRange>, last: IntArray): IntArray {
         val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
         val tokens = IntArray(words.size) { i ->
             val exact = if (words[i].isEmpty()) 0 else phonemes(words[i])
-            if (exact > 0) exact else words[i].split('-').sumOf { phonemes(it).toLong() }.coerceAtMost(MAX_TOKENS * 2L).toInt()
+            val known = if (exact > 0) exact.toLong() else words[i].split('-').sumOf { phonemes(it).toLong() }
+            // Letters newer than this system have no lower case here, but the engine can know them.
+            val hidden = if (hasNewLetters(words[i])) words[i].length.toLong() * phonemesPerLetter else 0
+            maxOf(known, hidden).coerceAtMost(MAX_TOKENS * 2L).toInt()
         }
         var next = 0
         for (start in words.indices) {
@@ -330,6 +333,9 @@ internal class KittenText(lexicon: String) {
 
         /** The engine adds a space after each full stop in phonemes. */
         private fun phonemeTokens(phoneme: Int) = if (phoneme == '.'.code) 2 else 1
+
+        private fun hasNewLetters(word: String) =
+            word.indices.any { word[it] >= '\u0080' && !Character.isDefined(word.codePointAt(it)) }
 
         /** The key the engine looks a word up with. */
         private fun key(word: String): String {

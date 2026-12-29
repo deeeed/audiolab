@@ -229,14 +229,17 @@ final class KittenText {
     /// parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
     /// word of a phrase counts for at least its share, and for its own phonemes, because the
     /// engine can end a sentence inside the phrase and compares its spaces. A phrase whose words do
-    /// not fit is refused even if the phrase would: a wrong guess crashes the app. `last` is the last piece of the phrase
-    /// that starts at a piece, or the piece itself.
+    /// not fit is refused even if the phrase would: a wrong guess crashes the app. `last` is the
+    /// last piece of the phrase that starts at a piece, or the piece itself.
     private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int]) {
         typealias K = KittenText
         let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
         var tokens = words.map { word -> Int in
             let exact = word.isEmpty ? 0 : phonemes(word)
-            return exact > 0 ? exact : word.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) }
+            let known = exact > 0 ? exact : word.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) }
+            // Letters newer than this system have no lower case here, but the engine can know them.
+            let isNew = word.unicodeScalars.contains { $0.properties.generalCategory == .unassigned }
+            return isNew ? max(known, word.unicodeScalars.count * phonemesPerLetter) : known
         }
         var last = Array(words.indices)
         var next = 0

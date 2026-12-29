@@ -33,6 +33,7 @@ internal class WavWriter(private val output: RandomAccessFile, private val sampl
     }
 
     private fun flush(bytes: ByteBuffer) {
+        if (output.filePointer + bytes.position() > MAX_BYTES) throw IOException("A WAV file cannot be larger than 4 GB")
         output.write(bytes.array(), 0, bytes.position())
         bytes.clear()
     }
@@ -51,6 +52,7 @@ internal class WavWriter(private val output: RandomAccessFile, private val sampl
 
     companion object {
         private const val HEADER_BYTES = 44
+        private const val MAX_BYTES = 0xFFFFFFFFL // The header holds the length in 32 bits.
         private const val CHUNK = 16384
 
         private fun open(file: File): RandomAccessFile {

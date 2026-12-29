@@ -43,6 +43,14 @@ class WavWriterTest {
         assertThrows(IOException::class.java) { WavWriter(File(file, "part.wav"), 24_000) }
     }
 
+    @Test fun `a file over the limit of its header is refused`() {
+        val output = RandomAccessFile(folder.newFile(), "rw")
+        val writer = WavWriter(output, 24_000)
+        output.seek(0xFFFFFFFFL - 10)
+        assertThrows(IOException::class.java) { writer.write(FloatArray(10)) }
+        output.close()
+    }
+
     @Test fun `the file is closed when a write fails`() {
         for (goodWrites in 0..1) {
             var closed = false

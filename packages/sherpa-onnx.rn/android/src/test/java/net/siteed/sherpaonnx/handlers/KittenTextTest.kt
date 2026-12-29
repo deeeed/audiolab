@@ -154,6 +154,14 @@ class KittenTextTest {
         assertEquals("ten one ten", split("ten\u000Bone\u000Cten").single())
     }
 
+    @Test fun `letters newer than the system count as dense`() {
+        // No Unicode version has this one yet.
+        val word = "\u0378"
+        assertEquals(false, Character.isDefined(word[0]))
+        val kitten = KittenText(folder.newFile().apply { writeText("b || h h h h h h h h\n") }.path)
+        assertTrue(kitten.split(List(100) { word }.joinToString(" ")).size > 1)
+    }
+
     @Test fun `a hyphenated word counts by its own entry`() {
         val kitten = KittenText(folder.newFile().apply { writeText("a-b || h h\na || ${"h ".repeat(300)}\nb || ${"h ".repeat(300)}\n") }.path)
         assertEquals(1, kitten.split(List(100) { "a-b" }.joinToString(" ")).size)
