@@ -24,8 +24,8 @@ internal class KittenText(lexicon: String) {
     /** Words and marks in the longest phrase of the lexicon. */
     private var longestPhrase = 1
 
-    /** Hashes of the phrases with the spaces they have in the lexicon. */
-    private val exactPhrases = HashSet<Long>()
+    /** Phonemes of the phrases, by the hash of each with the spaces it has in the lexicon. */
+    private val exactPhrases = HashMap<Long, Int>()
 
     init {
         val read = HashMap<Long, Int>()
@@ -65,7 +65,7 @@ internal class KittenText(lexicon: String) {
         }
         // Phrases that differ in spaces are different to the engine. The longest counts.
         for ((hash, phonemes) in phrases.values) read[hash] = maxOf(phonemes, read[hash] ?: 0)
-        phrases.keys.mapTo(exactPhrases) { hash(it) }
+        for ((phrase, entry) in phrases) exactPhrases[hash(phrase)] = entry.second
         entries = LongArray(read.size)
         var size = 0
         for ((hash, phonemes) in read) entries[size++] = hash or phonemes.toLong()
@@ -111,7 +111,9 @@ internal class KittenText(lexicon: String) {
                 in MARKS -> {
                     val endsSentence = c in SENTENCE_ENDS
                     beforeSpace = if (endsSentence) Cut.SENTENCE else Cut.CLAUSE
-                    Atom(tokens = if (c == '…') 3 else 1, words = if (endsSentence || c == '、') 1 else 0, marks = 1, cut = Cut.PUNCTUATION)
+                    Atom(tokens = if (c == '…') 3 else 1, words = if (endsSentence || c == '、') 1 else 0, marks = 1,
+                        // A full stop can be part of a number or a name, but a full-width one cannot.
+                        cut = if (c < '\u0080') Cut.PUNCTUATION else beforeSpace)
                 }
                 else -> {
                     // A closing quote or bracket does not hide the full stop before it.
@@ -193,9 +195,9 @@ internal class KittenText(lexicon: String) {
                 for (piece in if (words[i].isNotEmpty()) listOf(words[i]) else engineMark(text[ranges[i].first]).split(' ')) {
                     phrase.append(' ').append(piece)
                     pieces++
-                    val phonemes = phonemes(phrase.toString())
                     // The engine drops spaces next to a mark, and no others.
-                    if (phonemes == 0 || !hasMark && hash(exact.toString()) !in exactPhrases) continue
+                    val phonemes = if (hasMark) phonemes(phrase.toString()) else exactPhrases[hash(exact.toString())] ?: 0
+                    if (phonemes == 0) continue
                     for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
                     end = i
                 }

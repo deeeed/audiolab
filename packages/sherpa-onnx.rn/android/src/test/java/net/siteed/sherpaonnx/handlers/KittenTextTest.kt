@@ -177,12 +177,20 @@ class KittenTextTest {
         val other = KittenText(folder.newFile().apply { writeText("a || h\nb || h\na     b || ${"h ".repeat(900)}\n") }.path)
         assertEquals(1, other.split("a b").size)
         assertThrows(IllegalArgumentException::class.java) { other.split("a  b") }
+        val both = KittenText(folder.newFile().apply { writeText("a   b || h\na     b || ${"h ".repeat(900)}\n") }.path)
+        assertEquals(1, both.split("a b").size)
         // The engine never looks for this spelling.
         val unused = KittenText(folder.newFile().apply { writeText("a || h\nb || h\na, b || ${"h ".repeat(900)}\n") }.path)
         assertEquals(1, unused.split("a, b").size)
         // Phrases that overlap without end are still cut.
         val endless = KittenText(folder.newFile().apply { writeText("a a || h h h h\n") }.path)
         assertTrue(endless.split("a ".repeat(900)).size > 1)
+    }
+
+    @Test fun `Chinese text is cut after a full-width full stop`() {
+        val kitten = KittenText(folder.newFile().apply { writeText("中 || h h h h\n") }.path)
+        val parts = kitten.split(("中".repeat(30) + "，" + "中".repeat(10) + "。").repeat(6))
+        assertTrue("$parts", parts.size > 1 && parts.all { it.endsWith("。") })
     }
 
     @Test fun `a hyphenated word counts by its own entry`() {

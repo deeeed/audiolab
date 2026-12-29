@@ -12,8 +12,8 @@ final class KittenText {
 
     /// Most phonemes the lexicon gives for one letter of a word.
     private var phonemesPerLetter = 1
-    /// Hashes of the phrases with the spaces they have in the lexicon.
-    private var exactPhrases: Set<UInt64> = []
+    /// Phonemes of the phrases, by the hash of each with the spaces it has in the lexicon.
+    private var exactPhrases: [UInt64: Int] = [:]
 
     /// Words and marks in the longest phrase of the lexicon.
     private var longestPhrase = 1
@@ -75,7 +75,7 @@ final class KittenText {
         }
         // Phrases that differ in spaces are different to the engine. The longest counts.
         for (hash, phonemes) in phrases.values { entries[hash] = max(phonemes, entries[hash] ?? 0) }
-        exactPhrases = Set(phrases.keys.map(K.hash))
+        for (phrase, entry) in phrases { exactPhrases[K.hash(phrase)] = entry.phonemes }
     }
 
     static let maxTokens = 512
@@ -137,7 +137,9 @@ final class KittenText {
             }
             if K.isMark(c) {
                 beforeSpace = K.isSentenceEnd(c) ? .sentence : .clause
-                return Atom(tokens: c == "…" ? 3 : 1, words: K.isSentenceEnd(c) || c == "、" ? 1 : 0, marks: 1, cut: .punctuation)
+                return Atom(tokens: c == "…" ? 3 : 1, words: K.isSentenceEnd(c) || c == "、" ? 1 : 0, marks: 1,
+                            // A full stop can be part of a number or a name, but a full-width one cannot.
+                            cut: c.value < 0x80 ? .punctuation : beforeSpace)
             }
             // A closing quote or bracket does not hide the full stop before it.
             if scalars[range].contains(where: { CharacterSet.alphanumerics.contains($0) }) { beforeSpace = .space }
@@ -280,9 +282,9 @@ final class KittenText {
                 for piece in words[i].isEmpty ? K.engineMark(c).components(separatedBy: " ") : [words[i]] {
                     phrase += " " + piece
                     pieces += 1
-                    let phonemes = phonemes(phrase)
                     // The engine drops spaces next to a mark, and no others.
-                    if phonemes == 0 || !hasMark && !exactPhrases.contains(K.hash(exact)) { continue }
+                    let phonemes = hasMark ? phonemes(phrase) : exactPhrases[K.hash(exact)] ?? 0
+                    if phonemes == 0 { continue }
                     for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
                     end = i
                 }

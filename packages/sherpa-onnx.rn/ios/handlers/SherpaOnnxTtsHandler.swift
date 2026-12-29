@@ -177,14 +177,10 @@ import CSherpaOnnx
             let numSamples: Int
             do {
                 numSamples = try generate(text, options, to: filePath, request: request)
+                if playAudio { try playAudioFile(filePath: filePath.path, request: request) }
             } catch {
                 try? fileManager.removeItem(at: filePath)
                 throw error
-            }
-            
-            if playAudio {
-                // Play audio
-                try playAudioFile(filePath: filePath.path)
             }
             
             isGenerating = false
@@ -268,7 +264,9 @@ import CSherpaOnnx
 
     // MARK: - Private Helper Methods
 
+    /// Other models are one engine call, which cannot stop halfway.
     private func checkActive(_ request: Int) throws {
+        if kittenText == nil { return }
         requestLock.lock()
         defer { requestLock.unlock() }
         if request <= cancelledThrough { throw TtsConfigError("TTS generation was cancelled") }
@@ -364,10 +362,11 @@ import CSherpaOnnx
      * @param filePath Path to audio file
      * @throws Error if playback fails
      */
-    private func playAudioFile(filePath: String) throws {
+    private func playAudioFile(filePath: String, request: Int) throws {
         let url = URL(fileURLWithPath: filePath)
         audioPlayer = try AVAudioPlayer(contentsOf: url)
         audioPlayer?.prepareToPlay()
+        try checkActive(request)
         audioPlayer?.play()
     }
 }
