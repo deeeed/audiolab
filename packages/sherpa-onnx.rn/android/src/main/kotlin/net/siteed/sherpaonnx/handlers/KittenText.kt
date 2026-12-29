@@ -11,27 +11,9 @@ import java.util.Locale
  * positions. One token more makes ONNX Runtime throw, which ends the app process. So the
  * tokens are counted here first, never too low, and long input becomes several calls.
  */
-internal object KittenText {
-    const val MAX_TOKENS = 512
-
-    /**
-     * Kitten 0.8 is made for 400 tokens. Closer to 512 it can drop or repeat words, so
-     * input that has to be split anyway is split to this.
-     */
-    private const val PART_TOKENS = 400
-
-    /** Up to this length no scan of the lexicon is needed: letters are at most 7 tokens each. */
-    private const val ALWAYS_FITS = 50
-
-    /** Start, end and padding around each sentence the engine makes, and a repeated full stop. */
-    private const val TOKENS_PER_SENTENCE = 4
-
-    /** Phonemes per sentence that every Kitten model takes without cutting it in the middle of a word. */
-    private const val MAX_PHONEMES = 250
-
-    private const val SPACES = " \t\n\r\u000B\u000C"
-    private const val MARKS = ",.;:!?，、。！？；：…"
-    private const val SENTENCE_ENDS = ".!?。！？…"
+internal class KittenText(private val lexicon: String) {
+    /** Most phonemes the lexicon gives for one letter of a word. 0 until it was read once. */
+    private var phonemesPerLetter = 0
 
     /** Where a text may be cut. A later value is a better place. */
     private enum class Cut { NO, PUNCTUATION, SPACE, CLAUSE, SENTENCE }
@@ -43,28 +25,25 @@ internal object KittenText {
      * Texts to generate one after the other. A text that fits comes back unchanged.
      * [customSentences] is true when the caller changes how the engine makes sentences.
      */
-    fun split(text: String, lexicon: String, customSentences: Boolean = false): List<String> {
-        if (text.length <= ALWAYS_FITS) return listOf(text)
-
-        // Words in between separators, and each separator on its own.
-        val ranges = mutableListOf<IntRange>()
-        var start = 0
-        text.forEachIndexed { i, c ->
-            if (c in SPACES || c in MARKS) {
-                if (start < i) ranges += start until i
-                ranges += i..i
-                start = i + 1
-            }
+    fun split(input: String, customSentences: Boolean = false): List<String> {
+        // Every letter as dense as the lexicon gets, and a sentence of its own.
+        val letters = key(input).length
+        if (phonemesPerLetter > 0 && letters * (maxOf(phonemesPerLetter, 3) + TOKENS_PER_SENTENCE) + TOKENS_PER_SENTENCE <= MAX_TOKENS) {
+            return listOf(input)
         }
-        if (start < text.length) ranges += start until text.length
 
-        val words = ranges.map { if (text[it.first] in SPACES || text[it.first] in MARKS) "" else key(text.substring(it)) }
-        val tokens = countTokens(words, lexicon)
+        // The engine composes the text first, which can make other separators and words.
+        val text = Normalizer.normalize(input, Normalizer.Form.NFC)
+        val ranges = pieces(text)
+        val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
+        val tokens = countTokens(words)
 
         var beforeSpace = Cut.SPACE
         val atoms = ranges.mapIndexed { i, range ->
             val c = text[range.first]
             when (c) {
+                // The engine looks this space up like a Chinese character.
+                '\u3000' -> Atom(tokens = tokens[i], words = 1, cut = beforeSpace)
                 in SPACES -> {
                     if (c == '\n') beforeSpace = Cut.SENTENCE
                     Atom(tokens = 1, cut = beforeSpace)
@@ -72,21 +51,22 @@ internal object KittenText {
                 in MARKS -> {
                     val endsSentence = c in SENTENCE_ENDS
                     beforeSpace = if (endsSentence) Cut.SENTENCE else Cut.CLAUSE
-                    Atom(tokens = if (c == '…') 3 else 1, words = if (endsSentence) 1 else 0, marks = 1, cut = Cut.PUNCTUATION)
+                    Atom(tokens = if (c == '…') 3 else 1, words = if (endsSentence || c == '、') 1 else 0, marks = 1, cut = Cut.PUNCTUATION)
                 }
                 else -> {
                     // A closing quote or bracket does not hide the full stop before it.
                     if (text.substring(range).any { it.isLetterOrDigit() }) beforeSpace = Cut.SPACE
-                    Atom(tokens = tokens[i], words = 1)
+                    Atom(tokens = tokens[i], words = 1, cut = if (isCjk(text.codePointAt(range.first))) Cut.PUNCTUATION else Cut.NO)
                 }
             }
         }
 
-        // The engine cuts after each mark, joins up to 5 words again and cuts after 20.
+        // The engine cuts after each mark, joins up to 5 words again and cuts after 20. It
+        // goes back to a space or mark for that cut, but two sentences hold at least 20 words.
         val overhead = { words: Int, marks: Int ->
-            TOKENS_PER_SENTENCE * (if (customSentences) words + marks + 1 else minOf(marks, words / 5) + 1 + words / 20)
+            TOKENS_PER_SENTENCE * (if (customSentences) words + marks + 1 else minOf(marks, words / 5) + 1 + words / 10)
         }
-        if (cut(atoms, MAX_TOKENS, overhead).size == 1 && atoms.size > 1) return listOf(text)
+        if (cut(atoms, MAX_TOKENS, overhead).size == 1 && atoms.size > 1) return listOf(input)
         return cut(atoms, PART_TOKENS, overhead).map { part ->
             val string = text.substring(ranges[part.first].first, ranges[part.last].last + 1)
             require(part.first != part.last || atoms[part.first].tokens + TOKENS_PER_SENTENCE * 3 <= MAX_TOKENS) {
@@ -96,73 +76,12 @@ internal object KittenText {
         }
     }
 
-    /** Phoneme sentences to generate one after the other. Input that fits comes back unchanged. */
-    fun split(sentences: Array<IntArray>): List<Array<IntArray>> {
-        // Each run of MAX_PHONEMES gets its own start, end and padding.
-        fun tokens(sentence: IntArray): Int {
-            val count = sentence.sumOf { phonemeTokens(it) }
-            return count + TOKENS_PER_SENTENCE * (count / MAX_PHONEMES + 1)
-        }
-        if (sentences.sumOf { tokens(it) } <= MAX_TOKENS) return listOf(sentences)
-
-        val calls = mutableListOf<MutableList<IntArray>>()
-        var used = PART_TOKENS
-        for (sentence in sentences) {
-            var beforeSpace = Cut.SPACE
-            val atoms = sentence.map { phoneme ->
-                val c = phoneme.toChar()
-                if (c in SPACES) {
-                    Atom(tokens = 1, cut = beforeSpace)
-                } else {
-                    beforeSpace = if (c in SENTENCE_ENDS) Cut.SENTENCE else if (c in MARKS) Cut.CLAUSE else Cut.SPACE
-                    Atom(tokens = phonemeTokens(phoneme), cut = if (c in MARKS) Cut.PUNCTUATION else Cut.NO)
-                }
-            }
-            for (part in cut(atoms, MAX_PHONEMES) { _, _ -> 0 }) {
-                val piece = sentence.sliceArray(part)
-                if (used + tokens(piece) > PART_TOKENS) {
-                    calls += mutableListOf<IntArray>()
-                    used = 0
-                }
-                calls.last() += piece
-                used += tokens(piece)
-            }
-        }
-        return calls.map { it.toTypedArray() }
-    }
-
-    /** Fills each part up to [limit] tokens and ends it at the last of the best places to cut. */
-    private fun cut(atoms: List<Atom>, limit: Int, overhead: (words: Int, marks: Int) -> Int): List<IntRange> {
-        val parts = mutableListOf<IntRange>()
-        var start = 0
-        while (start < atoms.size) {
-            var tokens = 0
-            var words = 0
-            var marks = 0
-            var end = start
-            var best = start
-            while (end < atoms.size) {
-                val atom = atoms[end]
-                tokens += atom.tokens
-                words += atom.words
-                marks += atom.marks
-                if (tokens + overhead(words, marks) > limit) break
-                end++
-                if (best == start || atom.cut >= atoms[best - 1].cut) best = end
-            }
-            // One atom over the limit still moves on, as a part of its own.
-            val next = if (end == atoms.size) end else maxOf(best, start + 1)
-            parts += start until next
-            start = next
-        }
-        return parts
-    }
-
     /**
-     * Tokens of each word: its phonemes in the lexicon, or those of its parts between hyphens.
-     * The engine skips a word it does not find.
+     * Tokens of each word, never too low: its phonemes in the lexicon, or those of its parts
+     * between hyphens. The engine skips a word it does not find. It also finds phrases: each
+     * word of a phrase counts for its share of the phonemes.
      */
-    private fun countTokens(words: List<String>, lexicon: String): List<Int> {
+    private fun countTokens(words: List<String>): List<Int> {
         val found = HashMap<String, Int>()
         for (word in words) {
             found[word] = 0
@@ -173,20 +92,142 @@ internal object KittenText {
                 // "word || phonemes", or "word phonemes" in older files.
                 val separator = line.indexOf("||")
                 val keyEnd = if (separator >= 0) separator else line.indexOfAny(charArrayOf(' ', '\t'))
-                if (keyEnd > 0) {
-                    val word = key(line.substring(0, keyEnd).trim())
-                    found[word]?.let { known ->
-                        val phonemes = line.substring(if (separator >= 0) separator + 2 else keyEnd)
-                        found[word] = maxOf(known, phonemes.count { it !in SPACES })
+                if (keyEnd > 0 && line[0] != '#') {
+                    val entry = key(line.substring(0, keyEnd).trim { it in SPACES })
+                    var phonemes = 0
+                    for (i in (if (separator >= 0) separator + 2 else keyEnd) until line.length) if (line[i] !in SPACES) phonemes++
+                    val known = found[entry]
+                    if (known != null) found[entry] = maxOf(known, phonemes)
+                    var letters = entry.length
+                    if (entry.any { it in SPACES || it in MARKS || isCjk(it.code) || it.isSurrogate() }) {
+                        val parts = pieces(entry).filter { isWord(entry, it) }.map { entry.substring(it) }
+                        letters = parts.sumOf { it.length }
+                        parts.forEach { part -> found[part]?.let { found[part] = maxOf(it, divideUp(phonemes, parts.size)) } }
                     }
+                    if (letters > 0) phonemesPerLetter = maxOf(phonemesPerLetter, divideUp(phonemes, letters))
                 }
             }
         }
         return words.map { word -> if (word.isEmpty()) 0 else maxOf(found.getValue(word), word.split('-').sumOf { found.getValue(it) }) }
     }
 
-    /** The engine adds a space after each full stop in phonemes. */
-    private fun phonemeTokens(phoneme: Int) = if (phoneme == '.'.code) 2 else 1
+    companion object {
+        const val MAX_TOKENS = 512
 
-    private fun key(word: String) = Normalizer.normalize(word.lowercase(Locale.ROOT), Normalizer.Form.NFC)
+        /**
+         * Kitten 0.8 is made for 400 tokens. Closer to 512 it can drop or repeat words, so
+         * input that has to be split anyway is split to this.
+         */
+        private const val PART_TOKENS = 400
+
+        /** Start, end and padding around each sentence the engine makes, and a repeated full stop. */
+        private const val TOKENS_PER_SENTENCE = 4
+
+        /** Phonemes per sentence that every Kitten model takes without cutting it in the middle of a word. */
+        private const val MAX_PHONEMES = 250
+
+        private const val SPACES = " \t\n\r\u000B\u000C"
+        private const val MARKS = ",.;:!?，、。！？；：…"
+        private const val SENTENCE_ENDS = ".!?。！？…"
+
+        /** Phoneme sentences to generate one after the other. Input that fits comes back unchanged. */
+        fun split(sentences: Array<IntArray>): List<Array<IntArray>> {
+            // Each run of MAX_PHONEMES gets its own start, end and padding.
+            fun tokens(sentence: IntArray): Int {
+                val count = sentence.sumOf { phonemeTokens(it) }
+                return count + TOKENS_PER_SENTENCE * (count / MAX_PHONEMES + 1)
+            }
+            if (sentences.sumOf { tokens(it) } <= MAX_TOKENS) return listOf(sentences)
+
+            val calls = mutableListOf<MutableList<IntArray>>()
+            var used = PART_TOKENS
+            for (sentence in sentences) {
+                var beforeSpace = Cut.SPACE
+                val atoms = sentence.map { phoneme ->
+                    val c = phoneme.toChar()
+                    if (c in SPACES) {
+                        Atom(tokens = 1, cut = beforeSpace)
+                    } else {
+                        beforeSpace = if (c in SENTENCE_ENDS) Cut.SENTENCE else if (c in MARKS) Cut.CLAUSE else Cut.SPACE
+                        Atom(tokens = phonemeTokens(phoneme), cut = if (c in MARKS) Cut.PUNCTUATION else Cut.NO)
+                    }
+                }
+                for (part in cut(atoms, MAX_PHONEMES) { _, _ -> 0 }) {
+                    val piece = sentence.sliceArray(part)
+                    if (used + tokens(piece) > PART_TOKENS) {
+                        calls += mutableListOf<IntArray>()
+                        used = 0
+                    }
+                    calls.last() += piece
+                    used += tokens(piece)
+                }
+            }
+            return calls.map { it.toTypedArray() }
+        }
+
+        /** Fills each part up to [limit] tokens and ends it at the last of the best places to cut. */
+        private fun cut(atoms: List<Atom>, limit: Int, overhead: (words: Int, marks: Int) -> Int): List<IntRange> {
+            val parts = mutableListOf<IntRange>()
+            var start = 0
+            while (start < atoms.size) {
+                var tokens = 0
+                var words = 0
+                var marks = 0
+                var end = start
+                var best = start
+                while (end < atoms.size) {
+                    val atom = atoms[end]
+                    tokens += atom.tokens
+                    words += atom.words
+                    marks += atom.marks
+                    if (tokens + overhead(words, marks) > limit) break
+                    end++
+                    if (best == start || atom.cut >= atoms[best - 1].cut) best = end
+                }
+                // One atom over the limit still moves on, as a part of its own.
+                val next = if (end == atoms.size) end else maxOf(best, start + 1)
+                parts += start until next
+                start = next
+            }
+            return parts
+        }
+
+        /** Words in between separators, and each separator and each CJK character on its own. */
+        private fun pieces(text: String): List<IntRange> {
+            val ranges = mutableListOf<IntRange>()
+            var start = 0
+            var i = 0
+            while (i < text.length) {
+                val c = text.codePointAt(i)
+                val end = i + Character.charCount(c)
+                if (text[i] in SPACES || text[i] in MARKS || isCjk(c)) {
+                    if (start < i) ranges += start until i
+                    ranges += i until end
+                    start = end
+                }
+                i = end
+            }
+            if (start < text.length) ranges += start until text.length
+            return ranges
+        }
+
+        private fun isWord(text: String, range: IntRange) = text[range.first] !in SPACES && text[range.first] !in MARKS
+
+        /** The characters the engine takes as a word each: IsCJK in its text-utils.cc. */
+        private fun isCjk(c: Int) = c >= 0x1100 && (c <= 0x11FF || c in 0x2E80..0xA4CF || c in 0xA840..0xD7AF ||
+            c in 0xF900..0xFAFF || c in 0xFE30..0xFE4F || c in 0xFF65..0xFFDC || c in 0x20000..0x2FFFF)
+
+        private fun divideUp(a: Int, b: Int) = (a + b - 1) / b
+
+        /** The engine adds a space after each full stop in phonemes. */
+        private fun phonemeTokens(phoneme: Int) = if (phoneme == '.'.code) 2 else 1
+
+        /** The key the engine looks a word up with. */
+        private fun key(word: String): String {
+            if (word.all { it < '\u0080' }) return word.lowercase(Locale.ROOT)
+            val lower = StringBuilder()
+            Normalizer.normalize(word, Normalizer.Form.NFC).codePoints().forEach { lower.appendCodePoint(Character.toLowerCase(it)) }
+            return Normalizer.normalize(lower, Normalizer.Form.NFC)
+        }
+    }
 }

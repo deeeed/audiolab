@@ -18,7 +18,7 @@ import CSherpaOnnx
     private var isInitialized: Bool = false
     private var needsReferenceAudio = false
     /// Lexicon files of a Kitten model, or nil when another model is loaded.
-    private var kittenLexicon: String?
+    private var kittenText: KittenText?
     private var sampleRate: Int = 16000
     private var audioPlayer: AVAudioPlayer?
     private var isGenerating: Bool = false
@@ -53,7 +53,7 @@ import CSherpaOnnx
             var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: model)
 
             needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
-            kittenLexicon = config["ttsModelType"] as? String == "kitten" ? String(cString: model.kitten.lexicon) : nil
+            kittenText = config["ttsModelType"] as? String == "kitten" ? KittenText(lexicon: String(cString: model.kitten.lexicon)) : nil
 
             // Log and Create TTS instance
             NSLog("--> Calling SherpaOnnxCreateOfflineTts...")
@@ -256,14 +256,14 @@ import CSherpaOnnx
             samples += UnsafeBufferPointer(start: audio.pointee.samples, count: Int(audio.pointee.n))
         }
 
-        if kittenLexicon != nil, !options.phonemeCodepoints.isEmpty {
+        if kittenText != nil, !options.phonemeCodepoints.isEmpty {
             for sentences in KittenText.split(options.phonemeCodepoints) {
                 var part = options
                 part.phonemeCodepoints = sentences
                 run(text, part)
             }
-        } else if let kittenLexicon {
-            for part in try KittenText.split(text, lexicon: kittenLexicon, customSentences: !options.extra.isEmpty) {
+        } else if let kittenText {
+            for part in try kittenText.split(text, customSentences: !options.extra.isEmpty) {
                 run(part, options)
             }
         } else {

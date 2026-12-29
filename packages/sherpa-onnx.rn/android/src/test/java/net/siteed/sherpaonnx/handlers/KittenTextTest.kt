@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.text.Normalizer
 
 class KittenTextTest {
     @get:Rule val folder = TemporaryFolder()
@@ -19,7 +20,7 @@ class KittenTextTest {
         }.path
     }
 
-    private fun split(text: String) = KittenText.split(text, lexicon)
+    private fun split(text: String) = KittenText(lexicon).split(text)
 
     @Test fun `text that fits is not touched`() {
         val text = List(40) { "ten" }.joinToString(" ") + "."
@@ -50,6 +51,25 @@ class KittenTextTest {
         assertEquals(1, split("x".repeat(2000)).size)
         assertEquals(1, split(List(100) { "one" }.joinToString(" ")).size)
         assertTrue(split(List(100) { "old" }.joinToString(" ") + " " + List(100) { "cafe\u0301" }.joinToString(" ")).size > 1)
+    }
+
+    @Test fun `words between ideographic spaces and Chinese characters count one by one`() {
+        for (separator in listOf("\u3000", "中", "\u2329")) {
+            val text = List(200) { "ten" }.joinToString(separator)
+            val parts = split(text)
+            assertTrue(separator, parts.size > 4)
+            parts.forEach { assertTrue(it, it.split("ten").size - 1 <= 40) }
+            assertEquals(Normalizer.normalize(text, Normalizer.Form.NFC), parts.joinToString(""))
+        }
+    }
+
+    @Test fun `short text with a dense lexicon is split`() {
+        val dense = folder.newFile("dense.txt").apply { writeText("rx || ${"h ".repeat(33)}\nof rx || ${"h ".repeat(66)}\n") }.path
+        val kitten = KittenText(dense)
+        val text = List(16) { "rx" }.joinToString(" ")
+        repeat(2) { assertEquals(listOf(11, 5), kitten.split(text).map { it.trim().split(" ").size }) }
+        assertTrue(kitten.split(List(16) { "of" }.joinToString(" ")).size > 1)
+        assertSame("rx", kitten.split("rx").single())
     }
 
     @Test fun `a word over the limit is refused`() {

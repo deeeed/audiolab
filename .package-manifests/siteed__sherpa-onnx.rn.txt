@@ -79,10 +79,12 @@ android/src/main/kotlin/net/siteed/sherpaonnx/utils/ArchiveUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AssetUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioExtractor.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioUtils.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/utils/WavWriter.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/KittenTextTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/PrefillPolicyTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsHandlerWiringTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsModelFilesTest.kt
+android/src/test/java/net/siteed/sherpaonnx/utils/WavWriterTest.kt
 android/src/test/resources/README.md
 app.plugin.js
 build-all.sh

@@ -12,6 +12,7 @@ import com.k2fsa.sherpa.onnx.*
 import net.siteed.sherpaonnx.SherpaOnnxImpl
 import net.siteed.sherpaonnx.utils.AssetUtils
 import net.siteed.sherpaonnx.utils.AudioUtils
+import net.siteed.sherpaonnx.utils.WavWriter
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -91,8 +92,8 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
     private var audioTrack: AudioTrack? = null
     private var ttsModelConfig: OfflineTtsModelConfig? = null
     private var needsReferenceAudio = false
-    /** Lexicon files of a Kitten model, or null when another model is loaded. */
-    private var kittenLexicon: String? = null
+    /** Splits long text for a Kitten model. Null when another model is loaded. */
+    private var kittenText: KittenText? = null
     private var currentSampleRate: Int = 22050 // Default to 22050 Hz (common for speech)
     
     companion object {
@@ -123,7 +124,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 
                 val ttsModelConfig = TtsModels.build(modelConfig)
                 needsReferenceAudio = modelConfig.getString("ttsModelType") in TtsModels.NEEDS_REFERENCE_AUDIO
-                kittenLexicon = if (modelConfig.getString("ttsModelType") == "kitten") ttsModelConfig.kitten.lexicon else null
+                kittenText = if (modelConfig.getString("ttsModelType") == "kitten") KittenText(ttsModelConfig.kitten.lexicon) else null
 
                 // Create main TTS config
                 val ttsConfig = OfflineTtsConfig()
@@ -197,24 +198,28 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
     }
 
     /**
-     * Runs the engine without a callback, more than once when the input is too long for one
-     * Kitten run. Returns null when there is no engine or [requestId] was cancelled.
+     * Runs Kitten, more than once when the input is too long for one run, and writes each
+     * part to [wav] before the next one is generated. The caller deletes [wav] on an error.
      */
-    private fun generateSamples(text: String, config: GenerationConfig, requestId: Long): FloatArray? {
-        val engine = tts ?: return null
-        val lexicon = kittenLexicon ?: return engine.generateWithConfig(text, config).samples
+    private fun generateKitten(kitten: KittenText, text: String, config: GenerationConfig, requestId: Long, wav: File) {
+        val engine = tts ?: throw Exception("TTS not initialized")
         val phonemes = config.phonemeCodepoints
         val parts = if (phonemes.isNullOrEmpty()) {
-            KittenText.split(text, lexicon, customSentences = !config.extra.isNullOrEmpty()).map { it to config }
+            kitten.split(text, customSentences = !config.extra.isNullOrEmpty()).map { it to config }
         } else {
             KittenText.split(phonemes).map { text to config.copy(phonemeCodepoints = it) }
         }
-        val samples = parts.map { (partText, partConfig) ->
-            if (!isActive(requestId)) return null
-            engine.generateWithConfig(partText, partConfig).samples
+        var written = 0
+        WavWriter(wav, currentSampleRate).use { writer ->
+            for ((partText, partConfig) in parts) {
+                if (!isActive(requestId)) throw Exception("TTS generation was cancelled")
+                val samples = engine.generateWithConfig(partText, partConfig).samples
+                writer.write(samples)
+                written += samples.size
+            }
         }
-        return samples.singleOrNull() ?: FloatArray(samples.sumOf { it.size }).also { all ->
-            samples.fold(0) { offset, part -> part.copyInto(all, offset); offset + part.size }
+        if (written == 0) {
+            throw Exception("Failed to generate speech audio. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints.")
         }
     }
 
@@ -312,6 +317,8 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         val requestId = requestCounter.incrementAndGet()
 
         executor.execute {
+            // The file of a Kitten request that has not finished yet.
+            var kittenWav: File? = null
             try {
                 if (tts == null) {
                     throw Exception("TTS not initialized")
@@ -378,6 +385,12 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
 
                 val startTime = System.currentTimeMillis()
                 var audio: FloatArray? = null
+                val kitten = kittenText
+                if (kitten != null) {
+                    val fileName = "${fileNamePrefix ?: "generated_audio"}_$startTime"
+                    kittenWav = File(reactContext.cacheDir, "$fileName.wav")
+                    generateKitten(kitten, text, generationConfig, requestId, kittenWav)
+                }
 
                 if (playAudio) {
                     // Generate and play in real-time
@@ -531,13 +544,12 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                         }
                         } // end invoke
                     } // end object
-                    if (kittenLexicon == null) {
+                    if (kittenWav == null) {
                         tts?.generateWithConfigAndCallback(text, generationConfig, play)
                     } else {
                         // Kitten hands over its audio only at the end anyway. Playing the
-                        // joined parts leaves no gap while the next part is generated.
-                        audio = generateSamples(text, generationConfig, requestId)
-                        audio?.let { if (it.isNotEmpty()) play.invoke(it) }
+                        // finished file leaves no gap while a next part is generated.
+                        WavWriter.read(kittenWav) { play.invoke(it) != 0 }
                     }
 
                     // Short utterances can finish before reaching the prefill threshold.
@@ -603,10 +615,10 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     }
 
                     Log.d(TAG, "Completed callback generation. Total samples: $totalSamplesWritten in $totalCalls callback calls, head=${audioTrack?.playbackHeadPosition}, playState=${audioTrack?.playState}")
-                } else {
+                } else if (kittenWav == null) {
                     // Generate without playback
                     Log.d(TAG, "Using generate method without callback")
-                    val generatedSamples = generateSamples(text, generationConfig, requestId)
+                    val generatedAudio = tts?.generateWithConfig(text, generationConfig)
                     // tts.generate() blocks for the whole synthesis and cannot be
                     // interrupted, so a stop arriving during it is only observable here.
                     // Without this the cancelled request still saved a file and resolved
@@ -614,7 +626,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     if (!isActive(requestId)) {
                         throw Exception("TTS generation was cancelled")
                     }
-                    audio = generatedSamples
+                    audio = generatedAudio?.samples
                 }
 
                 // Both branches above can block for the whole synthesis — tts.generate()
@@ -628,6 +640,19 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 val endTime = System.currentTimeMillis()
                 val duration = endTime - startTime
                 Log.d(TAG, "Speech generation completed in ${duration}ms")
+
+                if (kittenWav != null) {
+                    // The file is complete. As below, a stop can no longer win after this.
+                    if (!tryCompleteRequest(requestId)) {
+                        throw Exception("TTS generation was cancelled")
+                    }
+                    val resultMap = Arguments.createMap()
+                    resultMap.putBoolean("success", true)
+                    resultMap.putString("filePath", kittenWav.absolutePath)
+                    kittenWav = null
+                    promise.resolve(resultMap)
+                    return@execute
+                }
 
                 // Save audio to file if needed. Empty audio (e.g. no lexicon since
                 // sherpa-onnx v2.0) takes the retry path below and fails there.
@@ -664,7 +689,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     Log.w(TAG, "No audio generated with callback method, trying again without callback")
                     
                     // Fallback: try again without callback
-                    val generatedSamples = generateSamples(text, generationConfig, requestId)
+                    val generatedAudio = tts?.generateWithConfig(text, generationConfig)
                     // Same recheck as the other fallback: this call blocks for the
                     // whole synthesis and cannot be interrupted, so a stop during it
                     // is only observable here. This is the common path, not the
@@ -673,7 +698,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     if (!isActive(requestId)) {
                         throw Exception("TTS generation was cancelled")
                     }
-                    audio = generatedSamples
+                    audio = generatedAudio?.samples
                     
                     if (audio == null || audio.isEmpty()) {
                         throw Exception("Failed to generate speech audio. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints.")
@@ -700,6 +725,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     promise.resolve(resultMap)
                 }
             } catch (e: Exception) {
+                kittenWav?.delete()
                 Log.e(TAG, "Error generating speech: ${e.message}")
                 promise.reject("ERR_GENERATION_FAILED", e.message)
             } finally {
