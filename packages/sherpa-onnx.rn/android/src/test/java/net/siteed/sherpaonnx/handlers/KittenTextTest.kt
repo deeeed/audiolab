@@ -150,8 +150,8 @@ class KittenTextTest {
         assertEquals(true, KittenText.hasCustomSentences(mapOf("max_words_in_sentence" to "2")))
     }
 
-    @Test fun `vertical tabs and form feeds become spaces`() {
-        assertEquals("ten one ten", split("ten\u000Bone\u000Cten").single())
+    @Test fun `vertical tabs, form feeds and NUL become spaces`() {
+        assertEquals("ten one ten ten", split("ten\u000Bone\u000Cten\u0000ten").single())
     }
 
     @Test fun `letters newer than the system count as dense`() {
@@ -160,6 +160,15 @@ class KittenTextTest {
         assertEquals(false, Character.isDefined(word[0]))
         val kitten = KittenText(folder.newFile().apply { writeText("b || h h h h h h h h\n") }.path)
         assertTrue(kitten.split(List(100) { word }.joinToString(" ")).size > 1)
+    }
+
+    @Test fun `a phrase that overlaps another one is not cut`() {
+        val kitten = KittenText(folder.newFile().apply { writeText("a . b || h h\nb c || h h\nd || ${"h ".repeat(29)}\n") }.path)
+        val parts = (1..40).flatMap { n -> kitten.split(List(n) { "d" }.joinToString(" ") + " a. b c" + " d".repeat(40)) }
+        assertTrue(parts.none { it.trim().endsWith("a. b") || it.trim().startsWith("c") })
+        // Phrases that overlap without end are still cut.
+        val endless = KittenText(folder.newFile().apply { writeText("a a || h h h h\n") }.path)
+        assertTrue(endless.split("a ".repeat(900)).size > 1)
     }
 
     @Test fun `a hyphenated word counts by its own entry`() {

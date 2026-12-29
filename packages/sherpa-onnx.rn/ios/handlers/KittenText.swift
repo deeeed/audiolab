@@ -101,8 +101,8 @@ final class KittenText {
     /// `customSentences` is true when the caller changes how the engine makes sentences.
     func split(_ raw: String, customSentences: Bool = false) throws -> [String] {
         typealias K = KittenText
-        // To the engine these two are a space in some places and part of a word in others.
-        let input = raw.replacingOccurrences(of: "\u{0B}", with: " ").replacingOccurrences(of: "\u{0C}", with: " ")
+        // To the engine two of these are a space in some places and part of a word in others. NUL ends the text.
+        let input = ["\u{0B}", "\u{0C}", "\0"].reduce(raw) { $0.replacingOccurrences(of: $1, with: " ") }
         // Every letter as dense as the lexicon gets, and a sentence of its own.
         let letters = K.key(input).unicodeScalars.count
         if letters * (max(phonemesPerLetter, 3) + K.tokensPerSentence) + K.tokensPerSentence <= K.maxTokens {
@@ -113,7 +113,7 @@ final class KittenText {
         let scalars = Array(input.precomposedStringWithCanonicalMapping.unicodeScalars)
         let ranges = K.pieces(scalars)
         func string(_ range: Range<Int>) -> String { K.string(scalars[range]) }
-        let (tokens, last) = countTokens(scalars, ranges)
+        let (tokens, last, inside) = countTokens(scalars, ranges)
 
         var beforeSpace = Cut.space
         let pieces = ranges.enumerated().map { i, range -> Atom in
@@ -138,7 +138,7 @@ final class KittenText {
         let atoms = starts.map { start -> Atom in
             let phrase = pieces[start...last[start]]
             return Atom(tokens: phrase.reduce(0) { $0 + $1.tokens }, words: phrase.reduce(0) { $0 + $1.words },
-                        marks: phrase.reduce(0) { $0 + $1.marks }, cut: pieces[last[start]].cut)
+                        marks: phrase.reduce(0) { $0 + $1.marks }, cut: inside[last[start]] ? .no : pieces[last[start]].cut)
         }
 
         // The engine cuts after each mark, joins up to 5 words again and cuts after 20. It
@@ -230,8 +230,9 @@ final class KittenText {
     /// word of a phrase counts for at least its share, and for its own phonemes, because the
     /// engine can end a sentence inside the phrase and compares its spaces. A phrase whose words do
     /// not fit is refused even if the phrase would: a wrong guess crashes the app. `last` is the
-    /// last piece of the phrase that starts at a piece, or the piece itself.
-    private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int]) {
+    /// last piece of the phrase that starts at a piece, or the piece itself. A cut after a piece that
+    /// is `inside` another phrase is the last choice: the engine can use that phrase instead.
+    private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int], inside: [Bool]) {
         typealias K = KittenText
         let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
         var tokens = words.map { word -> Int in
@@ -242,12 +243,14 @@ final class KittenText {
             return isNew ? max(known, word.unicodeScalars.count * phonemesPerLetter) : known
         }
         var last = Array(words.indices)
+        var inside = words.map { _ in false }
         var next = 0
         for start in words.indices where !words[start].isEmpty {
             var phrase = words[start]
             var pieces = 1
             var count = 1
             var i = start + 1
+            var end = start
             while pieces < longestPhrase && i < words.count {
                 defer { i += 1 }
                 let c = scalars[ranges[i].lowerBound]
@@ -260,13 +263,15 @@ final class KittenText {
                     let phonemes = phonemes(phrase)
                     if phonemes == 0 { continue }
                     for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
-                    // The engine takes the longest phrase and goes on after it.
-                    if start >= next { last[start] = i }
+                    end = i
                 }
             }
+            // The engine takes the longest phrase and goes on after it.
+            if start >= next { last[start] = end }
+            for piece in start..<end { inside[piece] = true }
             next = max(next, last[start] + 1)
         }
-        return (tokens, last)
+        return (tokens, last, inside)
     }
 
     /// Words in between separators, and each separator and, with `cjk`, each CJK character on its own.

@@ -75,8 +75,8 @@ internal class KittenText(lexicon: String) {
      * [customSentences] is true when the caller changes how the engine makes sentences.
      */
     fun split(raw: String, customSentences: Boolean = false): List<String> {
-        // To the engine these two are a space in some places and part of a word in others.
-        val input = raw.replace('\u000B', ' ').replace('\u000C', ' ')
+        // To the engine two of these are a space in some places and part of a word in others. NUL ends the text.
+        val input = raw.replace('\u000B', ' ').replace('\u000C', ' ').replace('\u0000', ' ')
         // Every letter as dense as the lexicon gets, and a sentence of its own.
         val letters = key(input).length
         if (letters.toLong() * (maxOf(phonemesPerLetter, 3) + TOKENS_PER_SENTENCE) + TOKENS_PER_SENTENCE <= MAX_TOKENS) {
@@ -87,7 +87,8 @@ internal class KittenText(lexicon: String) {
         val text = Normalizer.normalize(input, Normalizer.Form.NFC)
         val ranges = pieces(text)
         val last = IntArray(ranges.size)
-        val tokens = countTokens(text, ranges, last)
+        val inside = BooleanArray(ranges.size)
+        val tokens = countTokens(text, ranges, last, inside)
 
         var beforeSpace = Cut.SPACE
         val pieces = ranges.mapIndexed { i, range ->
@@ -116,7 +117,7 @@ internal class KittenText(lexicon: String) {
         val starts = generateSequence(0) { last[it] + 1 }.takeWhile { it < pieces.size }.toList()
         val atoms = starts.map { start ->
             val phrase = pieces.subList(start, last[start] + 1)
-            Atom(phrase.sumOf { it.tokens }, phrase.sumOf { it.words }, phrase.sumOf { it.marks }, phrase.last().cut)
+            Atom(phrase.sumOf { it.tokens }, phrase.sumOf { it.words }, phrase.sumOf { it.marks }, if (inside[last[start]]) Cut.NO else phrase.last().cut)
         }
 
         // The engine cuts after each mark, joins up to 5 words again and cuts after 20. It
@@ -147,9 +148,10 @@ internal class KittenText(lexicon: String) {
      * word of a phrase counts for at least its share, and for its own phonemes, because the
      * engine can end a sentence inside the phrase and compares its spaces. A phrase whose words do
      * not fit is refused even if the phrase would: a wrong guess crashes the app. [last] gets
-     * the last piece of the phrase that starts at a piece, or the piece itself.
+     * the last piece of the phrase that starts at a piece, or the piece itself. A cut after a piece
+     * that is [inside] another phrase is the last choice: the engine can use that phrase instead.
      */
-    private fun countTokens(text: String, ranges: List<IntRange>, last: IntArray): IntArray {
+    private fun countTokens(text: String, ranges: List<IntRange>, last: IntArray, inside: BooleanArray): IntArray {
         val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
         val tokens = IntArray(words.size) { i ->
             val exact = if (words[i].isEmpty()) 0 else phonemes(words[i])
@@ -166,6 +168,7 @@ internal class KittenText(lexicon: String) {
             var pieces = 1
             var count = 1
             var i = start
+            var end = start
             while (pieces < longestPhrase && ++i < words.size) {
                 if (text[ranges[i].first] in SPACES) continue
                 if (words[i].isNotEmpty()) count++
@@ -176,10 +179,12 @@ internal class KittenText(lexicon: String) {
                     val phonemes = phonemes(phrase.toString())
                     if (phonemes == 0) continue
                     for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
-                    // The engine takes the longest phrase and goes on after it.
-                    if (start >= next) last[start] = i
+                    end = i
                 }
             }
+            // The engine takes the longest phrase and goes on after it.
+            if (start >= next) last[start] = end
+            inside.fill(true, start, end)
             next = maxOf(next, last[start] + 1)
         }
         return tokens
