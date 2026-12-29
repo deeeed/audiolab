@@ -32,6 +32,8 @@ internal class KittenText(lexicon: String) {
         val phrases = HashMap<String, Pair<Long, Int>>()
         for (path in lexicon.split(',').filter { it.isNotEmpty() }) {
             forEachLine(path) { line ->
+                // To the engine NUL ends a word but not its phonemes. No good lexicon has one.
+                require('\u0000' !in line) { "The lexicon is not a text file: $path" }
                 // "word || phonemes", or "word phonemes" in older files. Either may be indented.
                 val separator = line.indexOf("||")
                 val keyStart = line.indexOfFirst { it !in SPACES }.coerceAtLeast(0)

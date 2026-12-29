@@ -162,6 +162,10 @@ class KittenTextTest {
         assertTrue(kitten.split(List(100) { word }.joinToString(" ")).size > 1)
     }
 
+    @Test fun `a lexicon with NUL is refused`() {
+        assertThrows(IllegalArgumentException::class.java) { KittenText(folder.newFile().apply { writeText("a || h\nrx\u0000y || h h\n") }.path) }
+    }
+
     @Test fun `a phrase that overlaps another one is not cut`() {
         val kitten = KittenText(folder.newFile().apply { writeText("a . b || h h\nb c || h h\nd || ${"h ".repeat(29)}\n") }.path)
         val parts = (1..40).flatMap { n -> kitten.split(List(n) { "d" }.joinToString(" ") + " a. b c" + " d".repeat(40)) }

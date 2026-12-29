@@ -30,8 +30,8 @@ final class KittenText {
             defer { free(line) }
             while case let length = getline(&line, &capacity, file), length > 0 {
                 guard let line else { break }
-                // NUL would end the line here, but the engine reads on.
-                for i in 0..<length where line[i] == 0 { line[i] = 0x78 }
+                // To the engine NUL ends a word but not its phonemes. No good lexicon has one.
+                if memchr(line, 0, length) != nil { throw TtsConfigError("The lexicon is not a text file: \(path)") }
                 // "word || phonemes", or "word phonemes" in older files. Either may be indented.
                 let separator = strstr(line, "||")
                 let keyStart = line + strspn(line, " \t\n\r\u{0B}\u{0C}")
