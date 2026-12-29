@@ -42,16 +42,15 @@ export default function TtsScreen() {
     speakingRate,
     numThreads,
     debugMode,
-    provider,
     autoPlay,
     downloadedModels,
     ttsConfig,
+    supportsSpeakingRate,
     setText,
     setSpeakerId,
     setSpeakingRate,
     setNumThreads,
     setDebugMode,
-    setProvider,
     setAutoPlay,
     handleModelSelect,
     handleInitTts,
@@ -105,28 +104,19 @@ export default function TtsScreen() {
 
       {/* TTS Configuration */}
       <Section title="2. TTS Configuration">
-        {/* Threads & Provider: hidden on web — WASM is single-threaded, CPU only */}
+        {/* Hidden on web: WASM is single-threaded */}
         {Platform.OS !== 'web' && (
-          <>
-            <ConfigRow label="Number of Threads:">
-              <TextInput
-                style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface }}
-                keyboardType="numeric"
-                value={numThreads.toString()}
-                onChangeText={(value) => {
-                  const threadCount = parseInt(value);
-                  if (!isNaN(threadCount) && threadCount > 0) setNumThreads(threadCount);
-                }}
-              />
-            </ConfigRow>
-
-            <ConfigRow label="Provider:">
-              <View style={{ flexDirection: 'row', gap: theme.gap?.s ?? 8 }}>
-                <ThemedButton label="CPU" variant={provider === 'cpu' ? 'primary' : 'secondary'} onPress={() => setProvider('cpu')} compact />
-                <ThemedButton label="GPU" variant={provider === 'gpu' ? 'primary' : 'secondary'} onPress={() => setProvider('gpu')} compact />
-              </View>
-            </ConfigRow>
-          </>
+          <ConfigRow label="Number of Threads:">
+            <TextInput
+              style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface }}
+              keyboardType="numeric"
+              value={numThreads.toString()}
+              onChangeText={(value) => {
+                const threadCount = parseInt(value);
+                if (!isNaN(threadCount) && threadCount > 0) setNumThreads(threadCount);
+              }}
+            />
+          </ConfigRow>
         )}
 
         <ConfigRow label="Debug Mode:">
@@ -194,14 +184,16 @@ export default function TtsScreen() {
               </View>
             )}
 
-            <ConfigRow label="Speaking Rate:">
-              <TextInput
-                style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface }}
-                keyboardType="numeric"
-                value={speakingRate.toString()}
-                onChangeText={(value) => setSpeakingRate(parseFloat(value) || 1.0)}
-              />
-            </ConfigRow>
+            {supportsSpeakingRate && (
+              <ConfigRow label="Speaking Rate:">
+                <TextInput
+                  style={{ padding: 8, borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: theme.roundness, color: theme.colors.onSurface }}
+                  keyboardType="numeric"
+                  value={speakingRate.toString()}
+                  onChangeText={(value) => setSpeakingRate(parseFloat(value) || 1.0)}
+                />
+              </ConfigRow>
+            )}
 
             <ConfigRow label="Auto-play Audio:">
               <Switch value={autoPlay} onValueChange={setAutoPlay} />
