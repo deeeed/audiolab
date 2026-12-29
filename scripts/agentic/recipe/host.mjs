@@ -67,11 +67,11 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
 // The name the bridge gives the assigned device, and how many running devices share it.
 // IOS_SIMULATOR may be a name or a UDID.
 async function assignedDevice({ platform, serial, simulator }, execute) {
-  const run = async (command, ...argv) => (await execute(command, argv)).stdout.trim();
+  const run = async (command, ...argv) => (await execute(command, argv, { timeout: 10000 })).stdout.trim();
   if (platform === 'ios') {
     const simulators = Object.values(JSON.parse(await run('xcrun', 'simctl', 'list', 'devices', '-j')).devices).flat();
     const name = simulators.find(entry => entry.udid === simulator)?.name ?? simulator;
-    return { name, count: simulators.filter(entry => entry.name === name && entry.state === 'Booted').length };
+    return { name, count: simulators.filter(entry => entry.name.toLowerCase() === name.toLowerCase() && entry.state === 'Booted').length };
   }
   const label = async id => {
     const [model, release, sdk] = await Promise.all(['ro.product.model', 'ro.build.version.release', 'ro.build.version.sdk'].map(prop => run('adb', '-s', id, 'shell', 'getprop', prop)));
