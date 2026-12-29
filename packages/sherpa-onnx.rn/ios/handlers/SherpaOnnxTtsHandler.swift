@@ -161,7 +161,9 @@ import CSherpaOnnx
                     try readReferenceAudio(config["referenceAudioFile"] as? String)
             }
             // Create filename
-            let fileName = fileNamePrefix != nil ? "\(fileNamePrefix!)_\(Int(Date().timeIntervalSince1970))" : "generated_audio_\(Int(Date().timeIntervalSince1970))"
+            // Milliseconds, so that two requests do not get the same file.
+            let time = Int(Date().timeIntervalSince1970 * 1000)
+            let fileName = "\(fileNamePrefix ?? "generated_audio")_\(time)"
             let fileManager = FileManager.default
             let cacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
             let filePath = cacheDir.appendingPathComponent("\(fileName).wav")
@@ -269,7 +271,7 @@ import CSherpaOnnx
         }
 
         if kittenText != nil, !options.phonemeCodepoints.isEmpty {
-            for sentences in KittenText.split(options.phonemeCodepoints) {
+            for sentences in try KittenText.split(options.phonemeCodepoints) {
                 var part = options
                 part.phonemeCodepoints = sentences
                 try run(text, part)

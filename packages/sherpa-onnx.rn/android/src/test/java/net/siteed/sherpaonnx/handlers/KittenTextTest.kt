@@ -122,6 +122,20 @@ class KittenTextTest {
         assertTrue(error.message, error.message!!.contains("Put spaces in 'ten-ten"))
     }
 
+    @Test fun `a hyphenated word counts by its own entry`() {
+        val kitten = KittenText(folder.newFile().apply { writeText("a-b || h h\na || ${"h ".repeat(300)}\nb || ${"h ".repeat(300)}\n") }.path)
+        assertEquals(1, kitten.split(List(100) { "a-b" }.joinToString(" ")).size)
+        assertThrows(IllegalArgumentException::class.java) { kitten.split("b-a") }
+    }
+
+    @Test fun `a long word of phonemes is not cut`() {
+        fun codes(text: String) = text.map { it.code }.toIntArray()
+        val word = "ə".repeat(300)
+        val calls = KittenText.split(arrayOf(codes("hɛlˈoʊ ".repeat(40) + word + " wˈɜːld.")))
+        assertEquals(1, calls.flatMap { it.toList() }.count { String(it.map { c -> c.toChar() }.toCharArray()).trim() == word })
+        assertThrows(IllegalArgumentException::class.java) { KittenText.split(arrayOf(codes("h " + "ə".repeat(600)))) }
+    }
+
     @Test fun `phonemes that fit are not touched`() {
         val sentences = Array(3) { "hɛlˈoʊ wˈɜːld.".map { it.code }.toIntArray() }
         assertSame(sentences, KittenText.split(sentences).single())

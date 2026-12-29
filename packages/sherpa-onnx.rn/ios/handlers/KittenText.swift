@@ -137,14 +137,14 @@ final class KittenText {
             let range = ranges[starts[part.lowerBound]].lowerBound..<ranges[last[starts[part.upperBound - 1]]].upperBound
             let atom = atoms[part.lowerBound]
             if part.count == 1 && atom.tokens + overhead(atom.words, atom.marks) > K.maxTokens {
-                throw TtsConfigError("Kitten cannot speak a word of more than \(K.maxTokens) tokens. Put spaces in '\(string(range).prefix(40))...'")
+                throw K.tooLong(string(range))
             }
             return string(range)
         }
     }
 
     /// Phoneme sentences to generate one after the other. Input that fits comes back unchanged.
-    static func split(_ sentences: [[Int32]]) -> [[[Int32]]] {
+    static func split(_ sentences: [[Int32]]) throws -> [[[Int32]]] {
         // Each run of maxPhonemes gets its own start, end and padding.
         func tokens(_ sentence: [Int32]) -> Int {
             let count = sentence.reduce(0) { $0 + phonemeTokens($1) }
@@ -156,14 +156,18 @@ final class KittenText {
         var used = partTokens
         for sentence in sentences {
             var beforeSpace = Cut.space
-            let atoms = sentence.map { phoneme -> Atom in
-                guard let c = Unicode.Scalar(UInt32(bitPattern: phoneme)) else { return Atom(tokens: 1) }
+            // A number that is no character is part of a word.
+            let scalars = sentence.map { Unicode.Scalar(UInt32(bitPattern: $0)) ?? "\u{FFFD}" }
+            let ranges = pieces(scalars, cjk: false)
+            let atoms = ranges.map { range -> Atom in
+                let c = scalars[range.lowerBound]
                 if isSpace(c) { return Atom(tokens: 1, cut: beforeSpace) }
                 beforeSpace = isSentenceEnd(c) ? .sentence : isMark(c) ? .clause : .space
-                return Atom(tokens: phonemeTokens(phoneme), cut: isMark(c) ? .punctuation : .no)
+                return Atom(tokens: sentence[range].reduce(0) { $0 + phonemeTokens($1) }, cut: isMark(c) ? .punctuation : .no)
             }
             for part in cut(atoms, limit: maxPhonemes, overhead: { _, _ in 0 }) {
-                let piece = Array(sentence[part])
+                let piece = Array(sentence[ranges[part.lowerBound].lowerBound..<ranges[part.upperBound - 1].upperBound])
+                if tokens(piece) > maxTokens { throw tooLong(string(scalars[ranges[part.lowerBound]])) }
                 if used + tokens(piece) > partTokens {
                     calls.append([])
                     used = 0
@@ -173,6 +177,10 @@ final class KittenText {
             }
         }
         return calls
+    }
+
+    private static func tooLong(_ word: String) -> TtsConfigError {
+        TtsConfigError("Kitten cannot speak a word of more than \(maxTokens) tokens. Put spaces in '\(word.prefix(40))...'")
     }
 
     /// Fills each part up to `limit` tokens and ends it at the last of the best places to cut.
@@ -213,15 +221,16 @@ final class KittenText {
         return Int(entries[low - 1] & KittenText.maxCount)
     }
 
-    /// Tokens of each word, never too low: its phonemes in the lexicon, or those of its parts
-    /// between hyphens. The engine skips a word it does not find. It also finds phrases: each
+    /// Tokens of each word, never too low: its phonemes in the lexicon, or else those of its
+    /// parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
     /// word of a phrase counts for at least its share. `last` is the last piece of the phrase
     /// that starts at a piece, or the piece itself.
     private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int]) {
         typealias K = KittenText
         let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
-        var tokens = words.map { word in
-            word.isEmpty ? 0 : max(phonemes(word), word.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) })
+        var tokens = words.map { word -> Int in
+            let exact = word.isEmpty ? 0 : phonemes(word)
+            return exact > 0 ? exact : word.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) }
         }
         var last = Array(words.indices)
         var next = 0
@@ -248,11 +257,11 @@ final class KittenText {
         return (tokens, last)
     }
 
-    /// Words in between separators, and each separator and each CJK character on its own.
-    private static func pieces(_ scalars: [Unicode.Scalar]) -> [Range<Int>] {
+    /// Words in between separators, and each separator and, with `cjk`, each CJK character on its own.
+    private static func pieces(_ scalars: [Unicode.Scalar], cjk: Bool = true) -> [Range<Int>] {
         var ranges: [Range<Int>] = []
         var start = 0
-        for (i, c) in scalars.enumerated() where !isWord(c) || isCjk(c) {
+        for (i, c) in scalars.enumerated() where !isWord(c) || cjk && isCjk(c) {
             if start < i { ranges.append(start..<i) }
             ranges.append(i..<(i + 1))
             start = i + 1

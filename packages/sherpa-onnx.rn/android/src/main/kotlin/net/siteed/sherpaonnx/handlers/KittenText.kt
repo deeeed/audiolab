@@ -117,9 +117,7 @@ internal class KittenText(lexicon: String) {
         return cut(atoms, PART_TOKENS, overhead).map { part ->
             val string = text.substring(ranges[starts[part.first]].first, ranges[last[starts[part.last]]].last + 1)
             val atom = atoms[part.first]
-            require(part.first != part.last || atom.tokens + overhead(atom.words, atom.marks) <= MAX_TOKENS) {
-                "Kitten cannot speak a word of more than $MAX_TOKENS tokens. Put spaces in '${string.take(40)}...'"
-            }
+            require(part.first != part.last || atom.tokens + overhead(atom.words, atom.marks) <= MAX_TOKENS) { tooLong(string) }
             string
         }
     }
@@ -133,15 +131,16 @@ internal class KittenText(lexicon: String) {
     }
 
     /**
-     * Tokens of each word, never too low: its phonemes in the lexicon, or those of its parts
-     * between hyphens. The engine skips a word it does not find. It also finds phrases: each
+     * Tokens of each word, never too low: its phonemes in the lexicon, or else those of its
+     * parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
      * word of a phrase counts for at least its share. [last] gets the last piece of the phrase
      * that starts at a piece, or the piece itself.
      */
     private fun countTokens(text: String, ranges: List<IntRange>, last: IntArray): IntArray {
         val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
         val tokens = IntArray(words.size) { i ->
-            if (words[i].isEmpty()) 0 else maxOf(phonemes(words[i]), words[i].split('-').sumOf { phonemes(it) })
+            val exact = if (words[i].isEmpty()) 0 else phonemes(words[i])
+            if (exact > 0) exact else words[i].split('-').sumOf { phonemes(it) }
         }
         var next = 0
         for (start in words.indices) {
@@ -212,17 +211,20 @@ internal class KittenText(lexicon: String) {
             var used = PART_TOKENS
             for (sentence in sentences) {
                 var beforeSpace = Cut.SPACE
-                val atoms = sentence.map { phoneme ->
-                    val c = phoneme.toChar()
+                val text = String(CharArray(sentence.size) { sentence[it].toChar() })
+                val ranges = pieces(text, cjk = false)
+                val atoms = ranges.map { range ->
+                    val c = text[range.first]
                     if (c in SPACES) {
                         Atom(tokens = 1, cut = beforeSpace)
                     } else {
                         beforeSpace = if (c in SENTENCE_ENDS) Cut.SENTENCE else if (c in MARKS) Cut.CLAUSE else Cut.SPACE
-                        Atom(tokens = phonemeTokens(phoneme), cut = if (c in MARKS) Cut.PUNCTUATION else Cut.NO)
+                        Atom(tokens = range.sumOf { phonemeTokens(sentence[it]) }, cut = if (c in MARKS) Cut.PUNCTUATION else Cut.NO)
                     }
                 }
                 for (part in cut(atoms, MAX_PHONEMES) { _, _ -> 0 }) {
-                    val piece = sentence.sliceArray(part)
+                    val piece = sentence.sliceArray(ranges[part.first].first..ranges[part.last].last)
+                    require(tokens(piece) <= MAX_TOKENS) { tooLong(text.substring(ranges[part.first])) }
                     if (used + tokens(piece) > PART_TOKENS) {
                         calls += mutableListOf<IntArray>()
                         used = 0
@@ -233,6 +235,8 @@ internal class KittenText(lexicon: String) {
             }
             return calls.map { it.toTypedArray() }
         }
+
+        private fun tooLong(word: String) = "Kitten cannot speak a word of more than $MAX_TOKENS tokens. Put spaces in '${word.take(40)}...'"
 
         /** Fills each part up to [limit] tokens and ends it at the last of the best places to cut. */
         private fun cut(atoms: List<Atom>, limit: Int, overhead: (words: Int, marks: Int) -> Int): List<IntRange> {
@@ -276,15 +280,15 @@ internal class KittenText(lexicon: String) {
             }
         }
 
-        /** Words in between separators, and each separator and each CJK character on its own. */
-        private fun pieces(text: String): List<IntRange> {
+        /** Words in between separators, and each separator and, with [cjk], each CJK character on its own. */
+        private fun pieces(text: String, cjk: Boolean = true): List<IntRange> {
             val ranges = mutableListOf<IntRange>()
             var start = 0
             var i = 0
             while (i < text.length) {
                 val c = text.codePointAt(i)
                 val end = i + Character.charCount(c)
-                if (text[i] in SPACES || text[i] in MARKS || isCjk(c)) {
+                if (text[i] in SPACES || text[i] in MARKS || cjk && isCjk(c)) {
                     if (start < i) ranges += start until i
                     ranges += i until end
                     start = end
