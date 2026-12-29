@@ -8,7 +8,7 @@ import runtimeConfig from '../lib/runtime-config.cjs';
 const { appRootFor } = runtimeConfig;
 export { appRootFor };
 
-import { recordingTarget, recipeVideoRecorder, isPhysicalIOS } from './recording-target.mjs';
+import { recordingTarget, recipeVideoRecorder, unrecordedReason } from './recording-target.mjs';
 import { createRecipeRunner } from '@farmslot/recipe-runner';
 import { createAdapters, createBridge, readRecentMetroLog, readRecentLog, getQueryCatalogue, validateQueryCatalogue } from './adapters.mjs';
 
@@ -64,6 +64,18 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
     metadata: { adapter, git_ref: now.gitRef, branch: now.branch, dirty } });
 }
 
+// The recipe follows --device, the recorder follows the assigned serial or simulator: refuse
+// footage of another device. --device is a case-insensitive part of the device name.
+export async function assertRecordsRecipeDevice({ platform, device, serial, simulator }, execute = promisify(execFile)) {
+  if (!device) return;
+  let assigned;
+  if (platform === 'ios') assigned = simulator;
+  if (platform === 'android') assigned = (await execute('adb', ['-s', serial, 'shell', 'getprop', 'ro.product.model'])).stdout.trim();
+  if (!assigned) return;
+  const [requested, recorded] = [device.replace(/^sim:/i, ''), assigned].map(name => name.toLowerCase());
+  if (!recorded.includes(requested) && !requested.includes(recorded)) throw new Error(`The recipe runs on ${device}, but the assigned recording device is ${assigned}.`);
+}
+
 export function createAudiolabHost({ app, platform, device, projectRoot = repoRoot, noHud = false, updateBaselines = false }) {
   const appRoot = appRootFor(projectRoot, app);
   const scopedManifest = createAudiolabManifest(app);
@@ -72,14 +84,18 @@ export function createAudiolabHost({ app, platform, device, projectRoot = repoRo
   const runner = createRecipeRunner({ actionManifest: scopedManifest,
     adapters: createAdapters({ app, appRoot, platform, device, actions: actionNames, updateBaselines }),
     defaultSource: provenance, hud: noHud ? false : { enabled: true },
-    recording: { videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: () => recordingTarget(recordingInput) } },
+    recording: { videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: async () => {
+      await assertRecordsRecipeDevice(recordingInput);
+      return recordingTarget(recordingInput);
+    } } },
     runner: { source: 'audiolab', git_ref: 'checkout', name: 'audiolab-recipe' },
   });
   return { runner, appRoot,
     request(input) {
       const before = checkoutState(projectRoot);
-      // The runner records UI recipes by default. Physical iOS has no recorder, so it keeps screenshots.
-      return { ...(isPhysicalIOS(recordingInput) ? { recordVideo: 'off', recordingReason: 'Physical iOS has no video recorder; the recipe keeps screenshots.' } : {}),
+      // The runner records UI recipes by default; a target that cannot be recorded keeps screenshots.
+      const recordingReason = unrecordedReason(recordingInput);
+      return { ...(recordingReason ? { recordVideo: 'off', recordingReason } : {}),
         ...input, projectRoot, adapter: platform,
         librarySources: [{ name: 'audiolab', root: libraryRoot, provenance }],
         async finalizeArtifacts(context) {
