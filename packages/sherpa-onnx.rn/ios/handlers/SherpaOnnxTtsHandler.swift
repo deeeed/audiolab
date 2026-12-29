@@ -53,7 +53,7 @@ import CSherpaOnnx
             var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: model)
 
             needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
-            kittenText = config["ttsModelType"] as? String == "kitten" ? KittenText(lexicon: String(cString: model.kitten.lexicon)) : nil
+            kittenText = config["ttsModelType"] as? String == "kitten" ? try KittenText(lexicon: String(cString: model.kitten.lexicon)) : nil
 
             // Log and Create TTS instance
             NSLog("--> Calling SherpaOnnxCreateOfflineTts...")

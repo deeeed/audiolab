@@ -6,12 +6,55 @@ import Foundation
 /// positions. One token more makes ONNX Runtime throw, which ends the app process. So the
 /// tokens are counted here first, never too low, and long input becomes several calls.
 final class KittenText {
-    private let lexicon: String
+    /// The lexicon, read once like the engine does, so that a file changed later does not
+    /// matter. Sorted, and each entry holds the hash of its key and its number of phonemes.
+    private var entries: [UInt64] = []
 
-    /// Most phonemes the lexicon gives for one letter of a word. 0 until it was read once.
-    private var phonemesPerLetter = 0
+    /// Most phonemes the lexicon gives for one letter of a word.
+    private var phonemesPerLetter = 1
 
-    init(lexicon: String) { self.lexicon = lexicon }
+    /// Words, spaces and marks in the longest phrase of the lexicon.
+    private var longestPhrase = 1
+
+    init(lexicon: String) throws {
+        typealias K = KittenText
+        let spaces = CharacterSet(charactersIn: " \t\n\r\u{0B}\u{0C}")
+        for path in lexicon.split(separator: ",") {
+            guard let file = fopen(String(path), "r") else { throw TtsConfigError("Could not read the lexicon: \(path)") }
+            defer { fclose(file) }
+            var line: UnsafeMutablePointer<CChar>?
+            var capacity = 0
+            defer { free(line) }
+            while getline(&line, &capacity, file) > 0 {
+                guard let line else { break }
+                // "word || phonemes", or "word phonemes" in older files. Either may be indented.
+                let separator = strstr(line, "||")
+                let keyStart = line + strspn(line, " \t\n\r\u{0B}\u{0C}")
+                guard line[0] != 0x23, let keyEnd = separator ?? strpbrk(keyStart, " \t\n\r\u{0B}\u{0C}"), keyEnd > keyStart else { continue }
+                // One for each character: UTF-8 continues with 10xxxxxx, and only spaces come before "!".
+                var phonemes = 0
+                var c = separator.map { $0 + 2 } ?? keyEnd
+                while c.pointee != 0 {
+                    let byte = UInt8(bitPattern: c.pointee)
+                    if byte > 0x20 && byte & 0xC0 != 0x80 { phonemes += 1 }
+                    c += 1
+                }
+                guard phonemes > 0 else { continue }
+                let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
+                let entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: spaces))
+                entries.append(K.hash(entry) | min(UInt64(phonemes), K.maxCount))
+                var letters = entry.unicodeScalars.count
+                if entry.unicodeScalars.contains(where: { !K.isWord($0) || K.isCjk($0) }) {
+                    let scalars = Array(entry.unicodeScalars)
+                    let parts = K.pieces(scalars)
+                    letters = parts.reduce(0) { $0 + (K.isWord(scalars[$1.lowerBound]) ? $1.count : 0) }
+                    longestPhrase = max(longestPhrase, parts.count)
+                }
+                if letters > 0 { phonemesPerLetter = max(phonemesPerLetter, K.divideUp(phonemes, letters)) }
+            }
+        }
+        entries.sort()
+    }
 
     static let maxTokens = 512
 
@@ -24,6 +67,9 @@ final class KittenText {
 
     /// Phonemes per sentence that every Kitten model takes without cutting it in the middle of a word.
     private static let maxPhonemes = 250
+
+    /// The bits of a lexicon entry that hold its number of phonemes.
+    private static let maxCount: UInt64 = 0xFFFF
 
     /// Where a text may be cut. A higher value is a better place.
     private enum Cut: Int { case no, punctuation, space, clause, sentence }
@@ -42,7 +88,7 @@ final class KittenText {
         typealias K = KittenText
         // Every letter as dense as the lexicon gets, and a sentence of its own.
         let letters = K.key(input).unicodeScalars.count
-        if phonemesPerLetter > 0, letters * (max(phonemesPerLetter, 3) + K.tokensPerSentence) + K.tokensPerSentence <= K.maxTokens {
+        if letters * (max(phonemesPerLetter, 3) + K.tokensPerSentence) + K.tokensPerSentence <= K.maxTokens {
             return [input]
         }
 
@@ -50,11 +96,10 @@ final class KittenText {
         let scalars = Array(input.precomposedStringWithCanonicalMapping.unicodeScalars)
         let ranges = K.pieces(scalars)
         func string(_ range: Range<Int>) -> String { K.string(scalars[range]) }
-        let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(string($0)) : "" }
-        let tokens = try countTokens(of: words)
+        let (tokens, joined) = countTokens(scalars, ranges)
 
         var beforeSpace = Cut.space
-        let atoms = ranges.enumerated().map { i, range -> Atom in
+        var atoms = ranges.enumerated().map { i, range -> Atom in
             let c = scalars[range.lowerBound]
             // The engine looks this space up like a Chinese character.
             if c == "\u{3000}" { return Atom(tokens: tokens[i], words: 1, cut: beforeSpace) }
@@ -70,6 +115,7 @@ final class KittenText {
             if scalars[range].contains(where: { CharacterSet.alphanumerics.contains($0) }) { beforeSpace = .space }
             return Atom(tokens: tokens[i], words: 1, cut: K.isCjk(c) ? .punctuation : .no)
         }
+        for i in atoms.indices where joined[i] { atoms[i].cut = .no }
 
         // The engine cuts after each mark, joins up to 5 words again and cuts after 20. It
         // goes back to a space or mark for that cut, but two sentences hold at least 20 words.
@@ -79,7 +125,7 @@ final class KittenText {
         if K.cut(atoms, limit: K.maxTokens, overhead: overhead).count == 1 && atoms.count > 1 { return [input] }
         return try K.cut(atoms, limit: K.partTokens, overhead: overhead).map { part in
             let range = ranges[part.lowerBound].lowerBound..<ranges[part.upperBound - 1].upperBound
-            if part.count == 1 && atoms[part.lowerBound].tokens + K.tokensPerSentence * 3 > K.maxTokens {
+            if joined[part.upperBound - 1] || part.count == 1 && atoms[part.lowerBound].tokens + K.tokensPerSentence * 3 > K.maxTokens {
                 throw TtsConfigError("Kitten cannot speak a word of more than \(K.maxTokens) tokens. Put spaces in '\(string(range).prefix(40))...'")
             }
             return string(range)
@@ -143,54 +189,53 @@ final class KittenText {
         return parts
     }
 
+    /// The phonemes the lexicon has for `key`, or 0.
+    private func phonemes(_ key: String) -> Int {
+        let hash = KittenText.hash(key)
+        // The last entry that is not after the highest one possible for this key.
+        var (low, high) = (0, entries.count)
+        while low < high {
+            let middle = (low + high) / 2
+            if entries[middle] <= hash | KittenText.maxCount { low = middle + 1 } else { high = middle }
+        }
+        guard low > 0, entries[low - 1] & ~KittenText.maxCount == hash else { return 0 }
+        return Int(entries[low - 1] & KittenText.maxCount)
+    }
+
     /// Tokens of each word, never too low: its phonemes in the lexicon, or those of its parts
     /// between hyphens. The engine skips a word it does not find. It also finds phrases: each
-    /// word of a phrase counts for its share of the phonemes.
-    private func countTokens(of words: [String]) throws -> [Int] {
+    /// word of a phrase counts for at least its share. `joined` is true for each piece that has
+    /// more of its phrase after it.
+    private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], joined: [Bool]) {
         typealias K = KittenText
-        var found: [String: Int] = [:]
-        for word in words where !word.isEmpty {
-            found[word] = 0
-            for part in word.split(separator: "-") { found[String(part)] = 0 }
+        let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
+        var tokens = words.map { word in
+            word.isEmpty ? 0 : max(phonemes(word), word.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) })
         }
-        for path in lexicon.split(separator: ",") {
-            guard let file = fopen(String(path), "r") else { throw TtsConfigError("Could not read the lexicon: \(path)") }
-            defer { fclose(file) }
-            var line: UnsafeMutablePointer<CChar>?
-            var capacity = 0
-            defer { free(line) }
-            while getline(&line, &capacity, file) > 0 {
-                guard let line else { break }
-                // "word || phonemes", or "word phonemes" in older files. Either may be indented.
-                let separator = strstr(line, "||")
-                let keyStart = line + strspn(line, " \t\n\r\u{0B}\u{0C}")
-                guard line[0] != 0x23, let keyEnd = separator ?? strpbrk(keyStart, " \t\n\r\u{0B}\u{0C}"), keyEnd > keyStart else { continue }
-                let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
-                let entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: CharacterSet(charactersIn: " \t\n\r\u{0B}\u{0C}")))
-                // One for each character: UTF-8 continues with 10xxxxxx, and only spaces come before "!".
-                var phonemes = 0
-                var c = separator.map { $0 + 2 } ?? keyEnd
-                while c.pointee != 0 {
-                    let byte = UInt8(bitPattern: c.pointee)
-                    if byte > 0x20 && byte & 0xC0 != 0x80 { phonemes += 1 }
-                    c += 1
-                }
-                if let known = found[entry] { found[entry] = max(known, phonemes) }
-                var letters = entry.unicodeScalars.count
-                if entry.unicodeScalars.contains(where: { !K.isWord($0) || K.isCjk($0) }) {
-                    let scalars = Array(entry.unicodeScalars)
-                    let parts = K.pieces(scalars).filter { K.isWord(scalars[$0.lowerBound]) }.map { K.string(scalars[$0]) }
-                    letters = parts.reduce(0) { $0 + $1.unicodeScalars.count }
-                    for part in parts {
-                        if let known = found[part] { found[part] = max(known, K.divideUp(phonemes, parts.count)) }
-                    }
-                }
-                if letters > 0 { phonemesPerLetter = max(phonemesPerLetter, K.divideUp(phonemes, letters)) }
+        var joined = [Bool](repeating: false, count: words.count)
+        let isCjk = ranges.indices.map { !words[$0].isEmpty && K.isCjk(scalars[ranges[$0].lowerBound]) }
+        var next = 0
+        for start in words.indices where !words[start].isEmpty {
+            // The engine puts a space between all pieces, also around a space, but not inside Chinese.
+            var phrase = words[start]
+            var count = 1
+            var end = start
+            for i in (start + 1)..<max(start + 1, min(words.count, start + longestPhrase)) {
+                if !isCjk[i - 1] || !isCjk[i] { phrase += " " }
+                phrase += words[i].isEmpty ? K.engineMark(scalars[ranges[i].lowerBound]) : words[i]
+                if !words[i].isEmpty { count += 1 }
+                let phonemes = phonemes(phrase)
+                if phonemes == 0 { continue }
+                end = i
+                for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
+            }
+            // It takes the longest phrase and goes on after it.
+            if start >= next {
+                for i in start..<end { joined[i] = true }
+                next = end + 1
             }
         }
-        return words.map { word in
-            max(found[word] ?? 0, word.split(separator: "-").reduce(0) { $0 + (found[String($1)] ?? 0) })
-        }
+        return (tokens, joined)
     }
 
     /// Words in between separators, and each separator and each CJK character on its own.
@@ -244,6 +289,25 @@ final class KittenText {
         case ",", ".", ";", ":", "!", "?", "，", "、", "。", "！", "？", "；", "：", "…": return true
         default: return false
         }
+    }
+
+    /// What the engine makes of a mark before it looks for phrases. Any other separator is a space.
+    private static func engineMark(_ c: Unicode.Scalar) -> String {
+        switch c {
+        case ",", "，", "、", ":", "：": return ","
+        case ".", "。", "…": return "."
+        case ";", "；": return ";"
+        case "!", "！": return "!"
+        case "?", "？": return "?"
+        default: return " "
+        }
+    }
+
+    /// 48 bits of FNV-1a. The bits of `maxCount` are 0.
+    private static func hash(_ key: String) -> UInt64 {
+        var hash: UInt64 = 0xCBF29CE484222325
+        for byte in key.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001B3 }
+        return (hash ^ (hash >> 32)) << 16
     }
 
     private static func isSentenceEnd(_ c: Unicode.Scalar) -> Bool { ".!?。！？…".unicodeScalars.contains(c) }

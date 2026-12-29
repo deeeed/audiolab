@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -33,6 +34,13 @@ class WavWriterTest {
         var chunks = 0
         WavWriter.read(file) { ++chunks < 2 }
         assertEquals(2, chunks)
+    }
+
+    @Test fun `folders in the path are made`() {
+        val file = File(folder.root, "book/chapters/intro.wav")
+        WavWriter(file, 24_000).use { it.write(FloatArray(10)) }
+        assertEquals(64L, file.length())
+        assertThrows(IOException::class.java) { WavWriter(File(file, "part.wav"), 24_000) }
     }
 
     @Test fun `the file is closed when a write fails`() {

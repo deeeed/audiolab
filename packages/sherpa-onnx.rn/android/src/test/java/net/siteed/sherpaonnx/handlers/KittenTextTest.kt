@@ -67,8 +67,7 @@ class KittenTextTest {
         val dense = folder.newFile("dense.txt").apply { writeText("rx || ${"h ".repeat(33)}\nof rx || ${"h ".repeat(66)}\n") }.path
         val kitten = KittenText(dense)
         val text = List(16) { "rx" }.joinToString(" ")
-        repeat(2) { assertEquals(listOf(11, 5), kitten.split(text).map { it.trim().split(" ").size }) }
-        assertTrue(kitten.split(List(16) { "of" }.joinToString(" ")).size > 1)
+        assertEquals(listOf(11, 5), kitten.split(text).map { it.trim().split(" ").size })
         assertSame("rx", kitten.split("rx").single())
     }
 
@@ -77,9 +76,38 @@ class KittenTextTest {
         for (line in listOf("\trx $phonemes", " \t rx\t$phonemes\r", "rx\u000B$phonemes", "rx ${phonemes.replace(' ', '\r')}", "  rx  ||$phonemes")) {
             val kitten = KittenText(folder.newFile().apply { writeText("\n \n# x\n$line\n") }.path)
             val text = List(16) { "rx" }.joinToString(" ")
-            // The first call reads the file. The second one knows how dense it is.
-            repeat(2) { assertEquals(line, listOf(11, 5), kitten.split(text).map { it.trim().split(" ").size }) }
+            assertEquals(line, listOf(11, 5), kitten.split(text).map { it.trim().split(" ").size })
         }
+    }
+
+    @Test fun `a lexicon that changes later does not matter`() {
+        val file = folder.newFile().apply { writeText("rx || ${"h ".repeat(33)}\n") }
+        val kitten = KittenText(file.path)
+        val text = List(16) { "rx" }.joinToString(" ")
+        file.writeText("rx || h\n")
+        assertEquals(2, kitten.split(text).size)
+        assertTrue(file.delete())
+        assertEquals(2, kitten.split(text).size)
+    }
+
+    @Test fun `a phrase of the lexicon is not cut`() {
+        // The engine finds a phrase with a space only when its key has three.
+        for ((key, phrase, separator) in listOf(Triple("new   york", "New York", " "), Triple("中国", "中国", ""), Triple("a   ,   b", "a , b", " "))) {
+            val kitten = KittenText(folder.newFile().apply { writeText("$key || ${"h ".repeat(21)}\nof || h\n") }.path)
+            for (start in listOf("", "of ", "of of ")) {
+                val text = start + List(60) { phrase }.joinToString(separator)
+                val parts = kitten.split(text)
+                assertEquals(text, parts.joinToString(""))
+                assertTrue(parts.size > 2)
+                assertEquals("$key $parts", 60, parts.sumOf { it.split(phrase).size - 1 })
+                parts.forEach { assertTrue(it, (it.split(phrase).size - 1) * 21 <= 400) }
+            }
+        }
+    }
+
+    @Test fun `a phrase over the limit is refused`() {
+        val kitten = KittenText(folder.newFile().apply { writeText("中国 || ${"h ".repeat(600)}\n") }.path)
+        assertThrows(IllegalArgumentException::class.java) { kitten.split("中国") }
     }
 
     @Test fun `a word over the limit is refused`() {

@@ -142,7 +142,7 @@ await SherpaOnnx.TTS.initialize(kitten);
 const speech = await SherpaOnnx.TTS.generateSpeech('Hello world', { speakerId: 2 });
 ```
 
-Long text works in one call. A Kitten model takes at most 512 tokens at a time: one per phoneme, space or punctuation mark, so about 450 characters of English. Longer text is spoken in parts, and the result is one WAV file. The count uses the phonemes in your `lexiconFile`, so a lexicon with long entries splits sooner. The cuts fall after a sentence where possible, then at a comma, then between words. Long `phonemeCodepoints` are split the same way. Only a single word over the limit fails, for example hundreds of words joined by hyphens; `error` then asks you to add spaces.
+Long text works in one call. A Kitten model takes at most 512 tokens at a time: one per phoneme, space or punctuation mark, so about 450 characters of English. Longer text is spoken in parts, and the result is one WAV file. The count uses the phonemes in your `lexiconFile` as `initialize()` read it, so a lexicon with long entries splits sooner. The cuts fall after a sentence where possible, then at a comma, then between words. Long `phonemeCodepoints` are split the same way. Only a single word over the limit fails, for example hundreds of words joined by hyphens; `error` then asks you to add spaces.
 
 #### Pocket (iOS and Android)
 

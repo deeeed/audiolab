@@ -2,13 +2,14 @@ package net.siteed.sherpaonnx.utils
 
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Writes a mono 16-bit WAV file piece by piece, so long audio is never in memory as a whole. */
 internal class WavWriter(private val output: RandomAccessFile, private val sampleRate: Int) : Closeable {
-    constructor(file: File, sampleRate: Int) : this(RandomAccessFile(file, "rw"), sampleRate)
+    constructor(file: File, sampleRate: Int) : this(open(file), sampleRate)
 
     init {
         try {
@@ -51,6 +52,12 @@ internal class WavWriter(private val output: RandomAccessFile, private val sampl
     companion object {
         private const val HEADER_BYTES = 44
         private const val CHUNK = 16384
+
+        private fun open(file: File): RandomAccessFile {
+            val folder = file.absoluteFile.parentFile
+            if (folder != null && !folder.isDirectory && !folder.mkdirs()) throw IOException("Could not create $folder")
+            return RandomAccessFile(file, "rw")
+        }
 
         /** Hands the samples of a file made by [WavWriter] to [onSamples] in chunks, until it returns false. */
         fun read(file: File, onSamples: (FloatArray) -> Boolean) = file.inputStream().buffered().use { input ->
