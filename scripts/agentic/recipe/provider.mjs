@@ -1,10 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ADAPTER_SDK_VERSION } from '@farmslot/adapter-sdk';
-import { createCdpVideoRecorder } from '@farmslot/recipe-runner';
-import { createAndroidVideoRecorder, createIosSimulatorVideoRecorder } from '@farmslot/adapter-rn';
 import { contextPorts } from '@farmslot/recipe-cli/harness';
-import { recordingTarget } from './recording-target.mjs';
+import { recordingTarget, recipeVideoRecorder } from './recording-target.mjs';
 import { runOwnedRecipeProcess, recipeExecutionSignal } from '@farmslot/recipe-runner/adapters/core';
 import { createBridge, createBridgeTransport, createAdapters } from './adapters.mjs';
 import { appDomain, appRootFor, createAudiolabManifest, resolveDevice, repoRoot } from './host.mjs';
@@ -55,6 +53,7 @@ export function createProvider(context) {
     ...(serial ? { ADB_SERIAL: serial, ...(serial.startsWith('emulator-') ? {} : { DEVICE_MODE: 'device' }) } : {}),
   };
   const env = { ...process.env, ...runtimeEnv };
+  const recordingInput = { platform, serial, simulator, device: explicitDevice, iosDevice, cdp, metro };
   let device;
   let liveAdapters;
   // Metro listeners on this port when launch began: a new listener is this launch's, and only
@@ -176,14 +175,7 @@ export function createProvider(context) {
           }),
         })),
       },
-      recording: { target: () => recordingTarget({ platform, serial, simulator, device: explicitDevice, iosDevice, cdp, metro }),
-        videoRecorder: async () => {
-          if (platform === 'web') return createCdpVideoRecorder({ cdpPort: cdp, urlIncludes: `:${metro}` });
-          if (platform === 'android') return createAndroidVideoRecorder(serial);
-          if (!iosDevice && !explicitDevice?.startsWith('device:'))
-            return createIosSimulatorVideoRecorder(simulator || explicitDevice);
-        },
-      },
+      recording: { target: () => recordingTarget(recordingInput), videoRecorder: async () => recipeVideoRecorder(recordingInput) },
     },
     cancel() { stopLaunchedMetro(); },
   };

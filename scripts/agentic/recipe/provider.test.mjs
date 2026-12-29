@@ -11,7 +11,8 @@ import { handleCall, recipeHarnessPath, sourceSnapshot, withProjectRecipeHost } 
 import { withRecipeExecutionSignal } from '@farmslot/recipe-runner/adapters/core';
 import { createProvider } from './provider.mjs';
 import { createBridge } from './adapters.mjs';
-import { repoRoot, createAudiolabManifest, createAudiolabHost } from './host.mjs';
+import { repoRoot, createAudiolabManifest, createAudiolabHost, assertRecordsRecipeDevice } from './host.mjs';
+import { recordingTarget } from './recording-target.mjs';
 
 function context(app = 'playground', platform = 'web') {
   return { project: { checkoutRoot: repoRoot, app: `apps/${app}` },
@@ -193,12 +194,54 @@ test('Expo CLI writes its event log to the declared destination', async t => {
   assert.ok(output.includes('init'), 'Expo logger did not initialize at its configured destination.');
 });
 
-test('local and project-hook requests preserve screenshot validation on physical iOS', () => {
-  const host = createAudiolabHost({ app: 'playground', platform: 'ios', device: 'device:Assigned iPhone' });
-  const request = host.request({ recipePath: 'playground.smoke.navigation' });
-  assert.equal(request.recordVideo, 'off');
-  assert.match(request.recordingReason, /screenshots/);
-  assert.equal(host.request({ recordVideo: 'full-run' }).recordVideo, 'full-run');
+test('local and project-hook requests record by default where the target can be recorded', t => {
+  const assigned = { IOS_DEVICE_UDID: undefined, IOS_SIMULATOR: 'assigned-simulator', ADB_SERIAL: 'assigned-serial', CDP_URL: undefined, CDP_PORT: '19746', METRO_PORT: '19745', WATCHER_PORT: undefined };
+  const saved = Object.fromEntries(Object.keys(assigned).map(key => [key, process.env[key]]));
+  const apply = values => { for (const [key, value] of Object.entries(values)) if (value === undefined) delete process.env[key];else process.env[key] = value; };
+  t.after(() => apply(saved));
+  const request = (platform, device, input = {}) => createAudiolabHost({ app: 'playground', platform, device }).request(input);
+  apply(assigned);
+  for (const [platform, device] of [['web', 'web'], ['android', 'Pixel 6a'], ['ios', 'sim:assigned-simulator']])
+    assert.equal('recordVideo' in request(platform, device), false, platform);
+  assert.match(request('ios', 'device:Assigned iPhone').recordingReason, /Physical iOS/);
+  assert.equal(request('ios', 'device:Assigned iPhone').recordVideo, 'off');
+  assert.equal(request('ios', 'device:Assigned iPhone', { recordVideo: 'full-run' }).recordVideo, 'full-run');
+  apply({ CDP_URL: 'http://127.0.0.1:9222' });
+  assert.match(request('web', 'web').recordingReason, /CDP_URL/);
+  apply({ IOS_SIMULATOR: undefined });
+  assert.match(request('ios', 'sim:assigned-simulator').recordingReason, /IOS_SIMULATOR/);
+  apply({ IOS_DEVICE_UDID: '00000000-0000000000000000', ADB_SERIAL: undefined, CDP_PORT: undefined });
+  assert.match(request('ios', 'Assigned iPhone').recordingReason, /Physical iOS/);
+  assert.match(request('android', 'Pixel 6a').recordingReason, /ADB_SERIAL/);
+  assert.match(request('web', 'web').recordingReason, /CDP_PORT/);
+});
+
+test('recording refuses a device other than the one running the recipe', async () => {
+  const props = { 'ro.product.model': 'Pixel 6a', 'ro.build.version.release': '17', 'ro.build.version.sdk': '37' };
+  let serials = ['assigned'];
+  let simulators = [{ name: 'audiolab-1', udid: 'assigned-udid', state: 'Booted' }];
+  let simulator = 'audiolab-1';
+  const execute = async (command, argv) => ({ stdout: command === 'xcrun' ? JSON.stringify({ devices: { runtime: simulators } })
+    : argv[0] === 'devices' ? `List of devices attached\n${serials.map(serial => `${serial}\tdevice`).join('\n')}\n\n` : `${props[argv.at(-1)]}\n` });
+  const check = (platform, device, ...live) => assertRecordsRecipeDevice({ platform, device, serial: 'assigned', simulator },
+    { execute, devices: async () => live.map(name => ({ name, platform })) });
+  await check('android', 'pixel 6a', 'Pixel 6a - 17 - API 37', 'Pixel 9 - 17 - API 37');
+  await assert.rejects(check('android', 'Pixel 6a', 'Pixel 6a - 17 - API 37', 'Pixel 6a - 16 - API 36'), /selects Pixel 6a - 17 - API 37, Pixel 6a - 16 - API 36/);
+  await assert.rejects(check('android', 'Pixel 9', 'Pixel 6a - 17 - API 37', 'Pixel 9 - 17 - API 37'), /assigned to Pixel 6a - 17 - API 37/);
+  await check('ios', 'sim:audiolab-1', 'sim:audiolab-1');
+  await assert.rejects(check('ios', 'sim:audiolab-1', 'sim:audiolab-10'), /selects sim:audiolab-10/);
+  await check('ios', 'sim:audiolab-1', 'sim:audiolab-1', 'sim:qa audiolab-1');
+  await assert.rejects(check('ios', 'sim:audiolab-1'), /no live device/);
+  simulator = 'assigned-udid';
+  await check('ios', 'sim:audiolab-1', 'sim:audiolab-1');
+  serials = ['assigned', 'twin'];
+  await assert.rejects(check('android', 'Pixel 6a', 'Pixel 6a - 17 - API 37'), /2 running devices are named Pixel 6a/);
+  simulators = [...simulators, { name: 'audiolab-1', udid: 'twin', state: 'Booted' }];
+  await assert.rejects(check('ios', 'sim:audiolab-1', 'sim:audiolab-1'), /2 running devices are named audiolab-1/);
+  await assertRecordsRecipeDevice({ platform: 'web', cdp: '19746' }, { browserPort: async () => 19746 });
+  await assert.rejects(assertRecordsRecipeDevice({ platform: 'web', cdp: '19746', cdpUrl: 'http://localhost:9222' }, {}), /CDP_URL/);
+  await assert.rejects(assertRecordsRecipeDevice({ platform: 'web', cdp: '19746' }, { browserPort: async () => 9222 }), /browser on port 9222/);
+  assert.deepEqual(await recordingTarget({ platform: 'ios', device: 'sim:audiolab-1' }), { kind: 'simulator', device: 'audiolab-1' });
 });
 
 test('web recording selects the shared CDP recorder and binds its assigned endpoint', async t => {
