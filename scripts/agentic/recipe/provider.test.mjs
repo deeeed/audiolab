@@ -218,14 +218,20 @@ test('local and project-hook requests record by default where the target can be 
 
 test('recording refuses a device other than the one running the recipe', async () => {
   const props = { 'ro.product.model': 'Pixel 6a', 'ro.build.version.release': '17', 'ro.build.version.sdk': '37' };
-  const check = (platform, device, ...live) => assertRecordsRecipeDevice({ platform, device, serial: 'assigned', simulator: 'audiolab-1' },
-    { execute: async (_, argv) => ({ stdout: `${props[argv.at(-1)]}\n` }), devices: async () => live.map(name => ({ name, platform })) });
+  const simulators = JSON.stringify({ devices: { runtime: [{ name: 'audiolab-1', udid: 'assigned-udid' }] } });
+  let simulator = 'audiolab-1';
+  const check = (platform, device, ...live) => assertRecordsRecipeDevice({ platform, device, serial: 'assigned', simulator },
+    { execute: async (command, argv) => ({ stdout: command === 'xcrun' ? simulators : `${props[argv.at(-1)]}\n` }), devices: async () => live.map(name => ({ name, platform })) });
   await check('android', 'pixel 6a', 'Pixel 6a - 17 - API 37', 'Pixel 9 - 17 - API 37');
   await assert.rejects(check('android', 'Pixel 6a', 'Pixel 6a - 17 - API 37', 'Pixel 6a - 16 - API 36'), /selects Pixel 6a - 17 - API 37, Pixel 6a - 16 - API 36/);
   await assert.rejects(check('android', 'Pixel 9', 'Pixel 6a - 17 - API 37', 'Pixel 9 - 17 - API 37'), /assigned to Pixel 6a - 17 - API 37/);
   await check('ios', 'sim:audiolab-1', 'sim:audiolab-1');
   await assert.rejects(check('ios', 'sim:audiolab-1', 'sim:audiolab-10'), /selects sim:audiolab-10/);
   await assert.rejects(check('ios', 'sim:audiolab-1'), /no live device/);
+  simulator = 'assigned-udid';
+  await check('ios', 'sim:audiolab-1', 'sim:audiolab-1');
+  await assertRecordsRecipeDevice({ platform: 'web', cdp: '19746' }, { browserPort: async () => 19746 });
+  await assert.rejects(assertRecordsRecipeDevice({ platform: 'web', cdp: '19746' }, { browserPort: async () => 9222 }), /browser on port 9222/);
   assert.deepEqual(await recordingTarget({ platform: 'ios', device: 'sim:audiolab-1' }), { kind: 'simulator', device: 'audiolab-1' });
 });
 

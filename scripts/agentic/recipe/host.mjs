@@ -64,12 +64,23 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
     metadata: { adapter, git_ref: now.gitRef, branch: now.branch, dirty } });
 }
 
+// IOS_SIMULATOR may be a name or a UDID; the bridge reports names.
+async function simulatorName(simulator, execute) {
+  const { stdout } = await execute('xcrun', ['simctl', 'list', 'devices', '-j']);
+  return Object.values(JSON.parse(stdout).devices).flat().find(entry => entry.udid === simulator)?.name ?? simulator;
+}
+
 // The bridge runs the recipe on the first live device whose name contains --device, while the
 // recorder films the assigned serial or simulator: refuse to record unless they are the same one.
-export async function assertRecordsRecipeDevice({ platform, device, serial, simulator }, { devices, execute = promisify(execFile) }) {
-  if (platform === 'web') return;
+// On web the bridge reads its browser from the connection file, the recorder from CDP_PORT.
+export async function assertRecordsRecipeDevice({ platform, device, serial, simulator, cdp }, { devices, browserPort, execute = promisify(execFile) }) {
+  if (platform === 'web') {
+    const port = await browserPort();
+    if (Number(port) !== Number(cdp)) throw new Error(`Recording is assigned to CDP port ${cdp}, but the recipe runs in the browser on port ${port}.`);
+    return;
+  }
   const getprop = async name => (await execute('adb', ['-s', serial, 'shell', 'getprop', name])).stdout.trim();
-  const assigned = platform === 'ios' ? simulator
+  const assigned = platform === 'ios' ? await simulatorName(simulator, execute)
     : `${await getprop('ro.product.model')} - ${await getprop('ro.build.version.release')} - API ${await getprop('ro.build.version.sdk')}`;
   if (!assigned) return;
   const bare = name => name.replace(/^sim:/i, '').toLowerCase();
@@ -86,7 +97,10 @@ export function createAudiolabHost({ app, platform, device, projectRoot = repoRo
     adapters: createAdapters({ app, appRoot, platform, device, actions: actionNames, updateBaselines }),
     defaultSource: provenance, hud: noHud ? false : { enabled: true },
     recording: { videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: async () => {
-      await assertRecordsRecipeDevice(recordingInput, { devices: () => matrixDevices(appRoot) });
+      await assertRecordsRecipeDevice(recordingInput, {
+        devices: () => matrixDevices(appRoot),
+        browserPort: async () => JSON.parse(await fs.readFile(path.join(appRoot, '.agent/web-browser.json'), 'utf8')).cdpPort,
+      });
       return recordingTarget(recordingInput);
     } } },
     runner: { source: 'audiolab', git_ref: 'checkout', name: 'audiolab-recipe' },
