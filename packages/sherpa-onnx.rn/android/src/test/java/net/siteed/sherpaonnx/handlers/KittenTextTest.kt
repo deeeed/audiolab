@@ -177,6 +177,9 @@ class KittenTextTest {
         val other = KittenText(folder.newFile().apply { writeText("a || h\nb || h\na     b || ${"h ".repeat(900)}\n") }.path)
         assertEquals(1, other.split("a b").size)
         assertThrows(IllegalArgumentException::class.java) { other.split("a  b") }
+        // The engine never looks for this spelling.
+        val unused = KittenText(folder.newFile().apply { writeText("a || h\nb || h\na, b || ${"h ".repeat(900)}\n") }.path)
+        assertEquals(1, unused.split("a, b").size)
         // Phrases that overlap without end are still cut.
         val endless = KittenText(folder.newFile().apply { writeText("a a || h h h h\n") }.path)
         assertTrue(endless.split("a ".repeat(900)).size > 1)

@@ -45,7 +45,9 @@ internal class KittenText(lexicon: String) {
                     phonemes = minOf(phonemes, MAX_TOKENS * 2)
                     var entry = key(line.substring(keyStart, keyEnd).trimEnd { it in SPACES })
                     var letters = entry.length
-                    if (entry.any { it in SPACES || it in MARKS || isCjk(it.code) || it.isSurrogate() }) {
+                    val isPhrase = entry.any { it in SPACES || it in MARKS || isCjk(it.code) || it.isSurrogate() }
+                    if (isPhrase && !canMatch(entry)) return@forEachLine
+                    if (isPhrase) {
                         // The engine drops some spaces of the text, so a phrase is compared without its spaces.
                         val parts = pieces(entry).filter { entry[it.first] !in SPACES }
                         letters = parts.sumOf { if (isWord(entry, it)) it.last - it.first + 1 else 0 }
@@ -354,6 +356,15 @@ internal class KittenText(lexicon: String) {
 
         /** The engine adds a space after each full stop in phonemes. */
         private fun phonemeTokens(phoneme: Int) = if (phoneme == '.'.code) 2 else 1
+
+        /** The engine joins words with one space and makes each space of the text a word, except between CJK characters. */
+        private fun canMatch(phrase: String): Boolean {
+            val parts = pieces(phrase).filter { phrase[it.first] !in SPACES }
+            return parts.zipWithNext().all { (a, b) ->
+                val spaces = b.first - a.last - 1
+                spaces % 2 == 1 || spaces == 0 && isCjk(phrase.codePointAt(a.first)) && isCjk(phrase.codePointAt(b.first))
+            }
+        }
 
         private fun hasNewLetters(word: String) =
             word.indices.any { word[it] >= '\u0080' && !Character.isDefined(word.codePointAt(it)) }

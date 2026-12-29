@@ -277,16 +277,16 @@ import CSherpaOnnx
     /// Runs the engine, more than once when the input is too long for one Kitten run, and
     /// writes each part to the WAV file before the next one. Returns the number of samples.
     private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> Int {
-        try checkActive(request)
         try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
         let file = try AVAudioFile(forWriting: filePath, settings: format.settings)
         func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws {
+            try checkActive(request)
             let generationConfig = SherpaOnnxGenerationConfigC(options)
             // NULL when the engine finds nothing to speak.
             guard let audio = withUnsafePointer(to: &generationConfig.cConfig, { configPtr in
                 SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
-            }) else { return try checkActive(request) }
+            }) else { return }
             defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio) }
             guard let samples = audio.pointee.samples, audio.pointee.n > 0 else { return }
             let count = AVAudioFrameCount(audio.pointee.n)
@@ -295,7 +295,6 @@ import CSherpaOnnx
             }
             buffer.frameLength = count
             buffer.floatChannelData![0].update(from: samples, count: Int(count))
-            try checkActive(request)
             try file.write(from: buffer)
         }
 
@@ -313,6 +312,7 @@ import CSherpaOnnx
             try run(text, options)
         }
 
+        try checkActive(request)
         if file.length == 0 {
             // Empty audio is what v2.0+ produces when a VITS/Piper, Kokoro or Matcha
             // model has no lexicon.

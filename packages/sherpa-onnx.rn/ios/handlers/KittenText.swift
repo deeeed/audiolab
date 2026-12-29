@@ -54,6 +54,12 @@ final class KittenText {
                     let scalars = Array(entry.unicodeScalars)
                     // The engine drops some spaces of the text, so a phrase is compared without its spaces.
                     let parts = K.pieces(scalars).filter { !K.isSpace(scalars[$0.lowerBound]) }
+                    // The engine joins words with one space and makes each space of the text a word, except between CJK characters.
+                    let canMatch = zip(parts, parts.dropFirst()).allSatisfy { a, b in
+                        let spaces = b.lowerBound - a.upperBound
+                        return spaces % 2 == 1 || spaces == 0 && K.isCjk(scalars[a.lowerBound]) && K.isCjk(scalars[b.lowerBound])
+                    }
+                    if !canMatch { continue }
                     letters = parts.reduce(0) { $0 + (K.isWord(scalars[$1.lowerBound]) ? $1.count : 0) }
                     longestPhrase = max(longestPhrase, parts.count)
                     let phrase = entry
@@ -107,7 +113,7 @@ final class KittenText {
     func split(_ raw: String, customSentences: Bool = false) throws -> [String] {
         typealias K = KittenText
         // To the engine two of these are a space in some places and part of a word in others. NUL ends the text.
-        let input = ["\u{0B}", "\u{0C}", "\0"].reduce(raw) { $0.replacingOccurrences(of: $1, with: " ") }
+        let input = K.string(raw.unicodeScalars.map { $0 == "\u{0B}" || $0 == "\u{0C}" || $0 == "\0" ? " " : $0 }[...])
         // Every letter as dense as the lexicon gets, and a sentence of its own.
         let letters = K.key(input).unicodeScalars.count
         if letters * (max(phonemesPerLetter, 3) + K.tokensPerSentence) + K.tokensPerSentence <= K.maxTokens {
@@ -242,7 +248,7 @@ final class KittenText {
         let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
         var tokens = words.map { word -> Int in
             let exact = word.isEmpty ? 0 : phonemes(word)
-            let known = exact > 0 ? exact : word.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) }
+            let known = exact > 0 ? exact : word.unicodeScalars.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) }
             // Letters newer than this system have no lower case here, but the engine can know them.
             let isNew = word.unicodeScalars.contains { $0.properties.generalCategory == .unassigned }
             return isNew ? max(known, word.unicodeScalars.count * phonemesPerLetter) : known
