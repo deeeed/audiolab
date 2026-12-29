@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Recipe guidance covers checkouts that declare a physical iPhone as unable to record: UI runs there need no recording options, pass the publish gate, and take visual proof from a screenshot that names its claim.
+- Recipe guidance covers checkouts that declare a physical iPhone as unable to record: UI runs there need no recording options and meet the publish gate's recording rule. A person still judges visual claims, from a screenshot that names the claim.
 - Code review runs automatically, and findings go back to the worker for up to four fix rounds (one for branch updates). The publish gate for dev and bug-fix runs needs one passing review. A person can still override the gate with a written reason. Branch updates are reviewed too, on purpose, even when the merge was clean. Lightweight interactive dev runs skip both the review and the gate, so use the `reviewed` profile for work that will be published.
 - Recipe guidance covers checkouts that record video by default on Android, simulators and web, and keep screenshots only on a physical iPhone.
 - Recipe guidance covers physical phone runs: iPhone screenshot tools, recording limits, speed measurements, Mac load, detached runs and comparisons with `main`.
