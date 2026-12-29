@@ -198,7 +198,7 @@
     "model": "gpt-6.2-sol",
     "effort": "high",
     "mode": "cold",
-    "max_retries": 2,
+    "max_retries": 5,
     "review_timeout_min": 60
   },
   "publication_review": {
