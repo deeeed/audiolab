@@ -91,8 +91,8 @@ class KittenTextTest {
     }
 
     @Test fun `a phrase of the lexicon is not cut`() {
-        // The engine finds a phrase with a space only when its key has three.
-        for ((key, phrase, separator) in listOf(Triple("new   york", "New York", " "), Triple("中国", "中国", ""), Triple("a   ,   b", "a , b", " "))) {
+        val cases = listOf(Triple("new   york", "New York", " "), Triple("中国", "中国", ""), Triple("a ,   b", "a, b", " "), Triple("a . . . b", "a…b", " "))
+        for ((key, phrase, separator) in cases) {
             val kitten = KittenText(folder.newFile().apply { writeText("$key || ${"h ".repeat(21)}\nof || h\n") }.path)
             for (start in listOf("", "of ", "of of ")) {
                 val text = start + List(60) { phrase }.joinToString(separator)
@@ -111,6 +111,12 @@ class KittenTextTest {
     }
 
     @Test fun `a word over the limit is refused`() {
+        // 508 tokens fit with the start, end and padding.
+        val lexicon = folder.newFile().apply { writeText("six || h h h h h h\nfour || h h h h\n") }.path
+        val most = List(84) { "six" }.joinToString("-") + "-four"
+        assertEquals(listOf("four ", most, " four"), KittenText(lexicon).split("four $most four"))
+        assertThrows(IllegalArgumentException::class.java) { KittenText(lexicon).split("$most-four") }
+
         val word = List(60) { "ten" }.joinToString("-")
         val error = assertThrows(IllegalArgumentException::class.java) { split("one $word one") }
         assertTrue(error.message, error.message!!.contains("Put spaces in 'ten-ten"))

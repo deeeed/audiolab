@@ -968,6 +968,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         
         // Release TTS engine
         try {
+            kittenText = null
             tts?.release()
             tts = null
             Log.d(TAG, "TTS engine released")

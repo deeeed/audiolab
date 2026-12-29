@@ -21,7 +21,7 @@ internal class KittenText(lexicon: String) {
     /** Most phonemes the lexicon gives for one letter of a word. */
     private var phonemesPerLetter = 1
 
-    /** Words, spaces and marks in the longest phrase of the lexicon. */
+    /** Words and marks in the longest phrase of the lexicon. */
     private var longestPhrase = 1
 
     init {
@@ -36,15 +36,18 @@ internal class KittenText(lexicon: String) {
                 var phonemes = 0
                 for (i in (if (separator >= 0) separator + 2 else keyEnd) until line.length) if (line[i] !in SPACES) phonemes++
                 if (keyStart < keyEnd && line[0] != '#' && phonemes > 0) {
-                    val entry = key(line.substring(keyStart, keyEnd).trimEnd { it in SPACES })
-                    if (size == read.size) read = read.copyOf(size * 2)
-                    read[size++] = hash(entry) or minOf(phonemes.toLong(), MAX_COUNT)
+                    var entry = key(line.substring(keyStart, keyEnd).trimEnd { it in SPACES })
                     var letters = entry.length
                     if (entry.any { it in SPACES || it in MARKS || isCjk(it.code) || it.isSurrogate() }) {
-                        val parts = pieces(entry)
+                        // The engine drops some spaces of the text, so a phrase is compared without its spaces.
+                        val parts = pieces(entry).filter { entry[it.first] !in SPACES }
                         letters = parts.sumOf { if (isWord(entry, it)) it.last - it.first + 1 else 0 }
                         longestPhrase = maxOf(longestPhrase, parts.size)
+                        val phrase = entry
+                        entry = parts.joinToString(" ") { if (isWord(phrase, it)) phrase.substring(it) else engineMark(phrase[it.first]) }
                     }
+                    if (size == read.size) read = read.copyOf(size * 2)
+                    read[size++] = hash(entry) or minOf(phonemes.toLong(), MAX_COUNT)
                     if (letters > 0) phonemesPerLetter = maxOf(phonemesPerLetter, divideUp(phonemes, letters))
                 }
             }
@@ -72,13 +75,13 @@ internal class KittenText(lexicon: String) {
         // The engine composes the text first, which can make other separators and words.
         val text = Normalizer.normalize(input, Normalizer.Form.NFC)
         val ranges = pieces(text)
-        val joined = BooleanArray(ranges.size)
-        val tokens = countTokens(text, ranges, joined)
+        val last = IntArray(ranges.size)
+        val tokens = countTokens(text, ranges, last)
 
         var beforeSpace = Cut.SPACE
-        val atoms = ranges.mapIndexed { i, range ->
+        val pieces = ranges.mapIndexed { i, range ->
             val c = text[range.first]
-            val atom = when (c) {
+            when (c) {
                 // The engine looks this space up like a Chinese character.
                 '\u3000' -> Atom(tokens = tokens[i], words = 1, cut = beforeSpace)
                 in SPACES -> {
@@ -96,7 +99,13 @@ internal class KittenText(lexicon: String) {
                     Atom(tokens = tokens[i], words = 1, cut = if (isCjk(text.codePointAt(range.first))) Cut.PUNCTUATION else Cut.NO)
                 }
             }
-            if (joined[i]) Atom(atom.tokens, atom.words, atom.marks) else atom
+        }
+
+        // A phrase of the lexicon stays in one part.
+        val starts = generateSequence(0) { last[it] + 1 }.takeWhile { it < pieces.size }.toList()
+        val atoms = starts.map { start ->
+            val phrase = pieces.subList(start, last[start] + 1)
+            Atom(phrase.sumOf { it.tokens }, phrase.sumOf { it.words }, phrase.sumOf { it.marks }, phrase.last().cut)
         }
 
         // The engine cuts after each mark, joins up to 5 words again and cuts after 20. It
@@ -106,8 +115,9 @@ internal class KittenText(lexicon: String) {
         }
         if (cut(atoms, MAX_TOKENS, overhead).size == 1 && atoms.size > 1) return listOf(input)
         return cut(atoms, PART_TOKENS, overhead).map { part ->
-            val string = text.substring(ranges[part.first].first, ranges[part.last].last + 1)
-            require(!joined[part.last] && (part.first != part.last || atoms[part.first].tokens + TOKENS_PER_SENTENCE * 3 <= MAX_TOKENS)) {
+            val string = text.substring(ranges[starts[part.first]].first, ranges[last[starts[part.last]]].last + 1)
+            val atom = atoms[part.first]
+            require(part.first != part.last || atom.tokens + overhead(atom.words, atom.marks) <= MAX_TOKENS) {
                 "Kitten cannot speak a word of more than $MAX_TOKENS tokens. Put spaces in '${string.take(40)}...'"
             }
             string
@@ -125,37 +135,34 @@ internal class KittenText(lexicon: String) {
     /**
      * Tokens of each word, never too low: its phonemes in the lexicon, or those of its parts
      * between hyphens. The engine skips a word it does not find. It also finds phrases: each
-     * word of a phrase counts for at least its share. Sets [joined] for each piece that has
-     * more of its phrase after it.
+     * word of a phrase counts for at least its share. [last] gets the last piece of the phrase
+     * that starts at a piece, or the piece itself.
      */
-    private fun countTokens(text: String, ranges: List<IntRange>, joined: BooleanArray): IntArray {
+    private fun countTokens(text: String, ranges: List<IntRange>, last: IntArray): IntArray {
         val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
         val tokens = IntArray(words.size) { i ->
             if (words[i].isEmpty()) 0 else maxOf(phonemes(words[i]), words[i].split('-').sumOf { phonemes(it) })
         }
-        val isCjk = BooleanArray(words.size) { words[it].isNotEmpty() && isCjk(text.codePointAt(ranges[it].first)) }
         var next = 0
         for (start in words.indices) {
+            last[start] = start
             if (words[start].isEmpty()) continue
-            // The engine puts a space between all pieces, also around a space, but not inside Chinese.
             val phrase = StringBuilder(words[start])
+            var pieces = 1
             var count = 1
-            var end = start
-            for (i in start + 1 until minOf(words.size, start + longestPhrase)) {
-                if (!isCjk[i - 1] || !isCjk[i]) phrase.append(' ')
-                val mark = MARKS.indexOf(text[ranges[i].first])
-                phrase.append(if (words[i].isNotEmpty()) words[i] else if (mark < 0) " " else ENGINE_MARKS[mark])
+            var i = start
+            while (pieces < longestPhrase && ++i < words.size) {
+                if (text[ranges[i].first] in SPACES) continue
+                phrase.append(' ').append(words[i].ifEmpty { engineMark(text[ranges[i].first]) })
+                pieces++
                 if (words[i].isNotEmpty()) count++
                 val phonemes = phonemes(phrase.toString())
                 if (phonemes == 0) continue
-                end = i
                 for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
+                // The engine takes the longest phrase and goes on after it.
+                if (start >= next) last[start] = i
             }
-            // It takes the longest phrase and goes on after it.
-            if (start >= next) {
-                joined.fill(true, start, end)
-                next = end + 1
-            }
+            next = maxOf(next, last[start] + 1)
         }
         return tokens
     }
@@ -179,8 +186,8 @@ internal class KittenText(lexicon: String) {
         private const val MARKS = ",.;:!?，、。！？；：…"
         private const val SENTENCE_ENDS = ".!?。！？…"
 
-        /** What the engine makes of each of the [MARKS] before it looks for phrases. */
-        private const val ENGINE_MARKS = ",.;,!?,,.!?;,."
+        /** What the engine makes of one of the [MARKS] before it looks for phrases. */
+        private fun engineMark(mark: Char) = if (mark == '…') ". . ." else ",.;,!?,,.!?;,"[MARKS.indexOf(mark)].toString()
 
         /** The bits of a lexicon entry that hold its number of phonemes. */
         private const val MAX_COUNT = 0xFFFFL

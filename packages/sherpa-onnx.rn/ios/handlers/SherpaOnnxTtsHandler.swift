@@ -160,17 +160,19 @@ import CSherpaOnnx
                 (options.referenceAudio, options.referenceSampleRate) =
                     try readReferenceAudio(config["referenceAudioFile"] as? String)
             }
-            let samples = try generate(text, options)
-            let numSamples = samples.count
-            
             // Create filename
             let fileName = fileNamePrefix != nil ? "\(fileNamePrefix!)_\(Int(Date().timeIntervalSince1970))" : "generated_audio_\(Int(Date().timeIntervalSince1970))"
             let fileManager = FileManager.default
             let cacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
             let filePath = cacheDir.appendingPathComponent("\(fileName).wav")
             
-            // Save audio to file
-            let saved = saveAudioToFile(samples, numSamples: numSamples, sampleRate: sampleRate, filePath: filePath)
+            let numSamples: Int
+            do {
+                numSamples = try generate(text, options, to: filePath)
+            } catch {
+                try? fileManager.removeItem(at: filePath)
+                throw error
+            }
             
             if playAudio {
                 // Play audio
@@ -185,7 +187,7 @@ import CSherpaOnnx
                 "sampleRate": sampleRate,
                 "numSamples": numSamples,
                 "samplesLength": numSamples,
-                "saved": saved,
+                "saved": true,
                 "error": NSNull()
             ]
         } catch {
@@ -243,39 +245,49 @@ import CSherpaOnnx
     
     // MARK: - Private Helper Methods
     
-    /// Runs the engine, more than once when the input is too long for one Kitten run.
-    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws -> [Float] {
-        var samples: [Float] = []
-        func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) {
+    /// Runs the engine, more than once when the input is too long for one Kitten run, and
+    /// writes each part to the WAV file before the next one. Returns the number of samples.
+    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL) throws -> Int {
+        try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
+        let file = try AVAudioFile(forWriting: filePath, settings: format.settings)
+        func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws {
             let generationConfig = SherpaOnnxGenerationConfigC(options)
             // NULL when the engine finds nothing to speak.
             guard let audio = withUnsafePointer(to: &generationConfig.cConfig, { configPtr in
                 SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
             }) else { return }
             defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio) }
-            samples += UnsafeBufferPointer(start: audio.pointee.samples, count: Int(audio.pointee.n))
+            guard let samples = audio.pointee.samples, audio.pointee.n > 0 else { return }
+            let count = AVAudioFrameCount(audio.pointee.n)
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count) else {
+                throw TtsConfigError("Not enough memory for the speech")
+            }
+            buffer.frameLength = count
+            buffer.floatChannelData![0].update(from: samples, count: Int(count))
+            try file.write(from: buffer)
         }
 
         if kittenText != nil, !options.phonemeCodepoints.isEmpty {
             for sentences in KittenText.split(options.phonemeCodepoints) {
                 var part = options
                 part.phonemeCodepoints = sentences
-                run(text, part)
+                try run(text, part)
             }
         } else if let kittenText {
             for part in try kittenText.split(text, customSentences: !options.extra.isEmpty) {
-                run(part, options)
+                try run(part, options)
             }
         } else {
-            run(text, options)
+            try run(text, options)
         }
 
-        if samples.isEmpty {
+        if file.length == 0 {
             // Empty audio is what v2.0+ produces when a VITS/Piper, Kokoro or Matcha
             // model has no lexicon.
             throw NSError(domain: "SherpaOnnx", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to generate speech. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints."])
         }
-        return samples
+        return Int(file.length)
     }
 
     /// Decodes the voice to clone, or says why it cannot be used.
@@ -310,49 +322,9 @@ import CSherpaOnnx
             SherpaOnnxDestroyOfflineTts(ttsPtr)
             tts = nil
         }
+        kittenText = nil
         
         isInitialized = false
-    }
-    
-    /**
-     * Save audio to WAV file
-     * 
-     * @param samples Float array of audio samples
-     * @param numSamples Number of samples
-     * @param sampleRate Sample rate
-     * @param filePath Output file path
-     * @return Boolean indicating success
-     */
-    private func saveAudioToFile(_ samples: UnsafePointer<Float>?, numSamples: Int, sampleRate: Int, filePath: URL) -> Bool {
-        guard let samples = samples else {
-            NSLog("Error: samples pointer is nil")
-            return false
-        }
-        
-        do {
-            // Create a WAV file
-            let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)
-            let file = try AVAudioFile(forWriting: filePath, settings: format!.settings)
-            
-            // Create a buffer
-            let buffer = AVAudioPCMBuffer(pcmFormat: format!, frameCapacity: AVAudioFrameCount(numSamples))
-            buffer!.frameLength = AVAudioFrameCount(numSamples)
-            
-            // Copy samples to buffer
-            let samplesPtr = UnsafeMutablePointer<Float>(mutating: samples)
-            for i in 0..<numSamples {
-                buffer!.floatChannelData![0][i] = samplesPtr[i]
-            }
-            
-            // Write buffer to file
-            try file.write(from: buffer!)
-            
-            NSLog("Saved audio file to: \(filePath.path)")
-            return true
-        } catch {
-            NSLog("Error saving audio file: \(error.localizedDescription)")
-            return false
-        }
     }
     
     /**

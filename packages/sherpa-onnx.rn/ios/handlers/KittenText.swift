@@ -13,7 +13,7 @@ final class KittenText {
     /// Most phonemes the lexicon gives for one letter of a word.
     private var phonemesPerLetter = 1
 
-    /// Words, spaces and marks in the longest phrase of the lexicon.
+    /// Words and marks in the longest phrase of the lexicon.
     private var longestPhrase = 1
 
     init(lexicon: String) throws {
@@ -41,15 +41,18 @@ final class KittenText {
                 }
                 guard phonemes > 0 else { continue }
                 let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
-                let entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: spaces))
-                entries.append(K.hash(entry) | min(UInt64(phonemes), K.maxCount))
+                var entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: spaces))
                 var letters = entry.unicodeScalars.count
                 if entry.unicodeScalars.contains(where: { !K.isWord($0) || K.isCjk($0) }) {
                     let scalars = Array(entry.unicodeScalars)
-                    let parts = K.pieces(scalars)
+                    // The engine drops some spaces of the text, so a phrase is compared without its spaces.
+                    let parts = K.pieces(scalars).filter { !K.isSpace(scalars[$0.lowerBound]) }
                     letters = parts.reduce(0) { $0 + (K.isWord(scalars[$1.lowerBound]) ? $1.count : 0) }
                     longestPhrase = max(longestPhrase, parts.count)
+                    entry = parts.map { K.isWord(scalars[$0.lowerBound]) ? K.string(scalars[$0]) : K.engineMark(scalars[$0.lowerBound]) }
+                        .joined(separator: " ")
                 }
+                entries.append(K.hash(entry) | min(UInt64(phonemes), K.maxCount))
                 if letters > 0 { phonemesPerLetter = max(phonemesPerLetter, K.divideUp(phonemes, letters)) }
             }
         }
@@ -96,10 +99,10 @@ final class KittenText {
         let scalars = Array(input.precomposedStringWithCanonicalMapping.unicodeScalars)
         let ranges = K.pieces(scalars)
         func string(_ range: Range<Int>) -> String { K.string(scalars[range]) }
-        let (tokens, joined) = countTokens(scalars, ranges)
+        let (tokens, last) = countTokens(scalars, ranges)
 
         var beforeSpace = Cut.space
-        var atoms = ranges.enumerated().map { i, range -> Atom in
+        let pieces = ranges.enumerated().map { i, range -> Atom in
             let c = scalars[range.lowerBound]
             // The engine looks this space up like a Chinese character.
             if c == "\u{3000}" { return Atom(tokens: tokens[i], words: 1, cut: beforeSpace) }
@@ -115,7 +118,14 @@ final class KittenText {
             if scalars[range].contains(where: { CharacterSet.alphanumerics.contains($0) }) { beforeSpace = .space }
             return Atom(tokens: tokens[i], words: 1, cut: K.isCjk(c) ? .punctuation : .no)
         }
-        for i in atoms.indices where joined[i] { atoms[i].cut = .no }
+
+        // A phrase of the lexicon stays in one part.
+        let starts = Array(sequence(first: 0) { last[$0] + 1 < pieces.count ? last[$0] + 1 : nil }.prefix(pieces.count))
+        let atoms = starts.map { start -> Atom in
+            let phrase = pieces[start...last[start]]
+            return Atom(tokens: phrase.reduce(0) { $0 + $1.tokens }, words: phrase.reduce(0) { $0 + $1.words },
+                        marks: phrase.reduce(0) { $0 + $1.marks }, cut: pieces[last[start]].cut)
+        }
 
         // The engine cuts after each mark, joins up to 5 words again and cuts after 20. It
         // goes back to a space or mark for that cut, but two sentences hold at least 20 words.
@@ -124,8 +134,9 @@ final class KittenText {
         }
         if K.cut(atoms, limit: K.maxTokens, overhead: overhead).count == 1 && atoms.count > 1 { return [input] }
         return try K.cut(atoms, limit: K.partTokens, overhead: overhead).map { part in
-            let range = ranges[part.lowerBound].lowerBound..<ranges[part.upperBound - 1].upperBound
-            if joined[part.upperBound - 1] || part.count == 1 && atoms[part.lowerBound].tokens + K.tokensPerSentence * 3 > K.maxTokens {
+            let range = ranges[starts[part.lowerBound]].lowerBound..<ranges[last[starts[part.upperBound - 1]]].upperBound
+            let atom = atoms[part.lowerBound]
+            if part.count == 1 && atom.tokens + overhead(atom.words, atom.marks) > K.maxTokens {
                 throw TtsConfigError("Kitten cannot speak a word of more than \(K.maxTokens) tokens. Put spaces in '\(string(range).prefix(40))...'")
             }
             return string(range)
@@ -204,38 +215,37 @@ final class KittenText {
 
     /// Tokens of each word, never too low: its phonemes in the lexicon, or those of its parts
     /// between hyphens. The engine skips a word it does not find. It also finds phrases: each
-    /// word of a phrase counts for at least its share. `joined` is true for each piece that has
-    /// more of its phrase after it.
-    private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], joined: [Bool]) {
+    /// word of a phrase counts for at least its share. `last` is the last piece of the phrase
+    /// that starts at a piece, or the piece itself.
+    private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int]) {
         typealias K = KittenText
         let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
         var tokens = words.map { word in
             word.isEmpty ? 0 : max(phonemes(word), word.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) })
         }
-        var joined = [Bool](repeating: false, count: words.count)
-        let isCjk = ranges.indices.map { !words[$0].isEmpty && K.isCjk(scalars[ranges[$0].lowerBound]) }
+        var last = Array(words.indices)
         var next = 0
         for start in words.indices where !words[start].isEmpty {
-            // The engine puts a space between all pieces, also around a space, but not inside Chinese.
             var phrase = words[start]
+            var pieces = 1
             var count = 1
-            var end = start
-            for i in (start + 1)..<max(start + 1, min(words.count, start + longestPhrase)) {
-                if !isCjk[i - 1] || !isCjk[i] { phrase += " " }
-                phrase += words[i].isEmpty ? K.engineMark(scalars[ranges[i].lowerBound]) : words[i]
+            var i = start + 1
+            while pieces < longestPhrase && i < words.count {
+                defer { i += 1 }
+                let c = scalars[ranges[i].lowerBound]
+                if K.isSpace(c) { continue }
+                phrase += " " + (words[i].isEmpty ? K.engineMark(c) : words[i])
+                pieces += 1
                 if !words[i].isEmpty { count += 1 }
                 let phonemes = phonemes(phrase)
                 if phonemes == 0 { continue }
-                end = i
                 for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
+                // The engine takes the longest phrase and goes on after it.
+                if start >= next { last[start] = i }
             }
-            // It takes the longest phrase and goes on after it.
-            if start >= next {
-                for i in start..<end { joined[i] = true }
-                next = end + 1
-            }
+            next = max(next, last[start] + 1)
         }
-        return (tokens, joined)
+        return (tokens, last)
     }
 
     /// Words in between separators, and each separator and each CJK character on its own.
@@ -291,15 +301,15 @@ final class KittenText {
         }
     }
 
-    /// What the engine makes of a mark before it looks for phrases. Any other separator is a space.
+    /// What the engine makes of a mark before it looks for phrases.
     private static func engineMark(_ c: Unicode.Scalar) -> String {
         switch c {
         case ",", "，", "、", ":", "：": return ","
-        case ".", "。", "…": return "."
+        case "…": return ". . ."
         case ";", "；": return ";"
         case "!", "！": return "!"
         case "?", "？": return "?"
-        default: return " "
+        default: return "."
         }
     }
 
