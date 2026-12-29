@@ -13,7 +13,8 @@
     "entry": "observe-more",
     "nodes": {
       "observe-more": {
-        "action": "app.status",
+        "action": "audiolab.query",
+        "ref": "playground.agentic_ready",
         "intent": "Read the route after opening More.",
         "next": "assert-more"
       },

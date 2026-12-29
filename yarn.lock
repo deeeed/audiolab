@@ -5136,13 +5136,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@farmslot/adapter-rn@npm:0.31.40":
-  version: 0.31.40
-  resolution: "@farmslot/adapter-rn@npm:0.31.40"
+"@farmslot/adapter-rn@npm:0.33.2":
+  version: 0.33.2
+  resolution: "@farmslot/adapter-rn@npm:0.33.2"
   dependencies:
-    "@farmslot/agent-runtime": "npm:0.51.7"
-    "@farmslot/protocol": "npm:0.92.6"
-    "@farmslot/recipe-runner": "npm:0.52.8"
+    "@farmslot/agent-runtime": "npm:0.57.0"
+    "@farmslot/protocol": "npm:0.100.0"
+    "@farmslot/recipe-runner": "npm:0.54.0"
     pngjs: "npm:^7.0.0"
     ws: "npm:^8.18.0"
   peerDependencies:
@@ -5161,64 +5161,75 @@ __metadata:
       optional: true
   bin:
     farmslot-adapter-rn: ./bin/farmslot-adapter-rn.mjs
-  checksum: 10/3cf246b05e61fc7e260b9978c0a545bf8e759d0e9752522b5b0fd828ef3f974a865a2d283ed9132710b7aef4b916a71b74fd1ae4aa6868acb0359998a49b46b2
+  checksum: 10/1e46bca8885f3e6ef81fcb018a944f669b079d799c510012db801bd7074264823a0512369a3ade836b7412db23dc666a465a2998f012622aff7efbfd147e4400
   languageName: node
   linkType: hard
 
-"@farmslot/adapter-sdk@npm:0.31.5":
-  version: 0.31.5
-  resolution: "@farmslot/adapter-sdk@npm:0.31.5"
+"@farmslot/adapter-sdk@npm:0.33.0":
+  version: 0.33.0
+  resolution: "@farmslot/adapter-sdk@npm:0.33.0"
   dependencies:
-    "@farmslot/protocol": "npm:0.92.6"
-    "@farmslot/recipe-runner": "npm:0.52.8"
+    "@farmslot/protocol": "npm:0.100.0"
+    "@farmslot/recipe-runner": "npm:0.54.0"
     "@noble/hashes": "npm:^1.8.0"
-  checksum: 10/3fb25ef52288c44ba6170593773ccdef95a48f653bff04fd9b14366fe9555d96a1a46dda61d87eafe2cdf2fcf4f04a9487b7105b670b2cb05ac12d3fe223e24c
+  checksum: 10/35c01910758b7011ca8c8c1886f6ceecd18585d777841c0635dcbeb628b8c78007edd2c039f68d0ae4c05da04b57ebcac9d83d8945a2aba003f1b7281d4fb552
   languageName: node
   linkType: hard
 
-"@farmslot/agent-runtime@npm:0.51.7":
-  version: 0.51.7
-  resolution: "@farmslot/agent-runtime@npm:0.51.7"
+"@farmslot/agent-runtime@npm:0.57.0":
+  version: 0.57.0
+  resolution: "@farmslot/agent-runtime@npm:0.57.0"
   dependencies:
-    "@farmslot/adapter-sdk": "npm:0.31.5"
-    "@farmslot/protocol": "npm:0.92.6"
+    "@farmslot/adapter-sdk": "npm:0.33.0"
+    "@farmslot/protocol": "npm:0.100.0"
   bin:
     farmslot-agent: ./bin/farmslot-agent.mjs
-  checksum: 10/1e311c916b0273e866203e89b0cf064ffe27da95d7efd694fcb97044bb4b773c8e6cbb3c71ff33990bfd3787bb594cdb9ef1c168fb460928cfe34800019dc183
+  checksum: 10/3e4be5061c03f512dafebae2540523d59dcb1d7f8c99b0fed3c284fbd81109a916017803bdf1d25871e777feeb6a22fd874d39d4303e624fadd906fc3b5229c7
   languageName: node
   linkType: hard
 
-"@farmslot/protocol@npm:0.92.6":
-  version: 0.92.6
-  resolution: "@farmslot/protocol@npm:0.92.6"
+"@farmslot/evidence-viewer@npm:0.2.2":
+  version: 0.2.2
+  resolution: "@farmslot/evidence-viewer@npm:0.2.2"
+  dependencies:
+    "@farmslot/adapter-sdk": "npm:0.33.0"
+    "@farmslot/protocol": "npm:0.100.0"
+  checksum: 10/63bb921a7c77789d06ef79bd2b2ce54fd4d87d4224c6be33b09f840d3344d6b6c942e21e6aa40746b1c6e3d0d83165750f364b513ff6b0d821ce0b9d63d4c4cb
+  languageName: node
+  linkType: hard
+
+"@farmslot/protocol@npm:0.100.0":
+  version: 0.100.0
+  resolution: "@farmslot/protocol@npm:0.100.0"
   dependencies:
     "@noble/hashes": "npm:1.4.0"
     diff: "npm:^9.0.0"
-  checksum: 10/403a6a89738be2228199044ab564faab8968284ee39d593de809581eae1ad8ce666772aada0b2e2d0d900c3407619c8a1bc4bf7120a803dafc7628d9944dc852
+  checksum: 10/2973da7a326e40edb26201f480f78804c91850e4f4be879fe7f6616580226559ab9a84a04b81368ad35d32b935ecff5bbd6d4a9dc13b747dd80c187b543dcd73
   languageName: node
   linkType: hard
 
-"@farmslot/recipe-cli@npm:0.35.38":
-  version: 0.35.38
-  resolution: "@farmslot/recipe-cli@npm:0.35.38"
+"@farmslot/recipe-cli@npm:0.40.0":
+  version: 0.40.0
+  resolution: "@farmslot/recipe-cli@npm:0.40.0"
   dependencies:
-    "@farmslot/adapter-sdk": "npm:0.31.5"
-    "@farmslot/agent-runtime": "npm:0.51.7"
-    "@farmslot/protocol": "npm:0.92.6"
-    "@farmslot/recipe-runner": "npm:0.52.8"
+    "@farmslot/adapter-sdk": "npm:0.33.0"
+    "@farmslot/agent-runtime": "npm:0.57.0"
+    "@farmslot/evidence-viewer": "npm:0.2.2"
+    "@farmslot/protocol": "npm:0.100.0"
+    "@farmslot/recipe-runner": "npm:0.54.0"
     commander: "npm:^12.0.0"
     es-module-lexer: "npm:2.3.1"
     esbuild: "npm:0.28.1"
     semver: "npm:^7.7.3"
-  checksum: 10/b1add0935a7d73db806701288c192cea2c30e436485bac0f36531c95f3db1b445ee46420e78ff2199856c9d7a17dd2d8907fbd8e7c4a7603684c26de60dbefb9
+  checksum: 10/5bb93a9bb801210b92a4ef58d1a56db9bfe3544707fddbc21519caffb4b6a25cf8f3da12b8fc7542bc8eacfd30bf8493c2912d2abcbb6a05a6934b9468677ec0
   languageName: node
   linkType: hard
 
-"@farmslot/recipe-runner@npm:0.52.8":
-  version: 0.52.8
-  resolution: "@farmslot/recipe-runner@npm:0.52.8"
+"@farmslot/recipe-runner@npm:0.54.0":
+  version: 0.54.0
+  resolution: "@farmslot/recipe-runner@npm:0.54.0"
   dependencies:
-    "@farmslot/protocol": "npm:0.92.6"
+    "@farmslot/protocol": "npm:0.100.0"
     "@jsquash/webp": "npm:^1.5.0"
     commander: "npm:^12.0.0"
     pngjs: "npm:^7.0.0"
@@ -5226,7 +5237,7 @@ __metadata:
     ws: "npm:^8.18.0"
   bin:
     farmslot-visual-review: ./bin/farmslot-visual-review.mjs
-  checksum: 10/7c526781829600e54ccb61df44218513b0911a69298345ca90f13fdbb3c7bc59fb883056de5881abeae41f5f3d76d667578ca59effe75bf7574fc008ac4c4d31
+  checksum: 10/c5d22fea17333b61bce09ba55a511803210bbeefa6859b6f67bc2c7f60d373d9806d94caf97499dc29c662fbc448c80a88f5fa07900ce3f8f4144ad56dcd8591
   languageName: node
   linkType: hard
 
@@ -8773,10 +8784,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@siteed/audiolab-agentic@workspace:scripts/agentic"
   dependencies:
-    "@farmslot/adapter-rn": "npm:0.31.40"
-    "@farmslot/adapter-sdk": "npm:0.31.5"
-    "@farmslot/recipe-cli": "npm:0.35.38"
-    "@farmslot/recipe-runner": "npm:0.52.8"
+    "@farmslot/adapter-rn": "npm:0.33.2"
+    "@farmslot/adapter-sdk": "npm:0.33.0"
+    "@farmslot/recipe-cli": "npm:0.40.0"
+    "@farmslot/recipe-runner": "npm:0.54.0"
     pngjs: "npm:^7.0.0"
   languageName: unknown
   linkType: soft
