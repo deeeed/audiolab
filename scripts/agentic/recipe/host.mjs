@@ -64,10 +64,23 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
     metadata: { adapter, git_ref: now.gitRef, branch: now.branch, dirty } });
 }
 
-// IOS_SIMULATOR may be a name or a UDID; the bridge reports names.
-async function simulatorName(simulator, execute) {
-  const { stdout } = await execute('xcrun', ['simctl', 'list', 'devices', '-j']);
-  return Object.values(JSON.parse(stdout).devices).flat().find(entry => entry.udid === simulator)?.name ?? simulator;
+// The name the bridge gives the assigned device, and how many running devices share it.
+// IOS_SIMULATOR may be a name or a UDID.
+async function assignedDevice({ platform, serial, simulator }, execute) {
+  const run = async (command, ...argv) => (await execute(command, argv)).stdout.trim();
+  if (platform === 'ios') {
+    const simulators = Object.values(JSON.parse(await run('xcrun', 'simctl', 'list', 'devices', '-j')).devices).flat();
+    const name = simulators.find(entry => entry.udid === simulator)?.name ?? simulator;
+    return { name, count: simulators.filter(entry => entry.name === name && entry.state === 'Booted').length };
+  }
+  const label = async id => {
+    const [model, release, sdk] = await Promise.all(['ro.product.model', 'ro.build.version.release', 'ro.build.version.sdk'].map(prop => run('adb', '-s', id, 'shell', 'getprop', prop)));
+    return `${model} - ${release} - API ${sdk}`;
+  };
+  const serials = [...(await run('adb', 'devices')).matchAll(/^(\S+)\tdevice$/gm)].map(match => match[1]);
+  const names = await Promise.all(serials.map(label));
+  const name = await label(serial);
+  return { name, count: names.filter(other => other === name).length };
 }
 
 // The bridge runs the recipe on the first live device whose name contains --device, while the
@@ -80,10 +93,9 @@ export async function assertRecordsRecipeDevice({ platform, device, serial, simu
     if (Number(port) !== Number(cdp)) throw new Error(`Recording is assigned to CDP port ${cdp}, but the recipe runs in the browser on port ${port}.`);
     return;
   }
-  const getprop = async name => (await execute('adb', ['-s', serial, 'shell', 'getprop', name])).stdout.trim();
-  const assigned = platform === 'ios' ? await simulatorName(simulator, execute)
-    : `${await getprop('ro.product.model')} - ${await getprop('ro.build.version.release')} - API ${await getprop('ro.build.version.sdk')}`;
-  if (!assigned) return;
+  if (platform === 'ios' && !simulator) return;
+  const { name: assigned, count } = await assignedDevice({ platform, serial, simulator }, execute);
+  if (count > 1) throw new Error(`${count} running devices are named ${assigned}, so the recording could show the wrong one. Disconnect the others.`);
   const bare = name => name.replace(/^sim:/i, '').toLowerCase();
   const selected = (await devices()).filter(live => live.platform === platform && live.name.toLowerCase().includes((device ?? assigned).toLowerCase())).map(live => live.name);
   if (selected.length !== 1 || bare(selected[0]) !== bare(assigned)) throw new Error(`Recording is assigned to ${assigned}, but --device ${device} selects ${selected.join(', ') || 'no live device'}.`);
