@@ -69,8 +69,12 @@ final class KittenText {
 
     static let maxTokens = 512
 
-    /// The `extra` options that change how the engine makes sentences.
-    static let sentenceOptions: Set = ["min_words_in_sentence", "max_words_in_sentence"]
+    /// The `extra` options that change how the engine makes sentences, and their defaults.
+    private static let sentenceOptions = ["min_words_in_sentence": "5", "max_words_in_sentence": "20"]
+
+    static func hasCustomSentences(_ extra: [String: String]) -> Bool {
+        sentenceOptions.contains { extra[$0.key, default: $0.value] != $0.value }
+    }
 
     /// Kitten 0.8 is made for 400 tokens. Closer to 512 it can drop or repeat words, so
     /// input that has to be split anyway is split to this.
@@ -223,7 +227,8 @@ final class KittenText {
 
     /// Tokens of each word, never too low: its phonemes in the lexicon, or else those of its
     /// parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
-    /// word of a phrase counts for at least its share. `last` is the last piece of the phrase
+    /// word of a phrase counts for at least its share, and for its own phonemes, because the
+    /// engine can end a sentence inside the phrase. `last` is the last piece of the phrase
     /// that starts at a piece, or the piece itself.
     private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int]) {
         typealias K = KittenText

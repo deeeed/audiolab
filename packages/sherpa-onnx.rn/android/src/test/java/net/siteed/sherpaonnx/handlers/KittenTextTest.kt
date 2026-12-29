@@ -144,6 +144,12 @@ class KittenTextTest {
         assertThrows(IllegalArgumentException::class.java) { kitten.split("x-".repeat(2_100_000)) }
     }
 
+    @Test fun `only other sentence options count as custom`() {
+        assertEquals(false, KittenText.hasCustomSentences(null))
+        assertEquals(false, KittenText.hasCustomSentences(mapOf("debug" to "1", "min_words_in_sentence" to "5", "max_words_in_sentence" to "20")))
+        assertEquals(true, KittenText.hasCustomSentences(mapOf("max_words_in_sentence" to "2")))
+    }
+
     @Test fun `vertical tabs and form feeds become spaces`() {
         assertEquals("ten one ten", split("ten\u000Bone\u000Cten").single())
     }
