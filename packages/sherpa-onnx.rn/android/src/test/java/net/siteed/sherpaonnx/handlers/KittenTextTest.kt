@@ -195,6 +195,12 @@ class KittenTextTest {
         assertTrue("$parts", parts.size > 1 && parts.all { it.endsWith("。") })
     }
 
+    @Test fun `a key with a new letter can match any letter that is not ASCII`() {
+        val kitten = KittenText(folder.newFile().apply { writeText("\u0378 || ${"h ".repeat(30)}\na || h\n") }.path)
+        assertTrue(kitten.split("ƛ ".repeat(20)).size > 1)
+        assertEquals(1, kitten.split("a ".repeat(100)).size)
+    }
+
     @Test fun `a hyphenated word counts by its own entry`() {
         val kitten = KittenText(folder.newFile().apply { writeText("a-b || h h\na || ${"h ".repeat(300)}\nb || ${"h ".repeat(300)}\n") }.path)
         assertEquals(1, kitten.split(List(100) { "a-b" }.joinToString(" ")).size)

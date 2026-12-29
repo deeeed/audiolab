@@ -30,6 +30,9 @@ internal class KittenText(lexicon: String) {
     /** Set when the last file has no entries. The engine then no longer finds whole words, only the parts between hyphens. */
     private var lastFileIsEmpty = false
 
+    /** Set when a key has a letter newer than this system. The engine can find it for a letter that is not new. */
+    private var hasNewKeys = false
+
     init {
         val read = HashMap<Long, Int>()
         val phrases = HashMap<String, Pair<Long, Int>>()
@@ -50,6 +53,7 @@ internal class KittenText(lexicon: String) {
                     phonemes = minOf(phonemes, MAX_TOKENS * 2)
                     var entry = key(line.substring(keyStart, keyEnd).trimEnd { it in SPACES })
                     var letters = entry.length
+                    if (hasNewLetters(entry)) hasNewKeys = true
                     val isPhrase = entry.any { it in SPACES || it in MARKS || isCjk(it.code) || it.isSurrogate() }
                     if (isPhrase && !canMatch(entry)) return@forEachLine
                     if (isPhrase) {
@@ -172,7 +176,7 @@ internal class KittenText(lexicon: String) {
             val exact = if (words[i].isEmpty()) 0 else phonemes(words[i])
             val known = if (exact > 0 && !lastFileIsEmpty) exact.toLong() else maxOf(exact.toLong(), words[i].split('-').sumOf { phonemes(it).toLong() })
             // Letters newer than this system have no lower case here, but the engine can know them.
-            val hidden = if (hasNewLetters(words[i])) words[i].length.toLong() * phonemesPerLetter else 0
+            val hidden = if (hasNewLetters(words[i]) || hasNewKeys && words[i].any { it >= '\u0080' }) words[i].length.toLong() * phonemesPerLetter else 0
             maxOf(known, hidden).coerceAtMost(MAX_TOKENS * 2L).toInt()
         }
         var next = 0

@@ -14,6 +14,8 @@ final class KittenText {
     private var phonemesPerLetter = 1
     /// Set when the last file has no entries. The engine then no longer finds whole words, only the parts between hyphens.
     private var lastFileIsEmpty = false
+    /// Set when a key has a letter newer than this system. The engine can find it for a letter that is not new.
+    private var hasNewKeys = false
     /// Phonemes of the phrases, by the hash of each with the spaces it has in the lexicon.
     private var exactPhrases: [UInt64: Int] = [:]
 
@@ -54,6 +56,7 @@ final class KittenText {
                 let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
                 var entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: spaces))
                 var letters = entry.unicodeScalars.count
+                if K.hasNewLetters(entry) { hasNewKeys = true }
                 if entry.unicodeScalars.contains(where: { !K.isWord($0) || K.isCjk($0) }) {
                     let scalars = Array(entry.unicodeScalars)
                     // The engine drops some spaces of the text, so a phrase is compared without its spaces.
@@ -260,7 +263,7 @@ final class KittenText {
             let known = exact > 0 && !lastFileIsEmpty ? exact
                 : max(exact, word.unicodeScalars.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) })
             // Letters newer than this system have no lower case here, but the engine can know them.
-            let isNew = word.unicodeScalars.contains { $0.properties.generalCategory == .unassigned }
+            let isNew = K.hasNewLetters(word) || hasNewKeys && word.utf8.contains { $0 >= 0x80 }
             return isNew ? max(known, word.unicodeScalars.count * phonemesPerLetter) : known
         }
         var last = Array(words.indices)
@@ -338,6 +341,11 @@ final class KittenText {
 
     /// The engine adds a space after each full stop in phonemes.
     private static func phonemeTokens(_ phoneme: Int32) -> Int { phoneme == 0x2E ? 2 : 1 }
+
+    private static func hasNewLetters(_ word: String) -> Bool {
+        if word.utf8.allSatisfy({ $0 < 0x80 }) { return false }
+        return word.unicodeScalars.contains { $0.properties.generalCategory == .unassigned }
+    }
 
     /// The key the engine looks a word up with.
     private static func key(_ word: String) -> String {
