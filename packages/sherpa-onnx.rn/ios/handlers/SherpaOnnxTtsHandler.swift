@@ -174,9 +174,9 @@ import CSherpaOnnx
             let cacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
             let filePath = cacheDir.appendingPathComponent("\(fileName).wav")
             
-            let numSamples: Int
+            let (numSamples, saved): (Int, Bool)
             do {
-                numSamples = try generate(text, options, to: filePath, request: request)
+                (numSamples, saved) = try generate(text, options, to: filePath, request: request)
                 if playAudio { try playAudioFile(filePath: filePath.path, request: request) }
             } catch {
                 try? fileManager.removeItem(at: filePath)
@@ -191,7 +191,7 @@ import CSherpaOnnx
                 "sampleRate": sampleRate,
                 "numSamples": numSamples,
                 "samplesLength": numSamples,
-                "saved": true,
+                "saved": saved,
                 "error": NSNull()
             ]
         } catch {
@@ -273,12 +273,25 @@ import CSherpaOnnx
     }
     
     /// Runs the engine, more than once when the input is too long for one Kitten run, and
-    /// writes each part to the WAV file before the next one. Returns the number of samples.
-    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> Int {
+    /// writes each part to the WAV file before the next one. Returns the number of samples and,
+    /// for other models, whether the file was saved. With Kitten a file that cannot be saved is an error.
+    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> (numSamples: Int, saved: Bool) {
         try checkActive(request)
-        try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var numSamples = 0
+        var saved = true
+        func save(_ write: () throws -> Void) throws {
+            do { try write() } catch {
+                if kittenText != nil { throw error }
+                NSLog("Error saving audio file: \(error.localizedDescription)")
+                saved = false
+            }
+        }
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
-        let file = try AVAudioFile(forWriting: filePath, settings: format.settings)
+        var file: AVAudioFile?
+        try save {
+            try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
+            file = try AVAudioFile(forWriting: filePath, settings: format.settings)
+        }
         func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws {
             try checkActive(request)
             let generationConfig = SherpaOnnxGenerationConfigC(options)
@@ -294,7 +307,8 @@ import CSherpaOnnx
             }
             buffer.frameLength = count
             buffer.floatChannelData![0].update(from: samples, count: Int(count))
-            try file.write(from: buffer)
+            try save { try file?.write(from: buffer) }
+            numSamples += Int(count)
         }
 
         if kittenText != nil, !options.phonemeCodepoints.isEmpty {
@@ -312,12 +326,12 @@ import CSherpaOnnx
         }
 
         try checkActive(request)
-        if file.length == 0 {
+        if numSamples == 0 {
             // Empty audio is what v2.0+ produces when a VITS/Piper, Kokoro or Matcha
             // model has no lexicon.
             throw NSError(domain: "SherpaOnnx", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to generate speech. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints."])
         }
-        return Int(file.length)
+        return (numSamples, saved)
     }
 
     /// Decodes the voice to clone, or says why it cannot be used.

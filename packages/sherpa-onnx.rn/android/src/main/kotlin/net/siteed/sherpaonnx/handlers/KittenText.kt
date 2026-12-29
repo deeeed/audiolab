@@ -27,10 +27,14 @@ internal class KittenText(lexicon: String) {
     /** Phonemes of the phrases, by the hash of each with the spaces it has in the lexicon. */
     private val exactPhrases = HashMap<Long, Int>()
 
+    /** Set when the last file has no entries. The engine then no longer finds whole words, only the parts between hyphens. */
+    private var lastFileIsEmpty = false
+
     init {
         val read = HashMap<Long, Int>()
         val phrases = HashMap<String, Pair<Long, Int>>()
         for (path in lexicon.split(',').filter { it.isNotEmpty() }) {
+            lastFileIsEmpty = true
             forEachLine(path) { line ->
                 // To the engine NUL ends a word but not its phonemes. No good lexicon has one.
                 require('\u0000' !in line) { "The lexicon is not a text file: $path" }
@@ -41,6 +45,7 @@ internal class KittenText(lexicon: String) {
                 var phonemes = 0
                 for (i in (if (separator >= 0) separator + 2 else keyEnd) until line.length) if (line[i] !in SPACES) phonemes++
                 if (keyStart < keyEnd && line[0] != '#' && phonemes > 0) {
+                    lastFileIsEmpty = false
                     // Any more do not fit either, and sums stay small.
                     phonemes = minOf(phonemes, MAX_TOKENS * 2)
                     var entry = key(line.substring(keyStart, keyEnd).trimEnd { it in SPACES })
@@ -165,7 +170,7 @@ internal class KittenText(lexicon: String) {
         val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
         val tokens = IntArray(words.size) { i ->
             val exact = if (words[i].isEmpty()) 0 else phonemes(words[i])
-            val known = if (exact > 0) exact.toLong() else words[i].split('-').sumOf { phonemes(it).toLong() }
+            val known = if (exact > 0 && !lastFileIsEmpty) exact.toLong() else maxOf(exact.toLong(), words[i].split('-').sumOf { phonemes(it).toLong() })
             // Letters newer than this system have no lower case here, but the engine can know them.
             val hidden = if (hasNewLetters(words[i])) words[i].length.toLong() * phonemesPerLetter else 0
             maxOf(known, hidden).coerceAtMost(MAX_TOKENS * 2L).toInt()

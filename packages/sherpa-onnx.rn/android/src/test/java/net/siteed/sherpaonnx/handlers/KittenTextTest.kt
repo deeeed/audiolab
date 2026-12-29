@@ -199,6 +199,13 @@ class KittenTextTest {
         assertThrows(IllegalArgumentException::class.java) { kitten.split("b-a") }
     }
 
+    @Test fun `with an empty last lexicon a hyphenated word counts by its parts`() {
+        val lexicon = folder.newFile().apply { writeText("a-b || h h\na || ${"h ".repeat(300)}\nb || ${"h ".repeat(300)}\n") }
+        val empty = folder.newFile().apply { writeText("# nothing\n") }
+        assertThrows(IllegalArgumentException::class.java) { KittenText("$lexicon,$empty").split("a-b") }
+        assertEquals(1, KittenText("$empty,$lexicon").split("a-b").size)
+    }
+
     @Test fun `a long word of phonemes is not cut`() {
         fun codes(text: String) = text.map { it.code }.toIntArray()
         val word = "ə".repeat(300)

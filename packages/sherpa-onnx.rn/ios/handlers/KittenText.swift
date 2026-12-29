@@ -12,6 +12,8 @@ final class KittenText {
 
     /// Most phonemes the lexicon gives for one letter of a word.
     private var phonemesPerLetter = 1
+    /// Set when the last file has no entries. The engine then no longer finds whole words, only the parts between hyphens.
+    private var lastFileIsEmpty = false
     /// Phonemes of the phrases, by the hash of each with the spaces it has in the lexicon.
     private var exactPhrases: [UInt64: Int] = [:]
 
@@ -25,6 +27,7 @@ final class KittenText {
         for path in lexicon.split(separator: ",") {
             guard let file = fopen(String(path), "r") else { throw TtsConfigError("Could not read the lexicon: \(path)") }
             defer { fclose(file) }
+            lastFileIsEmpty = true
             var line: UnsafeMutablePointer<CChar>?
             var capacity = 0
             defer { free(line) }
@@ -45,6 +48,7 @@ final class KittenText {
                     c += 1
                 }
                 guard phonemes > 0 else { continue }
+                lastFileIsEmpty = false
                 // Any more do not fit either, and sums stay small.
                 phonemes = min(phonemes, K.maxTokens * 2)
                 let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
@@ -250,7 +254,8 @@ final class KittenText {
         let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
         var tokens = words.map { word -> Int in
             let exact = word.isEmpty ? 0 : phonemes(word)
-            let known = exact > 0 ? exact : word.unicodeScalars.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) }
+            let known = exact > 0 && !lastFileIsEmpty ? exact
+                : max(exact, word.unicodeScalars.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) })
             // Letters newer than this system have no lower case here, but the engine can know them.
             let isNew = word.unicodeScalars.contains { $0.properties.generalCategory == .unassigned }
             return isNew ? max(known, word.unicodeScalars.count * phonemesPerLetter) : known
