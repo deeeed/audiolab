@@ -59,6 +59,19 @@ class TtsModelFilesTest {
         assertEquals(listOf(File(folder.root, "gone.txt").absolutePath), ignored)
     }
 
+    @Test fun findsRuleFilesByNameOrAbsolutePath() {
+        touch("model.onnx")
+        val date = touch("date-zh.fst")
+        val number = touch("number-zh.fst")
+        fun rules(value: String?) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).optionalPaths("ruleFstsFile")
+        assertEquals("$date,$number", rules("date-zh.fst, $number"))
+        assertEquals("", rules(null))
+        for (gone in listOf("gone.fst", "$date/gone.fst")) {
+            val error = assertThrows(Exception::class.java) { rules("date-zh.fst,$gone") }
+            assertTrue(error.message!!, error.message!!.startsWith("ruleFstsFile '$gone' not found"))
+        }
+    }
+
     @Test fun keepsACommaInASingleFileName() {
         touch("model.onnx")
         val vocoder = touch("vocos,22khz.onnx")

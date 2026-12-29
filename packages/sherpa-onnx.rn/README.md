@@ -392,10 +392,10 @@ interface TtsModelConfig {
   vocoderFile?: string;          // Vocoder file for Matcha models
   lexiconFile?: string;          // Lexicon file(s); Kokoro accepts a comma-separated list
   dataDir?: string;              // Deprecated: ignored since sherpa-onnx v2.0 (espeak-ng removed)
-  dictDir?: string;              // Dictionary directory
+  dictDir?: string;              // Deprecated: ignored since sherpa-onnx v1.12.15
   lang?: string;                 // Language code for multi-lingual Kokoro
-  ruleFstsFile?: string;         // Rule FSTs file paths
-  ruleFarsFile?: string;         // Rule FARs file paths
+  ruleFstsFile?: string;         // How to read numbers and dates, e.g. date-zh.fst,number-zh.fst
+  ruleFarsFile?: string;         // The same as FAR archives
   numThreads?: number;           // Default: 1
   debug?: boolean;               // Default: false
   provider?: 'cpu' | 'gpu';     // Default: 'cpu'

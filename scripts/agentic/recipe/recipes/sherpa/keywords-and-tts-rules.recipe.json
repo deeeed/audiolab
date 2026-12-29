@@ -1,0 +1,381 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice: keywords in large chunks and Chinese numbers in Kokoro",
+  "description": "Android and iOS. Finds the two keywords of a test file with 100 ms and with 1 second of audio per call. Then speaks a Chinese sentence with digits, with and without the rule files of Kokoro, and compares the length with the same sentence in words. A rule file that does not exist must return an error.",
+  "proofTargets": [
+    {
+      "id": "keywords",
+      "claim": "A keyword is found however much audio one call holds.",
+      "proofMode": "state"
+    },
+    {
+      "id": "numbers",
+      "claim": "Kokoro speaks Chinese dates and numbers written in digits.",
+      "proofMode": "state"
+    },
+    {
+      "id": "missing-rule",
+      "claim": "A rule file that does not exist returns an error that names it.",
+      "proofMode": "state"
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "download-kws"
+      },
+      "download-kws": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "kws-zipformer-gigaspeech"
+        },
+        "intent": "Make sure the keyword model is on the device.",
+        "next": "download-kokoro"
+      },
+      "download-kokoro": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "kokoro-multi-lang-v1_1"
+        },
+        "intent": "Make sure the English and Chinese Kokoro is on the device.",
+        "next": "kws-small-start"
+      },
+      "kws-small-start": {
+        "action": "audiolab.query",
+        "intent": "Find keywords in the second test file of the model, 100 ms of audio per call.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testKWSFull('kws-test:1.wav','test_wavs/test_keywords.txt',100))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "kws-small-wait"
+      },
+      "kws-small-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the end of the file.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='kwsFull'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "kwsFull"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "kws-small-found"
+      },
+      "kws-small-found": {
+        "action": "assert_output",
+        "source": "kws-small-wait",
+        "assert": {
+          "path": "$.result.detectedKeywords",
+          "operator": "eq",
+          "value": [
+            "LOVELY CHILD",
+            "FOREVER"
+          ]
+        },
+        "proves": [
+          "keywords"
+        ],
+        "intent": "Both keywords are found with small chunks.",
+        "next": "kws-large-start"
+      },
+      "kws-large-start": {
+        "action": "audiolab.query",
+        "intent": "Find keywords in the second test file of the model, 1000 ms of audio per call.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testKWSFull('kws-test:1.wav','test_wavs/test_keywords.txt',1000))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "kws-large-wait"
+      },
+      "kws-large-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the end of the file.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='kwsFull'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "kwsFull"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "kws-large-found"
+      },
+      "kws-large-found": {
+        "action": "assert_output",
+        "source": "kws-large-wait",
+        "assert": {
+          "path": "$.result.detectedKeywords",
+          "operator": "eq",
+          "value": [
+            "LOVELY CHILD",
+            "FOREVER"
+          ]
+        },
+        "proves": [
+          "keywords"
+        ],
+        "intent": "Both are also found when one call holds the audio after the keyword. Version 3.1.0 finds none.",
+        "next": "digits-start"
+      },
+      "digits-start": {
+        "action": "audiolab.query",
+        "intent": "Speak a Chinese sentence with a date and a number in digits.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','今天是2026年12月30日，一共有357个人。',{options:{speakerId:50}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "digits-wait"
+      },
+      "digits-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck.digits=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "words-start"
+      },
+      "words-start": {
+        "action": "audiolab.query",
+        "intent": "Speak the same sentence with the date and the number in words.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','今天是二零二六年十二月三十日，一共有三百五十七个人。',{options:{speakerId:50}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "words-wait"
+      },
+      "words-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck.words=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "without-start"
+      },
+      "without-start": {
+        "action": "audiolab.query",
+        "intent": "Speak the digits without the rules, as version 3.1.0 always did.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','今天是2026年12月30日，一共有357个人。',{options:{speakerId:50},config:{ruleFstsFile:undefined}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "without-wait"
+      },
+      "without-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck.without=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "compare"
+      },
+      "compare": {
+        "action": "audiolab.query",
+        "intent": "Compare the lengths. Digits that are skipped make the speech much shorter.",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify({digits:c.digits,words:c.words,without:c.without,asLongAsWords:Math.abs(c.digits/c.words-1)<0.05,shorterWithout:c.without<c.words*0.8});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "digits"
+        },
+        "next": "digits-spoken"
+      },
+      "digits-spoken": {
+        "action": "assert_output",
+        "source": "compare",
+        "assert": {
+          "path": "$.asLongAsWords",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "numbers"
+        ],
+        "intent": "With the rules the digits are spoken like the words.",
+        "next": "rules-matter"
+      },
+      "rules-matter": {
+        "action": "assert_output",
+        "source": "compare",
+        "assert": {
+          "path": "$.shorterWithout",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "numbers"
+        ],
+        "intent": "Without them the digits are skipped, so the check above can fail.",
+        "next": "missing-start"
+      },
+      "missing-start": {
+        "action": "audiolab.query",
+        "intent": "Name a rule file that does not exist.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','今天是2026年12月30日，一共有357个人。',{config:{ruleFstsFile:'date-zh.fst,gone.fst'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "missing-wait"
+      },
+      "missing-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "missing-error"
+      },
+      "missing-error": {
+        "action": "assert_output",
+        "source": "missing-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "ruleFstsFile 'gone\\.fst' not found"
+        },
+        "proves": [
+          "missing-rule"
+        ],
+        "intent": "The error names the file.",
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}

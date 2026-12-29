@@ -2863,7 +2863,8 @@ if (__DEV__) {
         // Test KWS full pipeline: init → read wav → feed samples → detect keyword → release
         testKWSFull: (
             wavPathOverride?: string,
-            keywordsFileOverride?: string
+            keywordsFileOverride?: string,
+            chunkMs = 100
         ) => {
             const op = 'kwsFull'
             const MODEL_ID = 'kws-zipformer-gigaspeech'
@@ -2871,7 +2872,10 @@ if (__DEV__) {
             const subdirName =
                 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01'
             const modelSubDir = `${MODEL_DIR}/${subdirName}`
-            const wavPath = wavPathOverride ?? `${modelSubDir}/test_wavs/0.wav`
+            // 'kws-test:<name>' is a test file of the model.
+            const wavPath = wavPathOverride?.startsWith('kws-test:')
+                ? `${modelSubDir}/test_wavs/${wavPathOverride.slice(9)}`
+                : (wavPathOverride ?? `${modelSubDir}/test_wavs/0.wav`)
             const keywordsFile = keywordsFileOverride ?? 'keywords.txt'
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {
@@ -2950,8 +2954,8 @@ if (__DEV__) {
                     // Step 3: Feed samples in chunks to KWS (simulate streaming)
                     const t3 = Date.now()
                     const CHUNK_SIZE = Math.floor(
-                        DEFAULT_LIVE_SAMPLE_RATE * 0.1
-                    ) // 100ms chunks
+                        (DEFAULT_LIVE_SAMPLE_RATE * chunkMs) / 1000
+                    )
                     let totalChunks = 0
                     let detectedKeywords: string[] = []
                     for (

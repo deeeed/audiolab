@@ -45,6 +45,15 @@ internal class TtsModelFiles(
         return found.joinToString(",") { it.absolutePath }
     }
 
+    /** Like [optionalList] with every file required, but a path that starts with "/" is used as it is. */
+    fun optionalPaths(key: String): String {
+        if (!has(key)) return ""
+        return nameOf(key)!!.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",") { name ->
+            if (!name.startsWith("/")) existing(key, name)
+            else if (File(name).exists()) name else throw Exception("$key '$name' not found")
+        }
+    }
+
     /** Path of a directory, not checked, or "" when the config has none. */
     fun directory(key: String): String {
         if (!has(key)) return ""

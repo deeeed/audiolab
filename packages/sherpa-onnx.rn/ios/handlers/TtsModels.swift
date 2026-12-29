@@ -23,6 +23,12 @@ enum TtsModels {
         return model
     }
 
+    /// Paths of the text rules in ruleFstsFile or ruleFarsFile, which say how to read numbers and dates.
+    static func rules(_ config: NSDictionary, _ key: String) throws -> String {
+        guard let names = config[key] as? String, !names.isEmpty else { return "" }
+        return try TtsModelFiles(config: config).optionalPaths(key)
+    }
+
     private static func vits(_ files: TtsModelFiles, _ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
         sherpaOnnxOfflineTtsModelConfig(vits: sherpaOnnxOfflineTtsVitsModelConfig(
             model: try files.required("modelFile"),

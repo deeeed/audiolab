@@ -49,6 +49,18 @@ struct TtsModelFiles {
             .joined(separator: ",")
     }
 
+    /// Like optionalList, but a path that starts with "/" is used as it is.
+    func optionalPaths(_ key: String) throws -> String {
+        guard let names = Self.name(config, key) else { return "" }
+        return try names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .map { name in
+                guard name.hasPrefix("/") else { return try existing(key, name) }
+                guard FileManager.default.fileExists(atPath: name) else { throw TtsConfigError("\(key) '\(name)' not found") }
+                return name
+            }
+            .joined(separator: ",")
+    }
+
     /// Path of a directory, not checked, or "" when the config has none.
     func directory(_ key: String) -> String {
         guard let name = Self.name(config, key) else { return "" }

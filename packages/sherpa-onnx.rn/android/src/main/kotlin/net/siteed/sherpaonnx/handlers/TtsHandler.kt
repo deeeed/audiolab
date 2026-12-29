@@ -129,6 +129,8 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 // Create main TTS config
                 val ttsConfig = OfflineTtsConfig()
                 ttsConfig.model = ttsModelConfig
+                ttsConfig.ruleFsts = TtsModels.rules(modelConfig, "ruleFstsFile")
+                ttsConfig.ruleFars = TtsModels.rules(modelConfig, "ruleFarsFile")
                 
                 // Save reference to model config for parameter overrides
                 this.ttsModelConfig = ttsModelConfig

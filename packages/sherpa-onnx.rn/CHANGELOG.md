@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Kitten TTS: text or `phonemeCodepoints` over the model's limit of 512 tokens (about 450 characters) no longer crashes the app on iOS and Android. It is spoken in parts and returned as one WAV file. A single word over the limit returns an error.
+- Keyword spotting: a keyword is no longer lost when one `acceptWaveform()` call holds more audio after it. ([#577](https://github.com/deeeed/audiolab/issues/577))
+- TTS: `ruleFstsFile` and `ruleFarsFile` now reach the engine on iOS and Android, so Kokoro can read Chinese numbers and dates. A named file that is missing returns an error. ([#576](https://github.com/deeeed/audiolab/issues/576))
 
 ### Changed
 
