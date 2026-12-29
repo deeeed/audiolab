@@ -122,6 +122,16 @@ class KittenTextTest {
         assertTrue(error.message, error.message!!.contains("Put spaces in 'ten-ten"))
     }
 
+    @Test fun `the last entry of a word counts`() {
+        val kitten = KittenText(folder.newFile().apply { writeText("rx || ${"h ".repeat(600)}\nRX || h h\n") }.path)
+        assertEquals("rx", kitten.split("rx").single())
+        assertEquals(1, kitten.split(List(100) { "rx" }.joinToString(" ")).size)
+    }
+
+    @Test fun `vertical tabs and form feeds become spaces`() {
+        assertEquals("ten one ten", split("ten\u000Bone\u000Cten").single())
+    }
+
     @Test fun `a hyphenated word counts by its own entry`() {
         val kitten = KittenText(folder.newFile().apply { writeText("a-b || h h\na || ${"h ".repeat(300)}\nb || ${"h ".repeat(300)}\n") }.path)
         assertEquals(1, kitten.split(List(100) { "a-b" }.joinToString(" ")).size)

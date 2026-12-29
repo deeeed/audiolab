@@ -7,8 +7,8 @@ import Foundation
 /// tokens are counted here first, never too low, and long input becomes several calls.
 final class KittenText {
     /// The lexicon, read once like the engine does, so that a file changed later does not
-    /// matter. Sorted, and each entry holds the hash of its key and its number of phonemes.
-    private var entries: [UInt64] = []
+    /// matter. It has the hash of each key and its number of phonemes.
+    private var entries: [UInt64: Int] = [:]
 
     /// Most phonemes the lexicon gives for one letter of a word.
     private var phonemesPerLetter = 1
@@ -43,20 +43,23 @@ final class KittenText {
                 let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
                 var entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: spaces))
                 var letters = entry.unicodeScalars.count
+                var isPhrase = false
                 if entry.unicodeScalars.contains(where: { !K.isWord($0) || K.isCjk($0) }) {
                     let scalars = Array(entry.unicodeScalars)
                     // The engine drops some spaces of the text, so a phrase is compared without its spaces.
                     let parts = K.pieces(scalars).filter { !K.isSpace(scalars[$0.lowerBound]) }
                     letters = parts.reduce(0) { $0 + (K.isWord(scalars[$1.lowerBound]) ? $1.count : 0) }
                     longestPhrase = max(longestPhrase, parts.count)
+                    isPhrase = parts.count > 1
                     entry = parts.map { K.isWord(scalars[$0.lowerBound]) ? K.string(scalars[$0]) : K.engineMark(scalars[$0.lowerBound]) }
                         .joined(separator: " ")
                 }
-                entries.append(K.hash(entry) | min(UInt64(phonemes), K.maxCount))
+                // The last entry of a word counts. Phrases that differ in spaces are different to the engine.
+                let hash = K.hash(entry)
+                entries[hash] = isPhrase ? max(phonemes, entries[hash] ?? 0) : phonemes
                 if letters > 0 { phonemesPerLetter = max(phonemesPerLetter, K.divideUp(phonemes, letters)) }
             }
         }
-        entries.sort()
     }
 
     static let maxTokens = 512
@@ -71,9 +74,6 @@ final class KittenText {
     /// Phonemes per sentence that every Kitten model takes without cutting it in the middle of a word.
     private static let maxPhonemes = 250
 
-    /// The bits of a lexicon entry that hold its number of phonemes.
-    private static let maxCount: UInt64 = 0xFFFF
-
     /// Where a text may be cut. A higher value is a better place.
     private enum Cut: Int { case no, punctuation, space, clause, sentence }
 
@@ -87,8 +87,10 @@ final class KittenText {
 
     /// Texts to generate one after the other. A text that fits comes back unchanged.
     /// `customSentences` is true when the caller changes how the engine makes sentences.
-    func split(_ input: String, customSentences: Bool = false) throws -> [String] {
+    func split(_ raw: String, customSentences: Bool = false) throws -> [String] {
         typealias K = KittenText
+        // To the engine these two are a space in some places and part of a word in others.
+        let input = raw.replacingOccurrences(of: "\u{0B}", with: " ").replacingOccurrences(of: "\u{0C}", with: " ")
         // Every letter as dense as the lexicon gets, and a sentence of its own.
         let letters = K.key(input).unicodeScalars.count
         if letters * (max(phonemesPerLetter, 3) + K.tokensPerSentence) + K.tokensPerSentence <= K.maxTokens {
@@ -209,17 +211,7 @@ final class KittenText {
     }
 
     /// The phonemes the lexicon has for `key`, or 0.
-    private func phonemes(_ key: String) -> Int {
-        let hash = KittenText.hash(key)
-        // The last entry that is not after the highest one possible for this key.
-        var (low, high) = (0, entries.count)
-        while low < high {
-            let middle = (low + high) / 2
-            if entries[middle] <= hash | KittenText.maxCount { low = middle + 1 } else { high = middle }
-        }
-        guard low > 0, entries[low - 1] & ~KittenText.maxCount == hash else { return 0 }
-        return Int(entries[low - 1] & KittenText.maxCount)
-    }
+    private func phonemes(_ key: String) -> Int { entries[KittenText.hash(key)] ?? 0 }
 
     /// Tokens of each word, never too low: its phonemes in the lexicon, or else those of its
     /// parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
@@ -322,11 +314,11 @@ final class KittenText {
         }
     }
 
-    /// 48 bits of FNV-1a. The bits of `maxCount` are 0.
+    /// FNV-1a.
     private static func hash(_ key: String) -> UInt64 {
         var hash: UInt64 = 0xCBF29CE484222325
         for byte in key.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001B3 }
-        return (hash ^ (hash >> 32)) << 16
+        return hash
     }
 
     private static func isSentenceEnd(_ c: Unicode.Scalar) -> Bool { ".!?。！？…".unicodeScalars.contains(c) }

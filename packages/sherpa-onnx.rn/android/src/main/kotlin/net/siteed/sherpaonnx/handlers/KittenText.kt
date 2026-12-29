@@ -25,8 +25,7 @@ internal class KittenText(lexicon: String) {
     private var longestPhrase = 1
 
     init {
-        var read = LongArray(1024)
-        var size = 0
+        val read = HashMap<Long, Int>()
         for (path in lexicon.split(',').filter { it.isNotEmpty() }) {
             forEachLine(path) { line ->
                 // "word || phonemes", or "word phonemes" in older files. Either may be indented.
@@ -38,21 +37,27 @@ internal class KittenText(lexicon: String) {
                 if (keyStart < keyEnd && line[0] != '#' && phonemes > 0) {
                     var entry = key(line.substring(keyStart, keyEnd).trimEnd { it in SPACES })
                     var letters = entry.length
+                    var isPhrase = false
                     if (entry.any { it in SPACES || it in MARKS || isCjk(it.code) || it.isSurrogate() }) {
                         // The engine drops some spaces of the text, so a phrase is compared without its spaces.
                         val parts = pieces(entry).filter { entry[it.first] !in SPACES }
                         letters = parts.sumOf { if (isWord(entry, it)) it.last - it.first + 1 else 0 }
                         longestPhrase = maxOf(longestPhrase, parts.size)
+                        isPhrase = parts.size > 1
                         val phrase = entry
                         entry = parts.joinToString(" ") { if (isWord(phrase, it)) phrase.substring(it) else engineMark(phrase[it.first]) }
                     }
-                    if (size == read.size) read = read.copyOf(size * 2)
-                    read[size++] = hash(entry) or minOf(phonemes.toLong(), MAX_COUNT)
+                    // The last entry of a word counts. Phrases that differ in spaces are different to the engine.
+                    val hash = hash(entry)
+                    read[hash] = if (isPhrase) maxOf(phonemes, read[hash] ?: 0) else phonemes
                     if (letters > 0) phonemesPerLetter = maxOf(phonemesPerLetter, divideUp(phonemes, letters))
                 }
             }
         }
-        entries = read.copyOf(size).apply { sort() }
+        entries = LongArray(read.size)
+        var size = 0
+        for ((hash, phonemes) in read) entries[size++] = hash or minOf(phonemes.toLong(), MAX_COUNT)
+        entries.sort()
     }
 
     /** Where a text may be cut. A later value is a better place. */
@@ -65,7 +70,9 @@ internal class KittenText(lexicon: String) {
      * Texts to generate one after the other. A text that fits comes back unchanged.
      * [customSentences] is true when the caller changes how the engine makes sentences.
      */
-    fun split(input: String, customSentences: Boolean = false): List<String> {
+    fun split(raw: String, customSentences: Boolean = false): List<String> {
+        // To the engine these two are a space in some places and part of a word in others.
+        val input = raw.replace('\u000B', ' ').replace('\u000C', ' ')
         // Every letter as dense as the lexicon gets, and a sentence of its own.
         val letters = key(input).length
         if (letters * (maxOf(phonemesPerLetter, 3) + TOKENS_PER_SENTENCE) + TOKENS_PER_SENTENCE <= MAX_TOKENS) {
