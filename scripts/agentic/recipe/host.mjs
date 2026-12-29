@@ -64,16 +64,17 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
     metadata: { adapter, git_ref: now.gitRef, branch: now.branch, dirty } });
 }
 
-// The recipe follows --device, the recorder follows the assigned serial or simulator: refuse
-// footage of another device. The bridge calls them sim:<name> and "<model> - <version> - <api>".
-export async function assertRecordsRecipeDevice({ platform, device, serial, simulator }, execute = promisify(execFile)) {
-  if (!device) return;
-  let assigned;
-  if (platform === 'ios') assigned = simulator;
-  if (platform === 'android') assigned = (await execute('adb', ['-s', serial, 'shell', 'getprop', 'ro.product.model'])).stdout.trim();
+// The bridge runs the recipe on the first live device whose name contains --device, while the
+// recorder films the assigned serial or simulator: refuse to record unless they are the same one.
+export async function assertRecordsRecipeDevice({ platform, device, serial, simulator }, { devices, execute = promisify(execFile) }) {
+  if (platform === 'web') return;
+  const getprop = async name => (await execute('adb', ['-s', serial, 'shell', 'getprop', name])).stdout.trim();
+  const assigned = platform === 'ios' ? simulator
+    : `${await getprop('ro.product.model')} - ${await getprop('ro.build.version.release')} - API ${await getprop('ro.build.version.sdk')}`;
   if (!assigned) return;
-  const requested = platform === 'ios' ? device.replace(/^sim:/i, '') : device.split(' - ')[0];
-  if (requested.toLowerCase() !== assigned.toLowerCase()) throw new Error(`The recipe runs on ${device}, but the assigned recording device is ${assigned}. Pass its full name.`);
+  const bare = name => name.replace(/^sim:/i, '').toLowerCase();
+  const selected = (await devices()).filter(live => live.platform === platform && bare(live.name).includes(bare(device ?? assigned))).map(live => live.name);
+  if (selected.length !== 1 || bare(selected[0]) !== bare(assigned)) throw new Error(`Recording is assigned to ${assigned}, but --device ${device} selects ${selected.join(', ') || 'no live device'}.`);
 }
 
 export function createAudiolabHost({ app, platform, device, projectRoot = repoRoot, noHud = false, updateBaselines = false }) {
@@ -85,7 +86,7 @@ export function createAudiolabHost({ app, platform, device, projectRoot = repoRo
     adapters: createAdapters({ app, appRoot, platform, device, actions: actionNames, updateBaselines }),
     defaultSource: provenance, hud: noHud ? false : { enabled: true },
     recording: { videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: async () => {
-      await assertRecordsRecipeDevice(recordingInput);
+      await assertRecordsRecipeDevice(recordingInput, { devices: () => matrixDevices(appRoot) });
       return recordingTarget(recordingInput);
     } } },
     runner: { source: 'audiolab', git_ref: 'checkout', name: 'audiolab-recipe' },

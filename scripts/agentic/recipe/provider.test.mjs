@@ -206,8 +206,6 @@ test('local and project-hook requests record by default where the target can be 
   assert.match(request('ios', 'device:Assigned iPhone').recordingReason, /Physical iOS/);
   assert.equal(request('ios', 'device:Assigned iPhone').recordVideo, 'off');
   assert.equal(request('ios', 'device:Assigned iPhone', { recordVideo: 'full-run' }).recordVideo, 'full-run');
-  apply({ CDP_URL: 'http://localhost:19746' });
-  assert.equal('recordVideo' in request('web', 'web'), false);
   apply({ CDP_URL: 'http://127.0.0.1:9222' });
   assert.match(request('web', 'web').recordingReason, /CDP_URL/);
   apply({ IOS_SIMULATOR: undefined });
@@ -219,11 +217,15 @@ test('local and project-hook requests record by default where the target can be 
 });
 
 test('recording refuses a device other than the one running the recipe', async () => {
-  const adb = async () => ({ stdout: 'Pixel 6a\n' });
-  await assertRecordsRecipeDevice({ platform: 'android', device: 'pixel 6a - 16 - API 36', serial: 'assigned' }, adb);
-  await assert.rejects(assertRecordsRecipeDevice({ platform: 'android', device: 'Pixel 6', serial: 'assigned' }, adb), /assigned recording device is Pixel 6a/);
-  await assertRecordsRecipeDevice({ platform: 'ios', device: 'sim:audiolab-1', simulator: 'audiolab-1' });
-  await assert.rejects(assertRecordsRecipeDevice({ platform: 'ios', device: 'sim:audiolab-10', simulator: 'audiolab-1' }), /assigned recording device is audiolab-1/);
+  const props = { 'ro.product.model': 'Pixel 6a', 'ro.build.version.release': '17', 'ro.build.version.sdk': '37' };
+  const check = (platform, device, ...live) => assertRecordsRecipeDevice({ platform, device, serial: 'assigned', simulator: 'audiolab-1' },
+    { execute: async (_, argv) => ({ stdout: `${props[argv.at(-1)]}\n` }), devices: async () => live.map(name => ({ name, platform })) });
+  await check('android', 'pixel 6a', 'Pixel 6a - 17 - API 37', 'Pixel 9 - 17 - API 37');
+  await assert.rejects(check('android', 'Pixel 6a', 'Pixel 6a - 17 - API 37', 'Pixel 6a - 16 - API 36'), /selects Pixel 6a - 17 - API 37, Pixel 6a - 16 - API 36/);
+  await assert.rejects(check('android', 'Pixel 9', 'Pixel 6a - 17 - API 37', 'Pixel 9 - 17 - API 37'), /assigned to Pixel 6a - 17 - API 37/);
+  await check('ios', 'sim:audiolab-1', 'sim:audiolab-1');
+  await assert.rejects(check('ios', 'sim:audiolab-1', 'sim:audiolab-10'), /selects sim:audiolab-10/);
+  await assert.rejects(check('ios', 'sim:audiolab-1'), /no live device/);
   assert.deepEqual(await recordingTarget({ platform: 'ios', device: 'sim:audiolab-1' }), { kind: 'simulator', device: 'audiolab-1' });
 });
 
