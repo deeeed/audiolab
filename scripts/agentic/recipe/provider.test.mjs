@@ -227,10 +227,12 @@ test('recording refuses a device other than the one running the recipe', async (
   await assert.rejects(check('android', 'Pixel 9', 'Pixel 6a - 17 - API 37', 'Pixel 9 - 17 - API 37'), /assigned to Pixel 6a - 17 - API 37/);
   await check('ios', 'sim:audiolab-1', 'sim:audiolab-1');
   await assert.rejects(check('ios', 'sim:audiolab-1', 'sim:audiolab-10'), /selects sim:audiolab-10/);
+  await check('ios', 'sim:audiolab-1', 'sim:audiolab-1', 'sim:qa audiolab-1');
   await assert.rejects(check('ios', 'sim:audiolab-1'), /no live device/);
   simulator = 'assigned-udid';
   await check('ios', 'sim:audiolab-1', 'sim:audiolab-1');
   await assertRecordsRecipeDevice({ platform: 'web', cdp: '19746' }, { browserPort: async () => 19746 });
+  await assert.rejects(assertRecordsRecipeDevice({ platform: 'web', cdp: '19746', cdpUrl: 'http://localhost:9222' }, {}), /CDP_URL/);
   await assert.rejects(assertRecordsRecipeDevice({ platform: 'web', cdp: '19746' }, { browserPort: async () => 9222 }), /browser on port 9222/);
   assert.deepEqual(await recordingTarget({ platform: 'ios', device: 'sim:audiolab-1' }), { kind: 'simulator', device: 'audiolab-1' });
 });

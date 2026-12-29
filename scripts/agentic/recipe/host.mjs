@@ -73,8 +73,9 @@ async function simulatorName(simulator, execute) {
 // The bridge runs the recipe on the first live device whose name contains --device, while the
 // recorder films the assigned serial or simulator: refuse to record unless they are the same one.
 // On web the bridge reads its browser from the connection file, the recorder from CDP_PORT.
-export async function assertRecordsRecipeDevice({ platform, device, serial, simulator, cdp }, { devices, browserPort, execute = promisify(execFile) }) {
+export async function assertRecordsRecipeDevice({ platform, device, serial, simulator, cdp, cdpUrl }, { devices, browserPort, execute = promisify(execFile) }) {
   if (platform === 'web') {
+    if (cdpUrl) throw new Error('Recording films the browser on CDP_PORT, but CDP_URL selects the one the recipe runs in.');
     const port = await browserPort();
     if (Number(port) !== Number(cdp)) throw new Error(`Recording is assigned to CDP port ${cdp}, but the recipe runs in the browser on port ${port}.`);
     return;
@@ -84,7 +85,7 @@ export async function assertRecordsRecipeDevice({ platform, device, serial, simu
     : `${await getprop('ro.product.model')} - ${await getprop('ro.build.version.release')} - API ${await getprop('ro.build.version.sdk')}`;
   if (!assigned) return;
   const bare = name => name.replace(/^sim:/i, '').toLowerCase();
-  const selected = (await devices()).filter(live => live.platform === platform && bare(live.name).includes(bare(device ?? assigned))).map(live => live.name);
+  const selected = (await devices()).filter(live => live.platform === platform && live.name.toLowerCase().includes((device ?? assigned).toLowerCase())).map(live => live.name);
   if (selected.length !== 1 || bare(selected[0]) !== bare(assigned)) throw new Error(`Recording is assigned to ${assigned}, but --device ${device} selects ${selected.join(', ') || 'no live device'}.`);
 }
 
