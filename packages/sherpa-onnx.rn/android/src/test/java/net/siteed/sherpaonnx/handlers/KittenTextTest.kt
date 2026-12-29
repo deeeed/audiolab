@@ -1,0 +1,75 @@
+package net.siteed.sherpaonnx.handlers
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class KittenTextTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    // "ten" is 10 tokens and "one" is 1, plus 1 for each space or mark.
+    private val lexicon by lazy {
+        folder.newFile("lexicon.txt").apply {
+            writeText("# comment\nten || tˈ ɛˈ nˈ tˈ nˈ\nOne || w\nold a b\ncafé || k æ f\n")
+        }.path
+    }
+
+    private fun split(text: String) = KittenText.split(text, lexicon)
+
+    @Test fun `text that fits is not touched`() {
+        val text = List(40) { "ten" }.joinToString(" ") + "."
+        assertSame(text, split(text).single())
+    }
+
+    @Test fun `long text is cut after a sentence and nothing is lost`() {
+        val sentence = List(9) { "ten" }.joinToString(" ") + ". "
+        val text = sentence.repeat(14).trim()
+        val parts = split(text)
+        assertTrue(parts.size > 1)
+        assertEquals(text, parts.joinToString(""))
+        parts.forEach { assertTrue(it, it.trim().endsWith("ten.")) }
+    }
+
+    @Test fun `a sentence over the limit is cut at a comma, or else between words`() {
+        val half = List(30) { "TEN" }.joinToString(" ")
+        assertEquals(listOf("$half, ", "$half."), split("$half, $half."))
+
+        val words = List(100) { "ten" }.joinToString(" ")
+        val parts = split(words)
+        assertEquals(words, parts.joinToString(""))
+        assertTrue(parts.flatMap { it.trim().split(" ") }.all { it == "ten" })
+    }
+
+    @Test fun `words count by their phonemes`() {
+        // 200 characters in one word that is not in the lexicon are not spoken at all.
+        assertEquals(1, split("x".repeat(2000)).size)
+        assertEquals(1, split(List(100) { "one" }.joinToString(" ")).size)
+        assertTrue(split(List(100) { "old" }.joinToString(" ") + " " + List(100) { "cafe\u0301" }.joinToString(" ")).size > 1)
+    }
+
+    @Test fun `a word over the limit is refused`() {
+        val word = List(60) { "ten" }.joinToString("-")
+        val error = assertThrows(IllegalArgumentException::class.java) { split("one $word one") }
+        assertTrue(error.message, error.message!!.contains("Put spaces in 'ten-ten"))
+    }
+
+    @Test fun `phonemes that fit are not touched`() {
+        val sentences = Array(3) { "hɛlˈoʊ wˈɜːld.".map { it.code }.toIntArray() }
+        assertSame(sentences, KittenText.split(sentences).single())
+    }
+
+    @Test fun `long phonemes are cut between words and nothing is lost`() {
+        val sentences = arrayOf("hɛlˈoʊ ".repeat(200), "wˈɜːld. ").map { s -> s.map { it.code }.toIntArray() }.toTypedArray()
+        val calls = KittenText.split(sentences)
+        assertTrue(calls.size > 1)
+        calls.forEach { call -> assertTrue(call.sumOf { it.size } <= 400) }
+        val pieces = calls.flatMap { it.toList() }
+        assertArrayEquals(sentences.flatMap { it.toList() }.toIntArray(), pieces.flatMap { it.toList() }.toIntArray())
+        pieces.forEach { assertEquals(' '.code, it.last()) }
+    }
+}

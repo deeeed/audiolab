@@ -17,6 +17,8 @@ import CSherpaOnnx
     private var tts: OpaquePointer?
     private var isInitialized: Bool = false
     private var needsReferenceAudio = false
+    /// Lexicon files of a Kitten model, or nil when another model is loaded.
+    private var kittenLexicon: String?
     private var sampleRate: Int = 16000
     private var audioPlayer: AVAudioPlayer?
     private var isGenerating: Bool = false
@@ -47,9 +49,11 @@ import CSherpaOnnx
 
         do {
             // Create the final TTS config for the C API
-            var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: try TtsModels.build(config))
+            let model = try TtsModels.build(config)
+            var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: model)
 
             needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
+            kittenLexicon = config["ttsModelType"] as? String == "kitten" ? String(cString: model.kitten.lexicon) : nil
 
             // Log and Create TTS instance
             NSLog("--> Calling SherpaOnnxCreateOfflineTts...")
@@ -156,22 +160,8 @@ import CSherpaOnnx
                 (options.referenceAudio, options.referenceSampleRate) =
                     try readReferenceAudio(config["referenceAudioFile"] as? String)
             }
-            let generationConfig = SherpaOnnxGenerationConfigC(options)
-            let result = withUnsafePointer(to: &generationConfig.cConfig) { configPtr in
-                SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
-            }
-            
-            if result == nil {
-                // The C API returns NULL for empty audio, which is what v2.0+ produces
-                // when a VITS/Piper, Kokoro or Matcha model has no lexicon.
-                throw NSError(domain: "SherpaOnnx", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to generate speech. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints."])
-            }
-            
-            // Get samples from result
-            let numSamples = Int(result!.pointee.n)
-            guard let samples = result!.pointee.samples else {
-                throw NSError(domain: "SherpaOnnx", code: 5, userInfo: [NSLocalizedDescriptionKey: "Generated speech contains no samples"])
-            }
+            let samples = try generate(text, options)
+            let numSamples = samples.count
             
             // Create filename
             let fileName = fileNamePrefix != nil ? "\(fileNamePrefix!)_\(Int(Date().timeIntervalSince1970))" : "generated_audio_\(Int(Date().timeIntervalSince1970))"
@@ -186,9 +176,6 @@ import CSherpaOnnx
                 // Play audio
                 try playAudioFile(filePath: filePath.path)
             }
-            
-            // Free the result
-            SherpaOnnxDestroyOfflineTtsGeneratedAudio(result)
             
             isGenerating = false
             
@@ -256,6 +243,41 @@ import CSherpaOnnx
     
     // MARK: - Private Helper Methods
     
+    /// Runs the engine, more than once when the input is too long for one Kitten run.
+    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws -> [Float] {
+        var samples: [Float] = []
+        func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) {
+            let generationConfig = SherpaOnnxGenerationConfigC(options)
+            // NULL when the engine finds nothing to speak.
+            guard let audio = withUnsafePointer(to: &generationConfig.cConfig, { configPtr in
+                SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
+            }) else { return }
+            defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio) }
+            samples += UnsafeBufferPointer(start: audio.pointee.samples, count: Int(audio.pointee.n))
+        }
+
+        if kittenLexicon != nil, !options.phonemeCodepoints.isEmpty {
+            for sentences in KittenText.split(options.phonemeCodepoints) {
+                var part = options
+                part.phonemeCodepoints = sentences
+                run(text, part)
+            }
+        } else if let kittenLexicon {
+            for part in try KittenText.split(text, lexicon: kittenLexicon, customSentences: !options.extra.isEmpty) {
+                run(part, options)
+            }
+        } else {
+            run(text, options)
+        }
+
+        if samples.isEmpty {
+            // Empty audio is what v2.0+ produces when a VITS/Piper, Kokoro or Matcha
+            // model has no lexicon.
+            throw NSError(domain: "SherpaOnnx", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to generate speech. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints."])
+        }
+        return samples
+    }
+
     /// Decodes the voice to clone, or says why it cannot be used.
     private func readReferenceAudio(_ path: String?) throws -> ([Float], Int) {
         guard let path, !path.isEmpty else {

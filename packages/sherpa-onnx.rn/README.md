@@ -142,6 +142,8 @@ await SherpaOnnx.TTS.initialize(kitten);
 const speech = await SherpaOnnx.TTS.generateSpeech('Hello world', { speakerId: 2 });
 ```
 
+Long text works in one call. A Kitten model takes at most 512 tokens at a time: one per phoneme, space or punctuation mark, so about 450 characters of English. Longer text is spoken in parts, and the result is one WAV file. The cuts fall after a sentence where possible, then at a comma, then between words. Long `phonemeCodepoints` are split the same way. Only a single word over the limit fails, for example hundreds of words joined by hyphens; `error` then asks you to add spaces.
+
 #### Pocket (iOS and Android)
 
 Pocket speaks in the voice of a recording you give it. Files: everything in [`sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2`](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2) except `test_wavs`. It needs no lexicon. The weights are CC BY 4.0 by [Kyutai](https://huggingface.co/kyutai/pocket-tts), whose terms forbid cloning a voice without its owner's consent.

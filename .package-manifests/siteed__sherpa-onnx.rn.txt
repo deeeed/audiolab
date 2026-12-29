@@ -65,6 +65,7 @@ android/src/main/kotlin/net/siteed/sherpaonnx/handlers/AudioTaggingHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/DenoisingHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/DiarizationHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/KWSHandler.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/handlers/KittenText.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/LanguageIdHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/OnnxInferenceHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/PrefillPolicy.kt
@@ -78,6 +79,7 @@ android/src/main/kotlin/net/siteed/sherpaonnx/utils/ArchiveUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AssetUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioExtractor.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioUtils.kt
+android/src/test/java/net/siteed/sherpaonnx/handlers/KittenTextTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/PrefillPolicyTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsHandlerWiringTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsModelFilesTest.kt
@@ -110,6 +112,7 @@ ios/bridge/SherpaOnnxRnModule.mm
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpec-generated.mm
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpec.h
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpecJSI.h
+ios/handlers/KittenText.swift
 ios/handlers/SherpaOnnxASRHandler.swift
 ios/handlers/SherpaOnnxAudioTaggingHandler.swift
 ios/handlers/SherpaOnnxDenoisingHandler.swift

@@ -91,6 +91,8 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
     private var audioTrack: AudioTrack? = null
     private var ttsModelConfig: OfflineTtsModelConfig? = null
     private var needsReferenceAudio = false
+    /** Lexicon files of a Kitten model, or null when another model is loaded. */
+    private var kittenLexicon: String? = null
     private var currentSampleRate: Int = 22050 // Default to 22050 Hz (common for speech)
     
     companion object {
@@ -121,6 +123,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 
                 val ttsModelConfig = TtsModels.build(modelConfig)
                 needsReferenceAudio = modelConfig.getString("ttsModelType") in TtsModels.NEEDS_REFERENCE_AUDIO
+                kittenLexicon = if (modelConfig.getString("ttsModelType") == "kitten") ttsModelConfig.kitten.lexicon else null
 
                 // Create main TTS config
                 val ttsConfig = OfflineTtsConfig()
@@ -191,6 +194,28 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
             throw Exception("Could not read reference audio, expected a PCM or float WAV file: $file")
         }
         return wave
+    }
+
+    /**
+     * Runs the engine without a callback, more than once when the input is too long for one
+     * Kitten run. Returns null when there is no engine or [requestId] was cancelled.
+     */
+    private fun generateSamples(text: String, config: GenerationConfig, requestId: Long): FloatArray? {
+        val engine = tts ?: return null
+        val lexicon = kittenLexicon ?: return engine.generateWithConfig(text, config).samples
+        val phonemes = config.phonemeCodepoints
+        val parts = if (phonemes.isNullOrEmpty()) {
+            KittenText.split(text, lexicon, customSentences = !config.extra.isNullOrEmpty()).map { it to config }
+        } else {
+            KittenText.split(phonemes).map { text to config.copy(phonemeCodepoints = it) }
+        }
+        val samples = parts.map { (partText, partConfig) ->
+            if (!isActive(requestId)) return null
+            engine.generateWithConfig(partText, partConfig).samples
+        }
+        return samples.singleOrNull() ?: FloatArray(samples.sumOf { it.size }).also { all ->
+            samples.fold(0) { offset, part -> part.copyInto(all, offset); offset + part.size }
+        }
     }
 
     /**
@@ -371,7 +396,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     // Use explicit Function1 object instead of a lambda to prevent D8 from
                     // desugaring it into ExternalSyntheticLambda, which breaks the JNI lookup
                     // of invoke([F)Ljava/lang/Integer; in generateWithConfigImpl.
-                    tts?.generateWithConfigAndCallback(text, generationConfig, object : Function1<FloatArray, Int> {
+                    val play = object : Function1<FloatArray, Int> {
                         override fun invoke(samples: FloatArray): Int {
                         if (!isActive(requestId)) {
                             Log.i(TAG, "TTS generation interrupted by stop request")
@@ -505,7 +530,15 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                             return 1  // Continue but skip playing this chunk
                         }
                         } // end invoke
-                    }) // end object / generateWithConfigAndCallback
+                    } // end object
+                    if (kittenLexicon == null) {
+                        tts?.generateWithConfigAndCallback(text, generationConfig, play)
+                    } else {
+                        // Kitten hands over its audio only at the end anyway. Playing the
+                        // joined parts leaves no gap while the next part is generated.
+                        audio = generateSamples(text, generationConfig, requestId)
+                        audio?.let { if (it.isNotEmpty()) play.invoke(it) }
+                    }
 
                     // Short utterances can finish before reaching the prefill threshold.
                     //
@@ -573,7 +606,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 } else {
                     // Generate without playback
                     Log.d(TAG, "Using generate method without callback")
-                    val generatedAudio = tts?.generateWithConfig(text, generationConfig)
+                    val generatedSamples = generateSamples(text, generationConfig, requestId)
                     // tts.generate() blocks for the whole synthesis and cannot be
                     // interrupted, so a stop arriving during it is only observable here.
                     // Without this the cancelled request still saved a file and resolved
@@ -581,7 +614,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     if (!isActive(requestId)) {
                         throw Exception("TTS generation was cancelled")
                     }
-                    audio = generatedAudio?.samples
+                    audio = generatedSamples
                 }
 
                 // Both branches above can block for the whole synthesis — tts.generate()
@@ -631,7 +664,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     Log.w(TAG, "No audio generated with callback method, trying again without callback")
                     
                     // Fallback: try again without callback
-                    val generatedAudio = tts?.generateWithConfig(text, generationConfig)
+                    val generatedSamples = generateSamples(text, generationConfig, requestId)
                     // Same recheck as the other fallback: this call blocks for the
                     // whole synthesis and cannot be interrupted, so a stop during it
                     // is only observable here. This is the common path, not the
@@ -640,7 +673,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     if (!isActive(requestId)) {
                         throw Exception("TTS generation was cancelled")
                     }
-                    audio = generatedAudio?.samples
+                    audio = generatedSamples
                     
                     if (audio == null || audio.isEmpty()) {
                         throw Exception("Failed to generate speech audio. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints.")

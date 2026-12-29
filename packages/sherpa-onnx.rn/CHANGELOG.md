@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Kitten TTS: text or `phonemeCodepoints` over the model's limit of 512 tokens (about 450 characters) no longer crashes the app on iOS and Android. It is spoken in parts and returned as one WAV file. A single word over the limit returns an error.
+
+### Changed
+
+- Android: Kitten with `playAudio: true` generates the speech once instead of twice.
+
 ## [3.1.0] - 2026-12-28
 
 ### Added
