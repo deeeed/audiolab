@@ -228,7 +228,8 @@ final class KittenText {
     /// Tokens of each word, never too low: its phonemes in the lexicon, or else those of its
     /// parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
     /// word of a phrase counts for at least its share, and for its own phonemes, because the
-    /// engine can end a sentence inside the phrase. `last` is the last piece of the phrase
+    /// engine can end a sentence inside the phrase and compares its spaces. A phrase whose words do
+    /// not fit is refused even if the phrase would: a wrong guess crashes the app. `last` is the last piece of the phrase
     /// that starts at a piece, or the piece itself.
     private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int]) {
         typealias K = KittenText

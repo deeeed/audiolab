@@ -145,7 +145,8 @@ internal class KittenText(lexicon: String) {
      * Tokens of each word, never too low: its phonemes in the lexicon, or else those of its
      * parts between hyphens. The engine skips a word it does not find. It also finds phrases: each
      * word of a phrase counts for at least its share, and for its own phonemes, because the
-     * engine can end a sentence inside the phrase. [last] gets the last piece of the phrase
+     * engine can end a sentence inside the phrase and compares its spaces. A phrase whose words do
+     * not fit is refused even if the phrase would: a wrong guess crashes the app. [last] gets the last piece of the phrase
      * that starts at a piece, or the piece itself.
      */
     private fun countTokens(text: String, ranges: List<IntRange>, last: IntArray): IntArray {
