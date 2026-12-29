@@ -4,6 +4,7 @@
 - Use the Recipe v1 `$schema`, `description`, `workflow.entry` and `workflow.nodes` envelope used by the source recipes. Give executable nodes an `intent` describing the user-visible result.
 - Run native proof through the gateway project-hook recipe run so it selects the assigned device and ports. Pass assigned Metro, watcher and CDP ports explicitly to local helpers.
 - Structured assertion paths start with `$`, for example `$.pathname`. Assert the user-visible result of each action, not merely command success.
+- A step that presses a button must fail if the press fails. The wait after it must only observe the result, never start the work itself.
 - Establish and assert deterministic start state. Restore any persisted state the recipe changes during teardown.
 - Retain the recipe, summary, trace and artifact manifest under this task's artifacts directory. Evidence must come from this run and reviewed checkout; preserve failed runs and never cite them as passing proof.
 - Visual proof shows the intended target after a bounded wait and includes the recipe HUD when supported. Record unsupported or opaque targets explicitly. Before/after evidence uses separate captures for each claim.
@@ -37,3 +38,13 @@ For a baseline run that reproduces a bug, use the same clean start and open ever
 Never hide errors with `LogBox.ignoreLogs`, by disabling LogBox, or by cropping or retaking a screenshot. List every error and its cause in the report.
 
 When reviewing or doing QA on someone else's change, do not fix the app or its recipes; edit only your own recipes under the task directory. Errors the change causes are findings, and so are faults in recipes it adds or edits. Planned errors, faults in your own recipe and problems already on the base branch go in the validation notes.
+
+## Physical Phone Runs
+
+- **iPhone screenshots** need `.agent/tools/ios`, which a slot prepared for a simulator does not have. Install it from the checkout root with `PLATFORM=ios IOS_DEVICE_UDID=<udid> bash scripts/agentic/lib/run-farm-hook.sh "${AUDIOLAB_FARM_ROOT:?}/projects/audiolab-farm/scripts/deps.sh" "$PWD"`. The shell needs `AUDIOLAB_FARM_ROOT`, `AUDIOLAB_NODE_BIN` and `AUDIOLAB_PYTHON_BIN` from this node's pool settings; without them the command stops and names what is missing.
+- **iPhone connection:** the bridge rejects the phone unless it knows its Metro `reactNative.logicalDeviceId`. Gateway runs take it from the slot's `ios_inspector_id`; if that is missing or stale, ask the operator to set it, because the hook overwrites `IOS_CDP_DEVICE_ID`. For a local run, set `IOS_CDP_DEVICE_ID` yourself, next to `IOS_DEVICE_UDID`.
+- **Video:** the runner cannot record a physical iPhone. The project hook takes screenshots only, and does not accept recording flags. If the task needs video and allows footage made outside the runner, record beside the run and say so in the report.
+- **Speed:** recording slows speech generation, on an iPhone by about half. Measure speed in a run without recording, and compare revisions on the same phone.
+- **Load:** do not run builds or checks on the Mac during a phone run. They delay screenshots until the moment they should show has passed.
+- **Long runs:** start them in their own `tmux` session and poll the log. A run started from a command with a time limit is killed with it, even under `nohup`. For `farmslot recipe project-hook run`, also pass `--timeout-ms` with more than the run needs, because the hook stops after 60 seconds by default.
+- **Comparing with `main`:** use a slot whose checkout is on `main`, restart its Metro if the checkout changed, install the app built from it, and launch that app against the slot's own Metro URL before the run. Otherwise the comparison mixes revisions: an app already installed from the branch still runs its native code, and an app connected to the branch's Metro loads its JavaScript.
