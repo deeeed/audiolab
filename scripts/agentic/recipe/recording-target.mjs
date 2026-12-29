@@ -6,10 +6,19 @@ export function isPhysicalIOS({ platform, device, iosDevice }) {
   return platform === 'ios' && Boolean(iosDevice || device?.startsWith('device:'));
 }
 
-// Why a run on this target cannot be recorded, or undefined when it can.
+// The bridge prefers CDP_URL, which can name another browser than the assigned port.
+function isAssignedBrowser({ cdp, cdpUrl }) {
+  if (!cdpUrl) return true;
+  const { hostname, port } = new URL(cdpUrl);
+  return ['127.0.0.1', 'localhost'].includes(hostname) && port === String(cdp);
+}
+
+// Why a run is not recorded by default, or undefined when its assigned target can be.
 export function unrecordedReason(target) {
   if (isPhysicalIOS(target)) return 'Physical iOS has no video recorder; the recipe keeps screenshots.';
   if (target.platform === 'web' && !(target.cdp && target.metro)) return 'No CDP_PORT and METRO_PORT are assigned to record; the recipe keeps screenshots.';
+  if (target.platform === 'web' && !isAssignedBrowser(target)) return 'CDP_URL names another browser than CDP_PORT; the recipe keeps screenshots.';
+  if (target.platform === 'ios' && !target.simulator) return 'No IOS_SIMULATOR is assigned to record; the recipe keeps screenshots.';
   if (target.platform === 'android' && !target.serial) return 'No ADB_SERIAL is assigned to record; the recipe keeps screenshots.';
 }
 

@@ -65,22 +65,22 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
 }
 
 // The recipe follows --device, the recorder follows the assigned serial or simulator: refuse
-// footage of another device. --device is a case-insensitive part of the device name.
+// footage of another device. The bridge calls them sim:<name> and "<model> - <version> - <api>".
 export async function assertRecordsRecipeDevice({ platform, device, serial, simulator }, execute = promisify(execFile)) {
   if (!device) return;
   let assigned;
   if (platform === 'ios') assigned = simulator;
   if (platform === 'android') assigned = (await execute('adb', ['-s', serial, 'shell', 'getprop', 'ro.product.model'])).stdout.trim();
   if (!assigned) return;
-  const [requested, recorded] = [device.replace(/^sim:/i, ''), assigned].map(name => name.toLowerCase());
-  if (!recorded.includes(requested) && !requested.includes(recorded)) throw new Error(`The recipe runs on ${device}, but the assigned recording device is ${assigned}.`);
+  const requested = platform === 'ios' ? device.replace(/^sim:/i, '') : device.split(' - ')[0];
+  if (requested.toLowerCase() !== assigned.toLowerCase()) throw new Error(`The recipe runs on ${device}, but the assigned recording device is ${assigned}. Pass its full name.`);
 }
 
 export function createAudiolabHost({ app, platform, device, projectRoot = repoRoot, noHud = false, updateBaselines = false }) {
   const appRoot = appRootFor(projectRoot, app);
   const scopedManifest = createAudiolabManifest(app);
   const recordingInput = { platform, device, serial: process.env.ADB_SERIAL, simulator: process.env.IOS_SIMULATOR, iosDevice: process.env.IOS_DEVICE_UDID,
-    cdp: process.env.CDP_PORT, metro: process.env.METRO_PORT || process.env.WATCHER_PORT };
+    cdp: process.env.CDP_PORT, cdpUrl: process.env.CDP_URL, metro: process.env.METRO_PORT || process.env.WATCHER_PORT };
   const runner = createRecipeRunner({ actionManifest: scopedManifest,
     adapters: createAdapters({ app, appRoot, platform, device, actions: actionNames, updateBaselines }),
     defaultSource: provenance, hud: noHud ? false : { enabled: true },

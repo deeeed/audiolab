@@ -195,7 +195,7 @@ test('Expo CLI writes its event log to the declared destination', async t => {
 });
 
 test('local and project-hook requests record by default where the target can be recorded', t => {
-  const assigned = { IOS_DEVICE_UDID: undefined, IOS_SIMULATOR: undefined, ADB_SERIAL: 'assigned-serial', CDP_PORT: '19746', METRO_PORT: '19745', WATCHER_PORT: undefined };
+  const assigned = { IOS_DEVICE_UDID: undefined, IOS_SIMULATOR: 'assigned-simulator', ADB_SERIAL: 'assigned-serial', CDP_URL: undefined, CDP_PORT: '19746', METRO_PORT: '19745', WATCHER_PORT: undefined };
   const saved = Object.fromEntries(Object.keys(assigned).map(key => [key, process.env[key]]));
   const apply = values => { for (const [key, value] of Object.entries(values)) if (value === undefined) delete process.env[key];else process.env[key] = value; };
   t.after(() => apply(saved));
@@ -206,6 +206,12 @@ test('local and project-hook requests record by default where the target can be 
   assert.match(request('ios', 'device:Assigned iPhone').recordingReason, /Physical iOS/);
   assert.equal(request('ios', 'device:Assigned iPhone').recordVideo, 'off');
   assert.equal(request('ios', 'device:Assigned iPhone', { recordVideo: 'full-run' }).recordVideo, 'full-run');
+  apply({ CDP_URL: 'http://localhost:19746' });
+  assert.equal('recordVideo' in request('web', 'web'), false);
+  apply({ CDP_URL: 'http://127.0.0.1:9222' });
+  assert.match(request('web', 'web').recordingReason, /CDP_URL/);
+  apply({ IOS_SIMULATOR: undefined });
+  assert.match(request('ios', 'sim:assigned-simulator').recordingReason, /IOS_SIMULATOR/);
   apply({ IOS_DEVICE_UDID: '00000000-0000000000000000', ADB_SERIAL: undefined, CDP_PORT: undefined });
   assert.match(request('ios', 'Assigned iPhone').recordingReason, /Physical iOS/);
   assert.match(request('android', 'Pixel 6a').recordingReason, /ADB_SERIAL/);
@@ -215,9 +221,9 @@ test('local and project-hook requests record by default where the target can be 
 test('recording refuses a device other than the one running the recipe', async () => {
   const adb = async () => ({ stdout: 'Pixel 6a\n' });
   await assertRecordsRecipeDevice({ platform: 'android', device: 'pixel 6a - 16 - API 36', serial: 'assigned' }, adb);
-  await assert.rejects(assertRecordsRecipeDevice({ platform: 'android', device: 'Pixel 9', serial: 'assigned' }, adb), /assigned recording device is Pixel 6a/);
+  await assert.rejects(assertRecordsRecipeDevice({ platform: 'android', device: 'Pixel 6', serial: 'assigned' }, adb), /assigned recording device is Pixel 6a/);
   await assertRecordsRecipeDevice({ platform: 'ios', device: 'sim:audiolab-1', simulator: 'audiolab-1' });
-  await assert.rejects(assertRecordsRecipeDevice({ platform: 'ios', device: 'audiolab-2', simulator: 'audiolab-1' }), /assigned recording device is audiolab-1/);
+  await assert.rejects(assertRecordsRecipeDevice({ platform: 'ios', device: 'sim:audiolab-10', simulator: 'audiolab-1' }), /assigned recording device is audiolab-1/);
   assert.deepEqual(await recordingTarget({ platform: 'ios', device: 'sim:audiolab-1' }), { kind: 'simulator', device: 'audiolab-1' });
 });
 
