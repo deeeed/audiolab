@@ -47,7 +47,7 @@ test('navigation capture is bound to observed route proof and authored restorati
   const host = createAudiolabHost({ app: 'playground', platform: 'web', device: 'web', projectRoot: root, noHud: true });
   async function execute(document, name) {
     const artifactsDir = path.join(root, name);
-    const result = await host.runner.run(host.request({ recipeDocument: document, artifactsDir }));
+    const result = await host.runner.run(host.request({ recipeDocument: document, artifactsDir, recordVideo: 'off', recordingReason: 'Proof contract test without a live browser.' }));
     assert.equal(result.status, 'pass', result.error);
     const read = async file => JSON.parse(await fs.readFile(path.join(artifactsDir, file), 'utf8'));
     const index = await read('artifact-manifest.json');

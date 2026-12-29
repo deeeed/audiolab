@@ -8,7 +8,7 @@ import runtimeConfig from '../lib/runtime-config.cjs';
 const { appRootFor } = runtimeConfig;
 export { appRootFor };
 
-import { recordingTarget } from './recording-target.mjs';
+import { recordingTarget, recipeVideoRecorder, unrecordedReason } from './recording-target.mjs';
 import { createRecipeRunner } from '@farmslot/recipe-runner';
 import { createAdapters, createBridge, readRecentMetroLog, readRecentLog, getQueryCatalogue, validateQueryCatalogue } from './adapters.mjs';
 
@@ -64,21 +64,66 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
     metadata: { adapter, git_ref: now.gitRef, branch: now.branch, dirty } });
 }
 
+// The name the bridge gives the assigned device, and how many running devices share it.
+// IOS_SIMULATOR may be a name or a UDID.
+async function assignedDevice({ platform, serial, simulator }, execute) {
+  const run = async (command, ...argv) => (await execute(command, argv, { timeout: 10000 })).stdout.trim();
+  if (platform === 'ios') {
+    const simulators = Object.values(JSON.parse(await run('xcrun', 'simctl', 'list', 'devices', '-j')).devices).flat();
+    const name = simulators.find(entry => entry.udid === simulator)?.name ?? simulator;
+    return { name, count: simulators.filter(entry => entry.name.toLowerCase() === name.toLowerCase() && entry.state === 'Booted').length };
+  }
+  const label = async id => {
+    const [model, release, sdk] = await Promise.all(['ro.product.model', 'ro.build.version.release', 'ro.build.version.sdk'].map(prop => run('adb', '-s', id, 'shell', 'getprop', prop)));
+    return `${model} - ${release} - API ${sdk}`;
+  };
+  const serials = [...(await run('adb', 'devices')).matchAll(/^(\S+)\tdevice$/gm)].map(match => match[1]);
+  const names = await Promise.all(serials.map(label));
+  const name = await label(serial);
+  return { name, count: names.filter(other => other === name).length };
+}
+
+// The bridge runs the recipe on the first live device whose name contains --device, while the
+// recorder films the assigned serial or simulator: refuse to record unless they are the same one.
+// On web the bridge reads its browser from the connection file, the recorder from CDP_PORT.
+export async function assertRecordsRecipeDevice({ platform, device, serial, simulator, cdp, cdpUrl }, { devices, browserPort, execute = promisify(execFile) }) {
+  if (platform === 'web') {
+    if (cdpUrl) throw new Error('Recording films the browser on CDP_PORT, but CDP_URL selects the one the recipe runs in.');
+    const port = await browserPort();
+    if (Number(port) !== Number(cdp)) throw new Error(`Recording is assigned to CDP port ${cdp}, but the recipe runs in the browser on port ${port}.`);
+    return;
+  }
+  if (platform === 'ios' && !simulator) return;
+  const { name: assigned, count } = await assignedDevice({ platform, serial, simulator }, execute);
+  if (count > 1) throw new Error(`${count} running devices are named ${assigned}, so the recording could show the wrong one. Disconnect the others.`);
+  const bare = name => name.replace(/^sim:/i, '').toLowerCase();
+  const selected = (await devices()).filter(live => live.platform === platform && live.name.toLowerCase().includes((device ?? assigned).toLowerCase())).map(live => live.name);
+  if (selected.length !== 1 || bare(selected[0]) !== bare(assigned)) throw new Error(`Recording is assigned to ${assigned}, but --device ${device} selects ${selected.join(', ') || 'no live device'}.`);
+}
+
 export function createAudiolabHost({ app, platform, device, projectRoot = repoRoot, noHud = false, updateBaselines = false }) {
   const appRoot = appRootFor(projectRoot, app);
   const scopedManifest = createAudiolabManifest(app);
+  const recordingInput = { platform, device, serial: process.env.ADB_SERIAL, simulator: process.env.IOS_SIMULATOR, iosDevice: process.env.IOS_DEVICE_UDID,
+    cdp: process.env.CDP_PORT, cdpUrl: process.env.CDP_URL, metro: process.env.METRO_PORT || process.env.WATCHER_PORT };
   const runner = createRecipeRunner({ actionManifest: scopedManifest,
     adapters: createAdapters({ app, appRoot, platform, device, actions: actionNames, updateBaselines }),
     defaultSource: provenance, hud: noHud ? false : { enabled: true },
-    recording: { targetProvider: { resolveRecordingTarget: () => recordingTarget({ platform, device, serial: process.env.ADB_SERIAL, simulator: process.env.IOS_SIMULATOR, iosDevice: process.env.IOS_DEVICE_UDID, cdp: process.env.CDP_PORT, metro: process.env.METRO_PORT || process.env.WATCHER_PORT }) } },
+    recording: { videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: async () => {
+      await assertRecordsRecipeDevice(recordingInput, {
+        devices: () => matrixDevices(appRoot),
+        browserPort: async () => JSON.parse(await fs.readFile(path.join(appRoot, '.agent/web-browser.json'), 'utf8')).cdpPort,
+      });
+      return recordingTarget(recordingInput);
+    } } },
     runner: { source: 'audiolab', git_ref: 'checkout', name: 'audiolab-recipe' },
   });
   return { runner, appRoot,
     request(input) {
       const before = checkoutState(projectRoot);
-      // Preserve the app-local/project-hook screenshot default. The shared CLI
-      // supplies its own recording admission through the default engine.
-      return { recordVideo: 'off', recordingReason: 'App-local Audiolab validation captures recipe screenshots.',
+      // The runner records UI recipes by default; a target that cannot be recorded keeps screenshots.
+      const recordingReason = unrecordedReason(recordingInput);
+      return { ...(recordingReason ? { recordVideo: 'off', recordingReason } : {}),
         ...input, projectRoot, adapter: platform,
         librarySources: [{ name: 'audiolab', root: libraryRoot, provenance }],
         async finalizeArtifacts(context) {
