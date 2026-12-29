@@ -725,7 +725,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     promise.resolve(resultMap)
                 }
             } catch (e: Exception) {
-                kittenWav?.delete()
+                kittenWav?.let { if (it.exists() && !it.delete()) Log.w(TAG, "Could not delete the incomplete file ${it.name}") }
                 Log.e(TAG, "Error generating speech: ${e.message}")
                 promise.reject("ERR_GENERATION_FAILED", e.message)
             } finally {
