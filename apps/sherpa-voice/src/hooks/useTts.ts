@@ -1,6 +1,5 @@
 import type {
     AnyTtsModelConfig,
-    ModelProvider,
     TtsGenerateResult,
     TtsInitResult,
 } from '@siteed/sherpa-onnx.rn'
@@ -41,7 +40,6 @@ export function useTts() {
     const [speakingRate, setSpeakingRate] = useState(1.0)
     const [numThreads, setNumThreads] = useState(DEFAULT_NUM_THREADS)
     const [debugMode, setDebugMode] = useState(false)
-    const [provider, setProvider] = useState<ModelProvider>('cpu')
     const [autoPlay, setAutoPlay] = useState(true)
 
     const { downloadedModels } = useTtsModels()
@@ -79,7 +77,6 @@ export function useTts() {
         if (ttsConfig) {
             setNumThreads(ttsConfig.numThreads ?? DEFAULT_NUM_THREADS)
             setDebugMode(ttsConfig.debug ?? false)
-            setProvider(('provider' in ttsConfig && ttsConfig.provider) || 'cpu')
             setSpeakerId(0)
             setSpeakingRate(1.0)
         }
@@ -148,7 +145,6 @@ export function useTts() {
                     : {
                           ...ttsConfig,
                           ...common,
-                          provider,
                           modelBaseUrl: getWebModelBaseUrl('tts'),
                           onProgress: makeWebProgressHandler(setStatusMessage),
                       }
@@ -290,18 +286,17 @@ export function useTts() {
         speakingRate,
         numThreads,
         debugMode,
-        provider,
         autoPlay,
         // Derived
         downloadedModels,
         ttsConfig,
+        supportsSpeakingRate: ttsConfig?.ttsModelType !== 'pocket',
         // Setters
         setText,
         setSpeakerId,
         setSpeakingRate,
         setNumThreads,
         setDebugMode,
-        setProvider,
         setAutoPlay,
         // Handlers
         handleModelSelect,
