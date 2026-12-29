@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Speaker diarization sets the threshold from the length of the audio unless you enter one. Enter 0.5 for the old behaviour.
 - Web: speech recognition and diarization run in the background, show progress and can be cancelled.
+- The TTS screen no longer offers a CPU/GPU choice, which had no effect, and hides Speaking Rate for Pocket, which ignores it.
 
 ### Fixed
 - Web: diarization uses the current English speaker model. The earlier export confused speakers far more often.

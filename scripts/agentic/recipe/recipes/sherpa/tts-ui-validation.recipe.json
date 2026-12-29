@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
-  "title": "Sherpa voice TTS screen: download, select, generate, play",
-  "description": "Android and iOS. Drives one catalog model through the app's own screens: download it from the model list if missing, select it on the TTS screen, load it, generate a short text, play the result and release. Buttons are pressed through their onPress handler in the app, so the same recipe runs on a physical iPhone. Start it in a freshly launched app: it fails if the app has logged any error since launch. Pass --param modelId=<catalog id>.",
+  "title": "Sherpa voice TTS screen: controls, download, select, generate, play",
+  "description": "Android and iOS. First checks the controls: no CPU/GPU choice, and Speaking Rate hidden while Pocket is loaded and back after switching to Kitten. Pocket and Kitten are downloaded if missing. Then drives one catalog model through the app's own screens: download it from the model list if missing, select it on the TTS screen, load it, generate a short text, play the result and release. Buttons are pressed through their onPress handler in the app, so the same recipe runs on a physical iPhone. Start it in a freshly launched app: it fails if the app has logged any error since launch. Pass --param modelId=<catalog id>.",
   "paramsSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -13,6 +13,16 @@
     }
   },
   "proofTargets": [
+    {
+      "id": "no-provider",
+      "claim": "The TTS screen offers no CPU/GPU choice.",
+      "proofMode": "state"
+    },
+    {
+      "id": "rate-follows-model",
+      "claim": "Speaking Rate is hidden while Pocket is loaded and returns after switching to Kitten.",
+      "proofMode": "state"
+    },
     {
       "id": "generated",
       "claim": "The TTS screen loads the selected model and generates speech with it.",
@@ -118,7 +128,7 @@
           }
         ],
         "cases": {
-          "case-0": "open-tts"
+          "case-0": "get-pocket"
         },
         "default": "scroll-card"
       },
@@ -196,6 +206,24 @@
         "poll": true,
         "poll_ms": 3000,
         "timeout_ms": 1800000,
+        "next": "get-pocket"
+      },
+      "get-pocket": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "pocket-en"
+        },
+        "intent": "Pocket is on the device.",
+        "next": "get-kitten"
+      },
+      "get-kitten": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "kitten-nano-en"
+        },
+        "intent": "Kitten is on the device.",
         "next": "open-tts"
       },
       "open-tts": {
@@ -216,6 +244,312 @@
         "poll": true,
         "poll_ms": 1500,
         "timeout_ms": 30000,
+        "next": "select-pocket"
+      },
+      "select-pocket": {
+        "action": "audiolab.query",
+        "intent": "Select Pocket.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('tts-model-pocket-en'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-pocket"
+      },
+      "wait-pocket": {
+        "action": "audiolab.query",
+        "intent": "The screen shows Pocket, not loaded yet.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "selectedModelId",
+              "value": "pocket-en"
+            },
+            {
+              "operator": "eq",
+              "field": "ttsInitialized",
+              "value": false
+            }
+          ]
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "init-pocket"
+      },
+      "init-pocket": {
+        "action": "audiolab.query",
+        "intent": "Press Initialize TTS for Pocket.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-init-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-init-pocket"
+      },
+      "wait-init-pocket": {
+        "action": "audiolab.query",
+        "intent": "Pocket is loaded, so the Speech Generation controls are on the screen.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "operator": "eq",
+          "field": "ttsInitialized",
+          "value": true
+        },
+        "fail_when": {
+          "operator": "not_null",
+          "field": "errorMessage"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "show-pocket"
+      },
+      "show-pocket": {
+        "action": "audiolab.query",
+        "intent": "Bring the configuration and generation controls into view.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.scrollToEndOf('btn-generate-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "read-pocket"
+      },
+      "read-pocket": {
+        "action": "audiolab.query",
+        "intent": "Read the labels on the screen with Pocket loaded. The thread count and Speech Generation labels show that both groups were read.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var texts=function(f){var out=[];var walk=function(n){for(;n;n=n.sibling){if(typeof n.memoizedProps==='string')out.push(n.memoizedProps);else if(typeof n.type==='string'&&n.memoizedProps&&typeof n.memoizedProps.children==='string')out.push(n.memoizedProps.children);walk(n.child);}};walk(f.child);return out;};var f=A.findFiberByTestId('btn-more-tts-models');var t=[];while(f){t=texts(f);if(t.indexOf('2. TTS Configuration')>=0)break;f=f.return;}return JSON.stringify({ok:!!f,threads:t.indexOf('Number of Threads:')>=0,provider:t.indexOf('Provider:')>=0||t.indexOf('GPU')>=0,generation:t.indexOf('Speech Generation')>=0,speakingRate:t.indexOf('Speaking Rate:')>=0});})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "threads",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "generation",
+              "value": true
+            }
+          ]
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "shot-pocket"
+      },
+      "shot-pocket": {
+        "action": "ui.screenshot",
+        "path": "screenshots/tts-ui-controls-pocket-en.png",
+        "covers": [
+          "no-provider",
+          "rate-follows-model"
+        ],
+        "label": "Controls with Pocket loaded",
+        "intent": "Show the controls with Pocket loaded.",
+        "next": "prove-no-provider-pocket"
+      },
+      "prove-no-provider-pocket": {
+        "action": "assert_output",
+        "source": "read-pocket",
+        "assert": {
+          "path": "$.provider",
+          "operator": "eq",
+          "value": false
+        },
+        "proves": [
+          "no-provider"
+        ],
+        "intent": "There is no CPU/GPU choice.",
+        "next": "prove-rate-pocket"
+      },
+      "prove-rate-pocket": {
+        "action": "assert_output",
+        "source": "read-pocket",
+        "assert": {
+          "path": "$.speakingRate",
+          "operator": "eq",
+          "value": false
+        },
+        "proves": [
+          "rate-follows-model"
+        ],
+        "intent": "Speaking Rate is hidden with Pocket.",
+        "next": "select-kitten"
+      },
+      "select-kitten": {
+        "action": "audiolab.query",
+        "intent": "Switch to Kitten while Pocket is still loaded.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('tts-model-kitten-nano-en'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-kitten"
+      },
+      "wait-kitten": {
+        "action": "audiolab.query",
+        "intent": "The screen shows Kitten, not loaded yet.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "selectedModelId",
+              "value": "kitten-nano-en"
+            },
+            {
+              "operator": "eq",
+              "field": "ttsInitialized",
+              "value": false
+            }
+          ]
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "init-kitten"
+      },
+      "init-kitten": {
+        "action": "audiolab.query",
+        "intent": "Press Initialize TTS for Kitten.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-init-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-init-kitten"
+      },
+      "wait-init-kitten": {
+        "action": "audiolab.query",
+        "intent": "Kitten is loaded, so the Speech Generation controls are on the screen.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "operator": "eq",
+          "field": "ttsInitialized",
+          "value": true
+        },
+        "fail_when": {
+          "operator": "not_null",
+          "field": "errorMessage"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "show-kitten"
+      },
+      "show-kitten": {
+        "action": "audiolab.query",
+        "intent": "Bring the configuration and generation controls into view.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.scrollToEndOf('btn-generate-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "read-kitten"
+      },
+      "read-kitten": {
+        "action": "audiolab.query",
+        "intent": "Read the labels on the screen with Kitten loaded. The thread count and Speech Generation labels show that both groups were read.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var texts=function(f){var out=[];var walk=function(n){for(;n;n=n.sibling){if(typeof n.memoizedProps==='string')out.push(n.memoizedProps);else if(typeof n.type==='string'&&n.memoizedProps&&typeof n.memoizedProps.children==='string')out.push(n.memoizedProps.children);walk(n.child);}};walk(f.child);return out;};var f=A.findFiberByTestId('btn-more-tts-models');var t=[];while(f){t=texts(f);if(t.indexOf('2. TTS Configuration')>=0)break;f=f.return;}return JSON.stringify({ok:!!f,threads:t.indexOf('Number of Threads:')>=0,provider:t.indexOf('Provider:')>=0||t.indexOf('GPU')>=0,generation:t.indexOf('Speech Generation')>=0,speakingRate:t.indexOf('Speaking Rate:')>=0});})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "threads",
+              "value": true
+            },
+            {
+              "operator": "eq",
+              "field": "generation",
+              "value": true
+            }
+          ]
+        },
+        "poll": true,
+        "timeout_ms": 15000,
+        "next": "shot-kitten"
+      },
+      "shot-kitten": {
+        "action": "ui.screenshot",
+        "path": "screenshots/tts-ui-controls-kitten-nano-en.png",
+        "covers": [
+          "no-provider",
+          "rate-follows-model"
+        ],
+        "label": "Controls with Kitten loaded",
+        "intent": "Show the controls with Kitten loaded.",
+        "next": "prove-no-provider-kitten"
+      },
+      "prove-no-provider-kitten": {
+        "action": "assert_output",
+        "source": "read-kitten",
+        "assert": {
+          "path": "$.provider",
+          "operator": "eq",
+          "value": false
+        },
+        "proves": [
+          "no-provider"
+        ],
+        "intent": "There is no CPU/GPU choice.",
+        "next": "prove-rate-kitten"
+      },
+      "prove-rate-kitten": {
+        "action": "assert_output",
+        "source": "read-kitten",
+        "assert": {
+          "path": "$.speakingRate",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "rate-follows-model"
+        ],
+        "intent": "Speaking Rate is back with Kitten.",
+        "next": "release-kitten"
+      },
+      "release-kitten": {
+        "action": "audiolab.query",
+        "intent": "Release Kitten before the full run.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.pressTestId('btn-release-tts'))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "poll": true,
+        "timeout_ms": 20000,
+        "next": "wait-release-kitten"
+      },
+      "wait-release-kitten": {
+        "action": "audiolab.query",
+        "intent": "Kitten is released.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getPageState())",
+        "assert": {
+          "operator": "eq",
+          "field": "ttsInitialized",
+          "value": false
+        },
+        "poll": true,
+        "timeout_ms": 15000,
         "next": "select"
       },
       "select": {
@@ -413,8 +747,8 @@
       },
       "press-play": {
         "action": "audiolab.query",
-        "intent": "Press Play Generated Audio and let the app note when playback starts and ends.",
-        "expression": "(function(){var A=globalThis.__AGENTIC__;var btn=function(){var f=A.findFiberByTestId('btn-play-tts');while(f&&!(f.memoizedProps&&f.memoizedProps.onPress))f=f.child;return f&&f.memoizedProps;};var b=btn();if(!b)return JSON.stringify({ok:false});var w=globalThis.__ttsPlayback={playing:false,finished:false,playedMs:0};var t=Date.now();b.onPress();var iv=setInterval(function(){var p=btn();var on=!!(p&&p.accessibilityState&&p.accessibilityState.selected);var now=Date.now();if(on&&!w.playing){w.playing=true;t=now;}if(!on&&w.playing){w.finished=true;w.playedMs=now-t;}if(w.finished||now-t>60000)clearInterval(iv);},100);return JSON.stringify({ok:true});})()",
+        "intent": "Press Play Generated Audio and let the app note when playback starts and ends. It replays the audio until the screenshot is taken, however slow that is.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__;var btn=function(){var f=A.findFiberByTestId('btn-play-tts');while(f&&!(f.memoizedProps&&f.memoizedProps.onPress))f=f.child;return f&&f.memoizedProps;};var b=btn();if(!b)return JSON.stringify({ok:false});var w=globalThis.__ttsPlayback={playing:false,finished:false,playedMs:0,replay:true};var start=Date.now();var t=start;b.onPress();var iv=setInterval(function(){var p=btn();var on=!!(p&&p.accessibilityState&&p.accessibilityState.selected);var now=Date.now();if(on&&!w.playing){w.playing=true;t=now;}if(!on&&w.playing){w.playedMs=now-t;if(w.replay&&p&&now-start<300000){w.playing=false;t=now;p.onPress();}else{w.finished=true;}}if(w.finished||now-t>60000)clearInterval(iv);},100);return JSON.stringify({ok:true});})()",
         "assert": {
           "operator": "eq",
           "field": "ok",
@@ -458,8 +792,8 @@
       },
       "still-playing": {
         "action": "audiolab.query",
-        "intent": "The audio was still playing when the screenshot was taken.",
-        "expression": "JSON.stringify(globalThis.__ttsPlayback||null)",
+        "intent": "The audio still plays after the screenshot. Let this play be the last.",
+        "expression": "(function(){var w=globalThis.__ttsPlayback;if(w&&w.playing)w.replay=false;return JSON.stringify(w||null);})()",
         "assert": {
           "all": [
             {
@@ -474,6 +808,9 @@
             }
           ]
         },
+        "poll": true,
+        "poll_ms": 300,
+        "timeout_ms": 15000,
         "next": "wait-played"
       },
       "wait-played": {
