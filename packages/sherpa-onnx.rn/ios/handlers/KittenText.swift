@@ -72,8 +72,8 @@ final class KittenText {
     /// The `extra` options that change how the engine makes sentences, and their defaults.
     private static let sentenceOptions = ["min_words_in_sentence": "5", "max_words_in_sentence": "20"]
 
-    static func hasCustomSentences(_ extra: [String: String]) -> Bool {
-        sentenceOptions.contains { extra[$0.key, default: $0.value] != $0.value }
+    static func hasCustomSentences(_ extra: [String: Any]) -> Bool {
+        sentenceOptions.contains { name, value in "\(extra[name] ?? value)" != value }
     }
 
     /// Kitten 0.8 is made for 400 tokens. Closer to 512 it can drop or repeat words, so
