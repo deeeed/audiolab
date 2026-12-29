@@ -275,6 +275,7 @@ import CSherpaOnnx
     /// Runs the engine, more than once when the input is too long for one Kitten run, and
     /// writes each part to the WAV file before the next one. Returns the number of samples.
     private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> Int {
+        try checkActive(request)
         try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
         let file = try AVAudioFile(forWriting: filePath, settings: format.settings)

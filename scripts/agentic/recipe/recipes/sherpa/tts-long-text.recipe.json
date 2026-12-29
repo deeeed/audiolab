@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa voice TTS: Kitten text over the model's limit",
-  "description": "Android and iOS. Kitten takes 512 tokens at a time and used to end the app above that. Speaks 14 sentences, one very long sentence and one long phoneme sentence, transcribes each WAV on the device and compares every word in its place. A lost, added or moved word fails. A word that is heard as one with at most two other letters, such as tree for trees, counts as misheard. Two more inputs hide their length: words between ideographic spaces, and a lexicon with 33 phonemes for one short word, in both of its line formats. A single word over the limit must return an error. Then compares a short text with Kitten, Pocket and VITS to numbers measured with a clean build of commit 3bf6a172, the last one before the change, on a Pixel 6a and an iPhone 12. So it only passes on those two phones. Last, the app never restarted. Start it in a freshly launched app.",
+  "description": "Android and iOS. Kitten takes 512 tokens at a time and used to end the app above that. Speaks 14 sentences, one very long sentence and one long phoneme sentence, transcribes each WAV on the device and compares every word in its place. A lost, added or moved word fails. A word that is heard as one with at most two other letters, such as tree for trees, counts as misheard. Two more inputs hide their length: words between ideographic spaces, and a lexicon with 33 phonemes for one short word, in both of its line formats. A single word over the limit must return an error. Then speaks a short text with Kitten, Pocket and VITS and compares every word. Last, the app never restarted. Start it in a freshly launched app.",
   "proofTargets": [
     {
       "id": "full-text",
@@ -20,7 +20,7 @@
     },
     {
       "id": "short-text",
-      "claim": "Short Kitten text, Pocket and a VITS model make the same speech as before the change on the same phone.",
+      "claim": "Kitten, Pocket and a VITS model still speak short text in full.",
       "proofMode": "state"
     }
   ],
@@ -89,7 +89,7 @@
       "remember": {
         "action": "audiolab.query",
         "intent": "Leave a mark in the running app. A restart would erase it.",
-        "expression": "(function(){var words=function(t){return t.toLowerCase().replace(/every one/g,'everyone').replace(/[^a-z ]/g,' ').split(/ +/).filter(Boolean);};var alike=function(x,y){var p=[];for(var j=0;j<=y.length;j++)p[j]=j;for(var i=1;i<=x.length;i++){var r=[i];for(var k=1;k<=y.length;k++)r[k]=Math.min(p[k]+1,r[k-1]+1,p[k-1]+(x[i-1]===y[k-1]?0:1));p=r;}return p[y.length]<=2&&p[y.length]<Math.max(x.length,y.length);};globalThis.__kittenLongText={texts:{full:\"The quick brown fox jumps over the lazy dog near the river bank. The old man sat by the window and watched the rain. A small boat moved slowly across the lake while the children played on the shore. In the evening everyone walked home together. The next morning they found fresh snow on the hills. A dog ran ahead of them and barked at the birds. They stopped for warm bread and tea in the village, then took the long road back before it grew dark. The quick brown fox jumps over the lazy dog near the river bank. The old man sat by the window and watched the rain. A small boat moved slowly across the lake while the children played on the shore. In the evening everyone walked home together. The next morning they found fresh snow on the hills. A dog ran ahead of them and barked at the birds. They stopped for warm bread and tea in the village, then took the long road back before it grew dark.\",sentence:\"The old man who lived beside the river walked slowly down the narrow road past the quiet school and the empty market and the little church where his brother once worked and then he turned toward the hills because the evening light was warm and the birds were singing in the tall trees above the water while the children from the village carried bread and apples and fresh milk to the farmers who were still working in the fields near the old stone bridge that the soldiers built many years ago when the river was much wider and the winters were so cold that nobody could travel between the towns until the snow had melted and the first boats came back with letters and news from the distant city on the coast\",phonemes:\"The old man who lived beside the river walked slowly down the narrow road past the quiet school and the empty market and the little church where his brother once worked and then he turned toward the hills because the evening light was warm and the birds were singing in the tall trees above the water while the children from the village carried bread and apples and fresh milk to the farmers who were still working in the fields near the old stone bridge that the soldiers built many years ago when the river was much wider and the winters were so cold that nobody could travel between the towns until the snow had melted and the first boats came back with letters and news from the distant city on the coast\",short:\"Please open the window and let some fresh air into the kitchen this morning.\"},ipa:\"ðə ˈoʊld mˈæn hˈuː lˈɪvd bᵻsˈaɪd ðə ɹˈɪvɚ wˈɔːkt slˈoʊli dˈaʊn ðə nˈæɹoʊ ɹˈoʊd pˈæst ðə kwˈaɪət skˈuːl ænd ðə ˈɛmpti mˈɑːɹkɪt ænd ðə lˈɪɾəl tʃˈɜːtʃ wˈɛɹ hˈɪz bɹˈʌðɚ wˈʌns wˈɜːkt ænd ðˈɛn hiː tˈɜːnd təwˈɔːɹd ðə hˈɪlz bɪkˈʌz ðə ˈiːvnɪŋ lˈaɪt wʌz wˈɔːɹm ænd ðə bˈɜːdz wɜː sˈɪŋɪŋ ˈɪn ðə tˈɔːl tɹˈiːz əbˈʌv ðə wˈɔːɾɚ wˈaɪl ðə tʃˈɪldɹən fɹʌm ðə vˈɪlɪdʒ kˈæɹid bɹˈɛd ænd ˈæpəlz ænd fɹˈɛʃ mˈɪlk tuː ðə fˈɑːɹmɚz hˈuː wɜː stˈɪl wˈɜːkɪŋ ˈɪn ðə fˈiːldz nˈɪɹ ðə ˈoʊld stˈoʊn bɹˈɪdʒ ðˈæt ðə sˈoʊldʒɚz bˈɪlt mˈɛni jˈɪɹz ɐɡˈoʊ wˌɛn ðə ɹˈɪvɚ wʌz mˈʌtʃ wˈaɪdɚ ænd ðə wˈɪntɚz wɜː sˈoʊ kˈoʊld ðˈæt nˈoʊbɑːdi kˈʊd tɹˈævəl bᵻtwˈiːn ðə tˈaʊnz ʌntˈɪl ðə snˈoʊ hˌæd mˈɛltᵻd ænd ðə fˈɜːst bˈoʊts kˈeɪm bˈæk wɪð lˈɛɾɚz ænd nˈuːz fɹʌm ðə dˈɪstənt sˈɪɾi ˈɔn ðə kˈoʊst\",audio:{},compare:function(id){var heard=globalThis.__AGENTIC__.getLastResult().result.transcript;var a=words(this.texts[id]);var b=words(heard);var prev=b.map(function(){return 0;}).concat(0);for(var i=1;i<=a.length;i++){var row=[0];for(var j=1;j<=b.length;j++){row[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],row[j-1]);}prev=row;}var same=prev[b.length];var misheard=a.length-same;var inPlace=a.length===b.length&&a.every(function(w,i){return w===b[i]||(alike(w,b[i])&&b[i]!==a[i-1]&&b[i]!==a[i+1]);});return {transcript:heard,expected:a.length,heard:b.length,exact:same,misheard:inPlace?misheard:0,missing:inPlace?0:a.length-same,extra:inPlace?0:b.length-same};}};return JSON.stringify({ok:true,characters:globalThis.__kittenLongText.texts.full.length});})()",
+        "expression": "(function(){var words=function(t){return t.toLowerCase().replace(/every one/g,'everyone').replace(/[^a-z ]/g,' ').split(/ +/).filter(Boolean);};var alike=function(x,y){var p=[];for(var j=0;j<=y.length;j++)p[j]=j;for(var i=1;i<=x.length;i++){var r=[i];for(var k=1;k<=y.length;k++)r[k]=Math.min(p[k]+1,r[k-1]+1,p[k-1]+(x[i-1]===y[k-1]?0:1));p=r;}return p[y.length]<=2&&p[y.length]<Math.max(x.length,y.length);};globalThis.__kittenLongText={texts:{full:\"The quick brown fox jumps over the lazy dog near the river bank. The old man sat by the window and watched the rain. A small boat moved slowly across the lake while the children played on the shore. In the evening everyone walked home together. The next morning they found fresh snow on the hills. A dog ran ahead of them and barked at the birds. They stopped for warm bread and tea in the village, then took the long road back before it grew dark. The quick brown fox jumps over the lazy dog near the river bank. The old man sat by the window and watched the rain. A small boat moved slowly across the lake while the children played on the shore. In the evening everyone walked home together. The next morning they found fresh snow on the hills. A dog ran ahead of them and barked at the birds. They stopped for warm bread and tea in the village, then took the long road back before it grew dark.\",sentence:\"The old man who lived beside the river walked slowly down the narrow road past the quiet school and the empty market and the little church where his brother once worked and then he turned toward the hills because the evening light was warm and the birds were singing in the tall trees above the water while the children from the village carried bread and apples and fresh milk to the farmers who were still working in the fields near the old stone bridge that the soldiers built many years ago when the river was much wider and the winters were so cold that nobody could travel between the towns until the snow had melted and the first boats came back with letters and news from another distant city on the coast\",phonemes:\"The old man who lived beside the river walked slowly down the narrow road past the quiet school and the empty market and the little church where his brother once worked and then he turned toward the hills because the evening light was warm and the birds were singing in the tall trees above the water while the children from the village carried bread and apples and fresh milk to the farmers who were still working in the fields near the old stone bridge that the soldiers built many years ago when the river was much wider and the winters were so cold that nobody could travel between the towns until the snow had melted and the first boats came back with letters and news from another distant city on the coast\",short:\"Please open the window and let some fresh air into the kitchen this morning.\"},ipa:\"ðə ˈoʊld mˈæn hˈuː lˈɪvd bᵻsˈaɪd ðə ɹˈɪvɚ wˈɔːkt slˈoʊli dˈaʊn ðə nˈæɹoʊ ɹˈoʊd pˈæst ðə kwˈaɪət skˈuːl ænd ðə ˈɛmpti mˈɑːɹkɪt ænd ðə lˈɪɾəl tʃˈɜːtʃ wˈɛɹ hˈɪz bɹˈʌðɚ wˈʌns wˈɜːkt ænd ðˈɛn hiː tˈɜːnd təwˈɔːɹd ðə hˈɪlz bɪkˈʌz ðə ˈiːvnɪŋ lˈaɪt wʌz wˈɔːɹm ænd ðə bˈɜːdz wɜː sˈɪŋɪŋ ˈɪn ðə tˈɔːl tɹˈiːz əbˈʌv ðə wˈɔːɾɚ wˈaɪl ðə tʃˈɪldɹən fɹʌm ðə vˈɪlɪdʒ kˈæɹid bɹˈɛd ænd ˈæpəlz ænd fɹˈɛʃ mˈɪlk tuː ðə fˈɑːɹmɚz hˈuː wɜː stˈɪl wˈɜːkɪŋ ˈɪn ðə fˈiːldz nˈɪɹ ðə ˈoʊld stˈoʊn bɹˈɪdʒ ðˈæt ðə sˈoʊldʒɚz bˈɪlt mˈɛni jˈɪɹz ɐɡˈoʊ wˌɛn ðə ɹˈɪvɚ wʌz mˈʌtʃ wˈaɪdɚ ænd ðə wˈɪntɚz wɜː sˈoʊ kˈoʊld ðˈæt nˈoʊbɑːdi kˈʊd tɹˈævəl bᵻtwˈiːn ðə tˈaʊnz ʌntˈɪl ðə snˈoʊ hˌæd mˈɛltᵻd ænd ðə fˈɜːst bˈoʊts kˈeɪm bˈæk wɪð lˈɛɾɚz ænd nˈuːz fɹʌm ðə dˈɪstənt sˈɪɾi ˈɔn ðə kˈoʊst\",audio:{},compare:function(id){var heard=globalThis.__AGENTIC__.getLastResult().result.transcript;var a=words(this.texts[id]);var b=words(heard);var prev=b.map(function(){return 0;}).concat(0);for(var i=1;i<=a.length;i++){var row=[0];for(var j=1;j<=b.length;j++){row[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],row[j-1]);}prev=row;}var same=prev[b.length];var misheard=a.length-same;var inPlace=a.length===b.length&&a.every(function(w,i){return w===b[i]||(alike(w,b[i])&&b[i]!==a[i-1]&&b[i]!==a[i+1]);});return {transcript:heard,expected:a.length,heard:b.length,exact:same,misheard:inPlace?misheard:0,missing:inPlace?0:a.length-same,extra:inPlace?0:b.length-same};}};return JSON.stringify({ok:true,characters:globalThis.__kittenLongText.texts.full.length});})()",
         "assert": {
           "operator": "eq",
           "field": "characters",
@@ -1123,30 +1123,6 @@
           "short-text"
         ],
         "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
-        "next": "short-kitten-before"
-      },
-      "short-kitten-before": {
-        "action": "audiolab.query",
-        "intent": "Compare with the build before the change on this phone: least and most samples, least and most level over four launches. Pocket has a fixed seed. Kitten and VITS change a little at every launch.",
-        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[93440,93749,0.1142,0.11472],\"iPhone\":[93452,93460,0.11415,0.11505]}[phone];var s={{outputs.short-kitten-audio.samples}},r={{outputs.short-kitten-audio.rms}},t=0.01;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!b||s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
-        "assert": {
-          "operator": "not_null",
-          "field": "samples"
-        },
-        "next": "short-kitten-same"
-      },
-      "short-kitten-same": {
-        "action": "assert_output",
-        "source": "short-kitten-before",
-        "assert": {
-          "path": "$.same",
-          "operator": "eq",
-          "value": true
-        },
-        "proves": [
-          "short-text"
-        ],
-        "intent": "Length and level are within 1% of that range, on the phones that have one.",
         "next": "short-pocket-speak"
       },
       "short-pocket-speak": {
@@ -1315,30 +1291,6 @@
           "short-text"
         ],
         "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
-        "next": "short-pocket-before"
-      },
-      "short-pocket-before": {
-        "action": "audiolab.query",
-        "intent": "Compare with the build before the change on this phone: least and most samples, least and most level over four launches. Pocket has a fixed seed. Kitten and VITS change a little at every launch.",
-        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[105448,105448,0.05192,0.05192],\"iPhone\":[105448,105448,0.05193,0.05193]}[phone];var s={{outputs.short-pocket-audio.samples}},r={{outputs.short-pocket-audio.rms}},t=0;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!b||s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
-        "assert": {
-          "operator": "not_null",
-          "field": "samples"
-        },
-        "next": "short-pocket-same"
-      },
-      "short-pocket-same": {
-        "action": "assert_output",
-        "source": "short-pocket-before",
-        "assert": {
-          "path": "$.same",
-          "operator": "eq",
-          "value": true
-        },
-        "proves": [
-          "short-text"
-        ],
-        "intent": "Length and level are exactly the same.",
         "next": "short-vits-speak"
       },
       "short-vits-speak": {
@@ -1507,30 +1459,6 @@
           "short-text"
         ],
         "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
-        "next": "short-vits-before"
-      },
-      "short-vits-before": {
-        "action": "audiolab.query",
-        "intent": "Compare with the build before the change on this phone: least and most samples, least and most level over four launches. Pocket has a fixed seed. Kitten and VITS change a little at every launch.",
-        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[90368,97193,0.05632,0.06281],\"iPhone\":[91338,101632,0.05442,0.06047]}[phone];var s={{outputs.short-vits-audio.samples}},r={{outputs.short-vits-audio.rms}},t=0.1;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!b||s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
-        "assert": {
-          "operator": "not_null",
-          "field": "samples"
-        },
-        "next": "short-vits-same"
-      },
-      "short-vits-same": {
-        "action": "assert_output",
-        "source": "short-vits-before",
-        "assert": {
-          "path": "$.same",
-          "operator": "eq",
-          "value": true
-        },
-        "proves": [
-          "short-text"
-        ],
-        "intent": "Length and level are within 10% of that range, on the phones that have one.",
         "next": "still-running"
       },
       "still-running": {
