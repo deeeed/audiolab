@@ -192,6 +192,23 @@
       "runtime/static-review.md"
     ]
   },
+  "review": {
+    "enabled": true,
+    "runner": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "high",
+    "mode": "cold",
+    "max_retries": 4,
+    "review_timeout_min": 60
+  },
+  "publication_review": {
+    "fix-bug": {
+      "minimum_reviews": 1
+    },
+    "dev": {
+      "minimum_reviews": 1
+    }
+  },
   "workflow_defaults": {
     "review-pr": {
       "execution": {
