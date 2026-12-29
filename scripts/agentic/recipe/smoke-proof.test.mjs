@@ -34,7 +34,7 @@ test('navigation capture is bound to observed route proof and authored restorati
     const command = args[2];
     const route = ${JSON.stringify(route)};
     let output;
-    if (command === 'get-route') output = JSON.parse(fs.readFileSync(route, 'utf8'));
+    if (command === 'get-route' || (command === 'eval' && args[3].includes('getRoute()'))) output = JSON.parse(fs.readFileSync(route, 'utf8'));
     else if (command === 'navigate') {
       fs.writeFileSync(route, JSON.stringify({ pathname: '/' + args[3].split('/').filter(Boolean).at(-1) }));
       output = { ok: true };

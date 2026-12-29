@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ADAPTER_SDK_VERSION } from '@farmslot/adapter-sdk';
 import { contextPorts } from '@farmslot/recipe-cli/harness';
-import { recordingTarget, recipeVideoRecorder } from './recording-target.mjs';
+import { recordingTarget, recipeVideoRecorder, unsupportedReason } from './recording-target.mjs';
 import { runOwnedRecipeProcess, recipeExecutionSignal } from '@farmslot/recipe-runner/adapters/core';
 import { createBridge, createBridgeTransport, createAdapters } from './adapters.mjs';
 import { appDomain, appRootFor, createAudiolabManifest, resolveDevice, repoRoot } from './host.mjs';
@@ -175,7 +175,7 @@ export function createProvider(context) {
           }),
         })),
       },
-      recording: { target: () => recordingTarget(recordingInput), videoRecorder: async () => recipeVideoRecorder(recordingInput) },
+      recording: { unsupportedReason: unsupportedReason(recordingInput), target: () => recordingTarget(recordingInput), videoRecorder: async () => recipeVideoRecorder(recordingInput) },
     },
     cancel() { stopLaunchedMetro(); },
   };
