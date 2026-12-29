@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Runs get an automatic code review before the publish gate, and findings go back to the worker for up to two fix rounds.
+- Dev and bug-fix runs need a passing code review before they can publish. Findings go back to the worker for up to two fix rounds.
 - Recipe guidance covers checkouts that record video by default on Android, simulators and web, and keep screenshots only on a physical iPhone.
 - Recipe guidance covers physical phone runs: iPhone screenshot tools, recording limits, speed measurements, Mac load, detached runs and comparisons with `main`.
 - Recipe runs start from a freshly launched app with a clean screen, and workers explain every error, fix the ones their change caused and rerun until none is unexplained. A run that fails this inspection cannot complete a task that needs proof. Bug baselines and branch updates follow the same rule.

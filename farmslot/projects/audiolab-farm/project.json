@@ -201,6 +201,14 @@
     "max_retries": 2,
     "review_timeout_min": 60
   },
+  "publication_review": {
+    "fix-bug": {
+      "minimum_reviews": 1
+    },
+    "dev": {
+      "minimum_reviews": 1
+    }
+  },
   "workflow_defaults": {
     "review-pr": {
       "execution": {
