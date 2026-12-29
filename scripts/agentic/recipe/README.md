@@ -16,7 +16,7 @@ The app bridge is built into its source, declared with `harness.kind: built-in`.
 
 The navigation smoke asserts the observed More route, retains a screenshot, and restores/asserts its original route in authored teardown. Normal UI runs use the shared recorder. Explicit recording opt-out needs a reason. Physical iOS video capture is not declared by this provider; an allocated simulator is the supported iOS video target. Device availability belongs in pool configuration, not the pack.
 
-The existing project-hook and app-local commands keep their screenshot-only default, with an artifact recording opt-out reason. The app-local `--record-video full-run` option records supported targets. The shared Farmslot CLI keeps its standard video default. The runner, CLI and direct SDK dependencies are pinned to one published closure. No project graph executor, recorder or artifact writer is added.
+The project-hook and app-local commands record UI recipes by default on web, Android and iOS simulators, as the shared Farmslot CLI does. On a physical iPhone they keep screenshots only and record the reason. To turn recording off elsewhere, for example to measure speed, pass `--record-video off --recording-reason "<why>"` to the app-local command. The runner, CLI and direct SDK dependencies are pinned to one published closure. No project graph executor, recorder or artifact writer is added.
 
 Run `yarn test:recipes` for the default contracts. Host process inspection belongs to the live tier: `node --test scripts/agentic/recipe/provider.live.mjs`. Its disposable listener is stopped on every exit.
 

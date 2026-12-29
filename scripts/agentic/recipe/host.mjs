@@ -8,7 +8,7 @@ import runtimeConfig from '../lib/runtime-config.cjs';
 const { appRootFor } = runtimeConfig;
 export { appRootFor };
 
-import { recordingTarget } from './recording-target.mjs';
+import { recordingTarget, recipeVideoRecorder, isPhysicalIOS } from './recording-target.mjs';
 import { createRecipeRunner } from '@farmslot/recipe-runner';
 import { createAdapters, createBridge, readRecentMetroLog, readRecentLog, getQueryCatalogue, validateQueryCatalogue } from './adapters.mjs';
 
@@ -67,18 +67,19 @@ export async function recordProductProvenance(context, projectRoot, adapter, bef
 export function createAudiolabHost({ app, platform, device, projectRoot = repoRoot, noHud = false, updateBaselines = false }) {
   const appRoot = appRootFor(projectRoot, app);
   const scopedManifest = createAudiolabManifest(app);
+  const recordingInput = { platform, device, serial: process.env.ADB_SERIAL, simulator: process.env.IOS_SIMULATOR, iosDevice: process.env.IOS_DEVICE_UDID,
+    cdp: process.env.CDP_PORT, metro: process.env.METRO_PORT || process.env.WATCHER_PORT };
   const runner = createRecipeRunner({ actionManifest: scopedManifest,
     adapters: createAdapters({ app, appRoot, platform, device, actions: actionNames, updateBaselines }),
     defaultSource: provenance, hud: noHud ? false : { enabled: true },
-    recording: { targetProvider: { resolveRecordingTarget: () => recordingTarget({ platform, device, serial: process.env.ADB_SERIAL, simulator: process.env.IOS_SIMULATOR, iosDevice: process.env.IOS_DEVICE_UDID, cdp: process.env.CDP_PORT, metro: process.env.METRO_PORT || process.env.WATCHER_PORT }) } },
+    recording: { videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: () => recordingTarget(recordingInput) } },
     runner: { source: 'audiolab', git_ref: 'checkout', name: 'audiolab-recipe' },
   });
   return { runner, appRoot,
     request(input) {
       const before = checkoutState(projectRoot);
-      // Preserve the app-local/project-hook screenshot default. The shared CLI
-      // supplies its own recording admission through the default engine.
-      return { recordVideo: 'off', recordingReason: 'App-local Audiolab validation captures recipe screenshots.',
+      // The runner records UI recipes by default. Physical iOS has no recorder, so it keeps screenshots.
+      return { ...(isPhysicalIOS(recordingInput) ? { recordVideo: 'off', recordingReason: 'Physical iOS has no video recorder; the recipe keeps screenshots.' } : {}),
         ...input, projectRoot, adapter: platform,
         librarySources: [{ name: 'audiolab', root: libraryRoot, provenance }],
         async finalizeArtifacts(context) {

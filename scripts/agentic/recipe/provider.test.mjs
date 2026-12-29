@@ -193,12 +193,19 @@ test('Expo CLI writes its event log to the declared destination', async t => {
   assert.ok(output.includes('init'), 'Expo logger did not initialize at its configured destination.');
 });
 
-test('local and project-hook requests preserve screenshot validation on physical iOS', () => {
+test('local and project-hook requests record by default except on physical iOS', t => {
+  const saved = process.env.IOS_DEVICE_UDID;
+  t.after(() => { if (saved === undefined) delete process.env.IOS_DEVICE_UDID;else process.env.IOS_DEVICE_UDID = saved; });
+  delete process.env.IOS_DEVICE_UDID;
+  for (const [platform, device] of [['web', 'web'], ['android', 'Pixel 6a'], ['ios', 'assigned-simulator']])
+    assert.equal('recordVideo' in createAudiolabHost({ app: 'playground', platform, device }).request({}), false, platform);
   const host = createAudiolabHost({ app: 'playground', platform: 'ios', device: 'device:Assigned iPhone' });
   const request = host.request({ recipePath: 'playground.smoke.navigation' });
   assert.equal(request.recordVideo, 'off');
   assert.match(request.recordingReason, /screenshots/);
   assert.equal(host.request({ recordVideo: 'full-run' }).recordVideo, 'full-run');
+  process.env.IOS_DEVICE_UDID = '00000000-0000000000000000';
+  assert.equal(createAudiolabHost({ app: 'playground', platform: 'ios', device: 'Assigned iPhone' }).request({}).recordVideo, 'off');
 });
 
 test('web recording selects the shared CDP recorder and binds its assigned endpoint', async t => {
