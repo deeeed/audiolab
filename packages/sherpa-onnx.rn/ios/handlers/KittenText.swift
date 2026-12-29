@@ -235,14 +235,17 @@ final class KittenText {
                 defer { i += 1 }
                 let c = scalars[ranges[i].lowerBound]
                 if K.isSpace(c) { continue }
-                phrase += " " + (words[i].isEmpty ? K.engineMark(c) : words[i])
-                pieces += 1
                 if !words[i].isEmpty { count += 1 }
-                let phonemes = phonemes(phrase)
-                if phonemes == 0 { continue }
-                for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
-                // The engine takes the longest phrase and goes on after it.
-                if start >= next { last[start] = i }
+                // Three full stops for "…", and a phrase can end at each of them.
+                for piece in words[i].isEmpty ? K.engineMark(c).components(separatedBy: " ") : [words[i]] {
+                    phrase += " " + piece
+                    pieces += 1
+                    let phonemes = phonemes(phrase)
+                    if phonemes == 0 { continue }
+                    for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
+                    // The engine takes the longest phrase and goes on after it.
+                    if start >= next { last[start] = i }
+                }
             }
             next = max(next, last[start] + 1)
         }

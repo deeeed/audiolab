@@ -105,6 +105,13 @@ class KittenTextTest {
         }
     }
 
+    @Test fun `a phrase can end inside an ellipsis`() {
+        for (key in listOf("hello   .", "hello .   .", "hello . . .")) {
+            val kitten = KittenText(folder.newFile().apply { writeText("$key || ${"h ".repeat(100)}\n") }.path)
+            assertEquals(key, 2, kitten.split(List(6) { "hello…" }.joinToString(" ")).size)
+        }
+    }
+
     @Test fun `a phrase over the limit is refused`() {
         val kitten = KittenText(folder.newFile().apply { writeText("中国 || ${"h ".repeat(600)}\n") }.path)
         assertThrows(IllegalArgumentException::class.java) { kitten.split("中国") }

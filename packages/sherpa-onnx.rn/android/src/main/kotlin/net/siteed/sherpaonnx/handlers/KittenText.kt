@@ -159,14 +159,17 @@ internal class KittenText(lexicon: String) {
             var i = start
             while (pieces < longestPhrase && ++i < words.size) {
                 if (text[ranges[i].first] in SPACES) continue
-                phrase.append(' ').append(words[i].ifEmpty { engineMark(text[ranges[i].first]) })
-                pieces++
                 if (words[i].isNotEmpty()) count++
-                val phonemes = phonemes(phrase.toString())
-                if (phonemes == 0) continue
-                for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
-                // The engine takes the longest phrase and goes on after it.
-                if (start >= next) last[start] = i
+                // Three full stops for "…", and a phrase can end at each of them.
+                for (piece in if (words[i].isNotEmpty()) listOf(words[i]) else engineMark(text[ranges[i].first]).split(' ')) {
+                    phrase.append(' ').append(piece)
+                    pieces++
+                    val phonemes = phonemes(phrase.toString())
+                    if (phonemes == 0) continue
+                    for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
+                    // The engine takes the longest phrase and goes on after it.
+                    if (start >= next) last[start] = i
+                }
             }
             next = maxOf(next, last[start] + 1)
         }
