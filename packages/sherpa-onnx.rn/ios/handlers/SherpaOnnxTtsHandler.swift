@@ -289,7 +289,9 @@ import CSherpaOnnx
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
         var file: AVAudioFile?
         try save {
-            try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if kittenText != nil {
+                try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
             file = try AVAudioFile(forWriting: filePath, settings: format.settings)
         }
         func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws {
