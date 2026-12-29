@@ -447,7 +447,8 @@
         "next": "observe-restored"
       },
       "observe-restored": {
-        "action": "app.status",
+        "action": "audiolab.query",
+        "ref": "playground.agentic_ready",
         "intent": "Read the route after restoring it.",
         "next": "assert-restored"
       },

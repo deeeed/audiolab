@@ -2,10 +2,10 @@
   "name": "@siteed/audiolab-agentic",
   "private": true,
   "dependencies": {
-    "@farmslot/adapter-rn": "0.31.40",
-    "@farmslot/adapter-sdk": "0.31.5",
-    "@farmslot/recipe-cli": "0.35.38",
-    "@farmslot/recipe-runner": "0.52.8",
+    "@farmslot/adapter-rn": "0.33.2",
+    "@farmslot/adapter-sdk": "0.33.0",
+    "@farmslot/recipe-cli": "0.40.0",
+    "@farmslot/recipe-runner": "0.54.0",
     "pngjs": "^7.0.0"
   }
 }

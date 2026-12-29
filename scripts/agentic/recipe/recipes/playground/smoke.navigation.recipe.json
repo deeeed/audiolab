@@ -26,7 +26,8 @@
         "intent": "Connect to a controllable AudioLab playground runtime before running proof steps."
       },
       "status": {
-        "action": "app.status",
+        "action": "audiolab.query",
+        "ref": "playground.agentic_ready",
         "next": "assert-start",
         "intent": "Read the current AudioLab playground state so the run starts from an observed baseline."
       },
@@ -79,7 +80,8 @@
         "next": "observe-restored"
       },
       "observe-restored": {
-        "action": "app.status",
+        "action": "audiolab.query",
+        "ref": "playground.agentic_ready",
         "intent": "Read the route after restoration.",
         "next": "assert-restored"
       },

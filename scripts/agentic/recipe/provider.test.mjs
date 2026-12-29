@@ -201,19 +201,27 @@ test('local and project-hook requests record by default where the target can be 
   t.after(() => apply(saved));
   const request = (platform, device, input = {}) => createAudiolabHost({ app: 'playground', platform, device }).request(input);
   apply(assigned);
-  for (const [platform, device] of [['web', 'web'], ['android', 'Pixel 6a'], ['ios', 'sim:assigned-simulator']])
+  // A physical iPhone is declared unsupported to the runner instead of being turned off here.
+  for (const [platform, device] of [['web', 'web'], ['android', 'Pixel 6a'], ['ios', 'sim:assigned-simulator'], ['ios', 'device:Assigned iPhone']])
     assert.equal('recordVideo' in request(platform, device), false, platform);
-  assert.match(request('ios', 'device:Assigned iPhone').recordingReason, /Physical iOS/);
-  assert.equal(request('ios', 'device:Assigned iPhone').recordVideo, 'off');
   assert.equal(request('ios', 'device:Assigned iPhone', { recordVideo: 'full-run' }).recordVideo, 'full-run');
   apply({ CDP_URL: 'http://127.0.0.1:9222' });
   assert.match(request('web', 'web').recordingReason, /CDP_URL/);
   apply({ IOS_SIMULATOR: undefined });
   assert.match(request('ios', 'sim:assigned-simulator').recordingReason, /IOS_SIMULATOR/);
   apply({ IOS_DEVICE_UDID: '00000000-0000000000000000', ADB_SERIAL: undefined, CDP_PORT: undefined });
-  assert.match(request('ios', 'Assigned iPhone').recordingReason, /Physical iOS/);
+  assert.equal('recordVideo' in request('ios', 'Assigned iPhone'), false);
   assert.match(request('android', 'Pixel 6a').recordingReason, /ADB_SERIAL/);
   assert.match(request('web', 'web').recordingReason, /CDP_PORT/);
+});
+
+test('an explicit video request on a physical iPhone fails before the run', async t => {
+  const artifactsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'audiolab-iphone-recording-'));
+  t.after(() => fs.rm(artifactsDir, { recursive: true, force: true }));
+  const { runner, request } = createAudiolabHost({ app: 'playground', platform: 'ios', device: 'device:Assigned iPhone', noHud: true });
+  const recipeDocument = { $schema: 'https://farmslot.io/schemas/recipe-v1.schema.json', title: 'iPhone recording contract',
+    workflow: { entry: 'open', nodes: { open: { action: 'ui.navigate', path: '/(tabs)/more', intent: 'Open More.', next: 'done' }, done: { action: 'end', status: 'pass' } } } };
+  await assert.rejects(runner.run(request({ recipeDocument, artifactsDir, recordVideo: 'full-run' })), /cannot record it: Physical iOS/);
 });
 
 test('recording refuses a device other than the one running the recipe', async () => {
@@ -283,7 +291,9 @@ test('native recording uses the shared recorder bound to the assigned target', a
   physical.options.device = 'device:assigned-iphone';
   const unsupported = createProvider(physical).runtime.recording;
   assert.equal(await unsupported.videoRecorder(), undefined);
-  await assert.rejects(unsupported.target(), /Physical iOS video capture is not declared/);
+  assert.match(unsupported.unsupportedReason, /Physical iOS has no video recorder/);
+  assert.equal(recording.unsupportedReason, undefined);
+  await assert.rejects(unsupported.target(), /Physical iOS has no video recorder/);
 });
 
 test('built-in verification observes the bound bridge and refuses missing route readiness', async t => {

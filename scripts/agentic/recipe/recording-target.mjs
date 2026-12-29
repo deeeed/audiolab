@@ -6,9 +6,14 @@ export function isPhysicalIOS({ platform, device, iosDevice }) {
   return platform === 'ios' && Boolean(iosDevice || device?.startsWith('device:'));
 }
 
-// Why a run is not recorded by default, or undefined when its assigned target can be.
-export function unrecordedReason(target) {
+// Why this target can never record video, or undefined when it can.
+export function unsupportedReason(target) {
   if (isPhysicalIOS(target)) return 'Physical iOS has no video recorder; the recipe keeps screenshots.';
+}
+
+// Why a run is not recorded by default although its kind of target can be.
+export function unrecordedReason(target) {
+  if (unsupportedReason(target)) return undefined;
   if (target.platform === 'web' && !(target.cdp && target.metro)) return 'No CDP_PORT and METRO_PORT are assigned to record; the recipe keeps screenshots.';
   if (target.platform === 'web' && target.cdpUrl) return 'CDP_URL selects the browser instead of CDP_PORT; the recipe keeps screenshots.';
   if (target.platform === 'ios' && !target.simulator) return 'No IOS_SIMULATOR is assigned to record; the recipe keeps screenshots.';
@@ -31,7 +36,7 @@ export async function recordingTarget({ platform, serial, simulator, device, ios
     return { kind: 'android-device', serial };
   }
   if (platform === 'ios') {
-    if (isPhysicalIOS({ platform, device, iosDevice })) throw new Error('Physical iOS video capture is not declared; use recording off with a reason.');
+    if (isPhysicalIOS({ platform, device, iosDevice })) throw new Error(unsupportedReason({ platform, device, iosDevice }));
     if (!simulator && !device) throw new Error('iOS recording needs the assigned simulator.');
     return { kind: 'simulator', device: simulatorName({ simulator, device }) };
   }

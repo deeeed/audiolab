@@ -782,6 +782,7 @@
       },
       "shot-playing": {
         "action": "ui.screenshot",
+        "ac": "played",
         "path": "screenshots/tts-ui-playing-{{params.modelId}}.png",
         "covers": [
           "played"
@@ -903,7 +904,8 @@
         "next": "observe-restored"
       },
       "observe-restored": {
-        "action": "app.status",
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
         "intent": "Read the route after restoring it.",
         "next": "assert-restored"
       },

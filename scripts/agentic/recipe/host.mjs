@@ -8,7 +8,7 @@ import runtimeConfig from '../lib/runtime-config.cjs';
 const { appRootFor } = runtimeConfig;
 export { appRootFor };
 
-import { recordingTarget, recipeVideoRecorder, unrecordedReason } from './recording-target.mjs';
+import { recordingTarget, recipeVideoRecorder, unrecordedReason, unsupportedReason } from './recording-target.mjs';
 import { createRecipeRunner } from '@farmslot/recipe-runner';
 import { createAdapters, createBridge, readRecentMetroLog, readRecentLog, getQueryCatalogue, validateQueryCatalogue } from './adapters.mjs';
 
@@ -109,7 +109,7 @@ export function createAudiolabHost({ app, platform, device, projectRoot = repoRo
   const runner = createRecipeRunner({ actionManifest: scopedManifest,
     adapters: createAdapters({ app, appRoot, platform, device, actions: actionNames, updateBaselines }),
     defaultSource: provenance, hud: noHud ? false : { enabled: true },
-    recording: { videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: async () => {
+    recording: { unsupportedReason: unsupportedReason(recordingInput), videoRecorder: recipeVideoRecorder(recordingInput), targetProvider: { resolveRecordingTarget: async () => {
       await assertRecordsRecipeDevice(recordingInput, {
         devices: () => matrixDevices(appRoot),
         browserPort: async () => JSON.parse(await fs.readFile(path.join(appRoot, '.agent/web-browser.json'), 'utf8')).cdpPort,
