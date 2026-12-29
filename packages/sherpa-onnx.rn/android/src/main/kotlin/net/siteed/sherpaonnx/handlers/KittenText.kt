@@ -88,12 +88,13 @@ internal class KittenText(private val lexicon: String) {
             word.split('-').forEach { found[it] = 0 }
         }
         for (path in lexicon.split(',').filter { it.isNotEmpty() }) {
-            File(path).forEachLine { line ->
-                // "word || phonemes", or "word phonemes" in older files.
+            forEachLine(path) { line ->
+                // "word || phonemes", or "word phonemes" in older files. Either may be indented.
                 val separator = line.indexOf("||")
-                val keyEnd = if (separator >= 0) separator else line.indexOfAny(charArrayOf(' ', '\t'))
-                if (keyEnd > 0 && line[0] != '#') {
-                    val entry = key(line.substring(0, keyEnd).trim { it in SPACES })
+                val keyStart = line.indexOfFirst { it !in SPACES }.coerceAtLeast(0)
+                val keyEnd = if (separator >= 0) separator else (keyStart until line.length).firstOrNull { line[it] in SPACES } ?: 0
+                if (keyStart < keyEnd && line[0] != '#') {
+                    val entry = key(line.substring(keyStart, keyEnd).trimEnd { it in SPACES })
                     var phonemes = 0
                     for (i in (if (separator >= 0) separator + 2 else keyEnd) until line.length) if (line[i] !in SPACES) phonemes++
                     val known = found[entry]
@@ -192,6 +193,21 @@ internal class KittenText(private val lexicon: String) {
             return parts
         }
 
+        /** Ends a line only at a line feed, like the engine. To it a carriage return is a space. */
+        private fun forEachLine(path: String, onLine: (String) -> Unit) = File(path).bufferedReader().use { reader ->
+            val line = StringBuilder()
+            while (true) {
+                val c = reader.read()
+                if (c >= 0 && c != '\n'.code) {
+                    line.append(c.toChar())
+                    continue
+                }
+                if (line.isNotEmpty()) onLine(line.toString())
+                if (c < 0) break
+                line.setLength(0)
+            }
+        }
+
         /** Words in between separators, and each separator and each CJK character on its own. */
         private fun pieces(text: String): List<IntRange> {
             val ranges = mutableListOf<IntRange>()
@@ -225,8 +241,14 @@ internal class KittenText(private val lexicon: String) {
         /** The key the engine looks a word up with. */
         private fun key(word: String): String {
             if (word.all { it < '\u0080' }) return word.lowercase(Locale.ROOT)
+            val composed = Normalizer.normalize(word, Normalizer.Form.NFC)
             val lower = StringBuilder()
-            Normalizer.normalize(word, Normalizer.Form.NFC).codePoints().forEach { lower.appendCodePoint(Character.toLowerCase(it)) }
+            var i = 0
+            while (i < composed.length) {
+                val c = composed.codePointAt(i)
+                lower.appendCodePoint(Character.toLowerCase(c))
+                i += Character.charCount(c)
+            }
             return Normalizer.normalize(lower, Normalizer.Form.NFC)
         }
     }

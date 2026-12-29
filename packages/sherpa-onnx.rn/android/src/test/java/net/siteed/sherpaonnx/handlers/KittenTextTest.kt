@@ -72,6 +72,16 @@ class KittenTextTest {
         assertSame("rx", kitten.split("rx").single())
     }
 
+    @Test fun `lexicon lines are read like the engine reads them`() {
+        val phonemes = "h ".repeat(33).trim()
+        for (line in listOf("\trx $phonemes", " \t rx\t$phonemes\r", "rx\u000B$phonemes", "rx ${phonemes.replace(' ', '\r')}", "  rx  ||$phonemes")) {
+            val kitten = KittenText(folder.newFile().apply { writeText("\n \n# x\n$line\n") }.path)
+            val text = List(16) { "rx" }.joinToString(" ")
+            // The first call reads the file. The second one knows how dense it is.
+            repeat(2) { assertEquals(line, listOf(11, 5), kitten.split(text).map { it.trim().split(" ").size }) }
+        }
+    }
+
     @Test fun `a word over the limit is refused`() {
         val word = List(60) { "ten" }.joinToString("-")
         val error = assertThrows(IllegalArgumentException::class.java) { split("one $word one") }

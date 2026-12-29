@@ -7,10 +7,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Writes a mono 16-bit WAV file piece by piece, so long audio is never in memory as a whole. */
-internal class WavWriter(file: File, private val sampleRate: Int) : Closeable {
-    private val output = RandomAccessFile(file, "rw").apply {
-        setLength(0)
-        write(ByteArray(HEADER_BYTES))
+internal class WavWriter(private val output: RandomAccessFile, private val sampleRate: Int) : Closeable {
+    constructor(file: File, sampleRate: Int) : this(RandomAccessFile(file, "rw"), sampleRate)
+
+    init {
+        try {
+            output.setLength(0)
+            output.write(ByteArray(HEADER_BYTES))
+        } catch (e: Throwable) {
+            // The caller has no writer to close.
+            output.close()
+            throw e
+        }
     }
 
     /** Converts the same way as [AudioUtils.saveAsWav]. */

@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa voice TTS: Kitten text over the model's limit",
-  "description": "Android and iOS. Kitten takes 512 tokens at a time and used to end the app above that. Speaks 14 sentences, one very long sentence and one long phoneme sentence, transcribes each WAV on the device and compares every word in its place. A lost, added or moved word fails. A word that is heard as one with at most two other letters, such as tree for trees, counts as misheard. Two more inputs hide their length: words between ideographic spaces, and a lexicon with 33 phonemes for one short word. A single word over the limit must return an error. Then compares a short text with Kitten, Pocket and VITS to numbers measured with a clean build of commit 3bf6a172, the last one before the change, on a Pixel 6a and an iPhone 12. So it only passes on those two phones. Last, the app never restarted. Start it in a freshly launched app.",
+  "description": "Android and iOS. Kitten takes 512 tokens at a time and used to end the app above that. Speaks 14 sentences, one very long sentence and one long phoneme sentence, transcribes each WAV on the device and compares every word in its place. A lost, added or moved word fails. A word that is heard as one with at most two other letters, such as tree for trees, counts as misheard. Two more inputs hide their length: words between ideographic spaces, and a lexicon with 33 phonemes for one short word, in both of its line formats. A single word over the limit must return an error. Then compares a short text with Kitten, Pocket and VITS to numbers measured with a clean build of commit 3bf6a172, the last one before the change, on a Pixel 6a and an iPhone 12. So it only passes on those two phones. Last, the app never restarted. Start it in a freshly launched app.",
   "proofTargets": [
     {
       "id": "full-text",
@@ -680,8 +680,8 @@
       },
       "dense-lexicon": {
         "action": "audiolab.query",
-        "intent": "Write a lexicon that gives 33 phonemes for the two letters rx.",
-        "expression": "(function(){var f=globalThis.expo.modules.ExponentFileSystem;var p=globalThis.__AGENTIC__.getState().models.statuses['kitten-nano-en'].localPath+'/dense-lexicon.txt';globalThis.__kittenLexicon={path:p,written:false};f.writeAsStringAsync(p,'rx || '+Array(5).fill('w ɪ n d o ʊ').join(' ')+' w ɪ n\\n',{encoding:'utf8'}).then(function(){globalThis.__kittenLexicon.written=true;},function(e){globalThis.__kittenLexicon.error=String(e);});return JSON.stringify({ok:true});})()",
+        "intent": "Write a lexicon that gives 33 phonemes for rx, and for ry in an indented line of the older format.",
+        "expression": "(function(){var f=globalThis.expo.modules.ExponentFileSystem;var p=globalThis.__AGENTIC__.getState().models.statuses['kitten-nano-en'].localPath+'/dense-lexicon.txt';globalThis.__kittenLexicon={path:p,written:false};f.writeAsStringAsync(p,'rx || '+Array(5).fill('w ɪ n d o ʊ').join(' ')+' w ɪ n\\n\\try '+Array(5).fill('w ɪ n d o ʊ').join(' ')+' w ɪ n\\n',{encoding:'utf8'}).then(function(){globalThis.__kittenLexicon.written=true;},function(e){globalThis.__kittenLexicon.error=String(e);});return JSON.stringify({ok:true});})()",
         "assert": {
           "operator": "eq",
           "field": "ok",
@@ -769,6 +769,83 @@
       "dense-max-length": {
         "action": "assert_output",
         "source": "dense-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 80
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "indented-speak"
+      },
+      "indented-speak": {
+        "action": "audiolab.query",
+        "intent": "The same with the word from the indented line.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en',Array(16).fill('ry').join(' '),{config:{lexiconFile:'dense-lexicon.txt'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "indented-wait"
+      },
+      "indented-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 600000,
+        "next": "indented-audio"
+      },
+      "indented-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "indented-min-length"
+      },
+      "indented-min-length": {
+        "action": "assert_output",
+        "source": "indented-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 10
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "indented-max-length"
+      },
+      "indented-max-length": {
+        "action": "assert_output",
+        "source": "indented-audio",
         "assert": {
           "path": "$.durationSec",
           "operator": "lt",

@@ -2,9 +2,13 @@ package net.siteed.sherpaonnx.utils
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -29,5 +33,20 @@ class WavWriterTest {
         var chunks = 0
         WavWriter.read(file) { ++chunks < 2 }
         assertEquals(2, chunks)
+    }
+
+    @Test fun `the file is closed when a write fails`() {
+        for (goodWrites in 0..1) {
+            var closed = false
+            val output = object : RandomAccessFile(folder.newFile(), "rw") {
+                var writes = 0
+                override fun write(b: ByteArray) { fail(); super.write(b) }
+                override fun write(b: ByteArray, off: Int, len: Int) { fail(); super.write(b, off, len) }
+                private fun fail() { if (writes++ >= goodWrites) throw IOException("No space left on device") }
+                override fun close() { closed = true; super.close() }
+            }
+            assertThrows(IOException::class.java) { WavWriter(output, 24_000).use { it.write(FloatArray(10)) } }
+            assertTrue("after $goodWrites writes", closed)
+        }
     }
 }

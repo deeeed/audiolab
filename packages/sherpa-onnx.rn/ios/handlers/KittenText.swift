@@ -161,10 +161,11 @@ final class KittenText {
             defer { free(line) }
             while getline(&line, &capacity, file) > 0 {
                 guard let line else { break }
-                // "word || phonemes", or "word phonemes" in older files.
+                // "word || phonemes", or "word phonemes" in older files. Either may be indented.
                 let separator = strstr(line, "||")
-                guard line[0] != 0x23, let keyEnd = separator ?? strpbrk(line, " \t") else { continue }
-                let bytes = UnsafeRawBufferPointer(start: line, count: keyEnd - line)
+                let keyStart = line + strspn(line, " \t\n\r\u{0B}\u{0C}")
+                guard line[0] != 0x23, let keyEnd = separator ?? strpbrk(keyStart, " \t\n\r\u{0B}\u{0C}"), keyEnd > keyStart else { continue }
+                let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
                 let entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: CharacterSet(charactersIn: " \t\n\r\u{0B}\u{0C}")))
                 // One for each character: UTF-8 continues with 10xxxxxx, and only spaces come before "!".
                 var phonemes = 0
