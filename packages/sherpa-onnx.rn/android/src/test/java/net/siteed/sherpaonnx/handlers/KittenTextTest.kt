@@ -166,6 +166,10 @@ class KittenTextTest {
         val kitten = KittenText(folder.newFile().apply { writeText("a . b || h h\nb c || h h\nd || ${"h ".repeat(29)}\n") }.path)
         val parts = (1..40).flatMap { n -> kitten.split(List(n) { "d" }.joinToString(" ") + " a. b c" + " d".repeat(40)) }
         assertTrue(parts.none { it.trim().endsWith("a. b") || it.trim().startsWith("c") })
+        // The engine finds a phrase only with the spaces of the lexicon, so here it reads "b c".
+        val spaces = KittenText(folder.newFile().apply { writeText("a || ${"h ".repeat(300)}\na   b || h h\nb   c || ${"h ".repeat(300)}\n") }.path)
+        assertEquals(listOf("a b", " c"), spaces.split("a b c"))
+        assertEquals(listOf("a  ", "b c"), spaces.split("a  b c"))
         // Phrases that overlap without end are still cut.
         val endless = KittenText(folder.newFile().apply { writeText("a a || h h h h\n") }.path)
         assertTrue(endless.split("a ".repeat(900)).size > 1)

@@ -24,6 +24,9 @@ internal class KittenText(lexicon: String) {
     /** Words and marks in the longest phrase of the lexicon. */
     private var longestPhrase = 1
 
+    /** Hashes of the phrases with the spaces they have in the lexicon. */
+    private val exactPhrases = HashSet<Long>()
+
     init {
         val read = HashMap<Long, Int>()
         val phrases = HashMap<String, Pair<Long, Int>>()
@@ -58,6 +61,7 @@ internal class KittenText(lexicon: String) {
         }
         // Phrases that differ in spaces are different to the engine. The longest counts.
         for ((hash, phonemes) in phrases.values) read[hash] = maxOf(phonemes, read[hash] ?: 0)
+        phrases.keys.mapTo(exactPhrases) { hash(it) }
         entries = LongArray(read.size)
         var size = 0
         for ((hash, phonemes) in read) entries[size++] = hash or phonemes.toLong()
@@ -165,13 +169,22 @@ internal class KittenText(lexicon: String) {
             last[start] = start
             if (words[start].isEmpty()) continue
             val phrase = StringBuilder(words[start])
+            val exact = StringBuilder(words[start])
+            var hasMark = false
             var pieces = 1
             var count = 1
             var i = start
             var end = start
             while (pieces < longestPhrase && ++i < words.size) {
-                if (text[ranges[i].first] in SPACES) continue
-                if (words[i].isNotEmpty()) count++
+                if (text[ranges[i].first] in SPACES) {
+                    exact.append("  ")
+                    continue
+                }
+                if (words[i].isEmpty()) hasMark = true else {
+                    count++
+                    val joined = isCjk(exact.codePointBefore(exact.length)) && isCjk(words[i].codePointAt(0))
+                    exact.append(if (joined) "" else " ").append(words[i])
+                }
                 // Three full stops for "…", and a phrase can end at each of them.
                 for (piece in if (words[i].isNotEmpty()) listOf(words[i]) else engineMark(text[ranges[i].first]).split(' ')) {
                     phrase.append(' ').append(piece)
@@ -179,7 +192,8 @@ internal class KittenText(lexicon: String) {
                     val phonemes = phonemes(phrase.toString())
                     if (phonemes == 0) continue
                     for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
-                    end = i
+                    // The engine drops spaces next to a mark, and no others.
+                    if (hasMark || hash(exact.toString()) in exactPhrases) end = i
                 }
             }
             // The engine takes the longest phrase and goes on after it.

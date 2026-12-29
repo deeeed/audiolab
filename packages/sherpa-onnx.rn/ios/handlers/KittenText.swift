@@ -12,6 +12,8 @@ final class KittenText {
 
     /// Most phonemes the lexicon gives for one letter of a word.
     private var phonemesPerLetter = 1
+    /// Hashes of the phrases with the spaces they have in the lexicon.
+    private var exactPhrases: Set<UInt64> = []
 
     /// Words and marks in the longest phrase of the lexicon.
     private var longestPhrase = 1
@@ -26,8 +28,10 @@ final class KittenText {
             var line: UnsafeMutablePointer<CChar>?
             var capacity = 0
             defer { free(line) }
-            while getline(&line, &capacity, file) > 0 {
+            while case let length = getline(&line, &capacity, file), length > 0 {
                 guard let line else { break }
+                // NUL would end the line here, but the engine reads on.
+                for i in 0..<length where line[i] == 0 { line[i] = 0x78 }
                 // "word || phonemes", or "word phonemes" in older files. Either may be indented.
                 let separator = strstr(line, "||")
                 let keyStart = line + strspn(line, " \t\n\r\u{0B}\u{0C}")
@@ -65,6 +69,7 @@ final class KittenText {
         }
         // Phrases that differ in spaces are different to the engine. The longest counts.
         for (hash, phonemes) in phrases.values { entries[hash] = max(phonemes, entries[hash] ?? 0) }
+        exactPhrases = Set(phrases.keys.map(K.hash))
     }
 
     static let maxTokens = 512
@@ -247,6 +252,8 @@ final class KittenText {
         var next = 0
         for start in words.indices where !words[start].isEmpty {
             var phrase = words[start]
+            var exact = phrase
+            var hasMark = false
             var pieces = 1
             var count = 1
             var i = start + 1
@@ -254,8 +261,15 @@ final class KittenText {
             while pieces < longestPhrase && i < words.count {
                 defer { i += 1 }
                 let c = scalars[ranges[i].lowerBound]
-                if K.isSpace(c) { continue }
-                if !words[i].isEmpty { count += 1 }
+                if K.isSpace(c) {
+                    exact += "  "
+                    continue
+                }
+                if words[i].isEmpty { hasMark = true } else {
+                    count += 1
+                    let joined = K.isCjk(exact.unicodeScalars.last!) && K.isCjk(words[i].unicodeScalars.first!)
+                    exact += (joined ? "" : " ") + words[i]
+                }
                 // Three full stops for "…", and a phrase can end at each of them.
                 for piece in words[i].isEmpty ? K.engineMark(c).components(separatedBy: " ") : [words[i]] {
                     phrase += " " + piece
@@ -263,7 +277,8 @@ final class KittenText {
                     let phonemes = phonemes(phrase)
                     if phonemes == 0 { continue }
                     for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
-                    end = i
+                    // The engine drops spaces next to a mark, and no others.
+                    if hasMark || exactPhrases.contains(K.hash(exact)) { end = i }
                 }
             }
             // The engine takes the longest phrase and goes on after it.
