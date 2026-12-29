@@ -59,7 +59,7 @@ Record the concrete strategy you actually used in the outcome artifact.
 - [ ] **7. Push** — publish the updated branch. For `rebase`, use `git push --force-with-lease`; for `merge`, a normal `git push origin {{PR_BRANCH}}`. Record the exact push command used.
 - [ ] **8. Write report** — create `{{TASK_DIR}}/artifacts/report.md` recording: **selected strategy** (rebase | merge), **conflict resolution summary**, **typecheck / recipe results**, **push command used**, and **risk notes** (force-push impact, follow-up needed).
 - [ ] **9. Write `{{TASK_DIR}}/artifacts/learnings.md`** — required packaged evidence. Use 3–5 bullets on key learnings or struggles during the session; if nothing relevant: `- Nothing relevant — straightforward run; no blockers or surprises.`
-- [ ] **10. Signal completion** — run: `{{TASK_DIR}}/mark complete --mark-last`. Append `--no-review` only when you changed no source code yourself: the merge had no conflicts, or only trivial ones (lockfile, version bumps, generated files), and needed no fixes afterwards.
+- [ ] **10. Signal completion** — run: `{{TASK_DIR}}/mark complete --mark-last`
 
 ## Acceptance verdicts + recipe coverage
 
