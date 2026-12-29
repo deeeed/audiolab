@@ -275,10 +275,10 @@ final class KittenText {
                     phrase += " " + piece
                     pieces += 1
                     let phonemes = phonemes(phrase)
-                    if phonemes == 0 { continue }
-                    for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
                     // The engine drops spaces next to a mark, and no others.
-                    if hasMark || exactPhrases.contains(K.hash(exact)) { end = i }
+                    if phonemes == 0 || !hasMark && !exactPhrases.contains(K.hash(exact)) { continue }
+                    for word in start...i where !words[word].isEmpty { tokens[word] = max(tokens[word], K.divideUp(phonemes, count)) }
+                    end = i
                 }
             }
             // The engine takes the longest phrase and goes on after it.

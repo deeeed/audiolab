@@ -593,9 +593,10 @@ RCT_EXPORT_METHOD(generateTts:(NSDictionary *)config
                    resolve:(RCTPromiseResolveBlock)resolve
                    reject:(RCTPromiseRejectBlock)reject)
 {
+    NSInteger request = [self.ttsHandler claimRequest];
     dispatch_async(ttsSerialQueue(), ^{
         @try {
-            NSDictionary *result = [self.ttsHandler generateTts:config]; // Directly pass dict
+            NSDictionary *result = [self.ttsHandler generateTts:config request:request]; // Directly pass dict
             if ([result[@"success"] boolValue]) {
                 resolve(result);
             } else {
@@ -611,6 +612,7 @@ RCT_EXPORT_METHOD(generateTts:(NSDictionary *)config
 RCT_EXPORT_METHOD(stopTts:(RCTPromiseResolveBlock)resolve
                reject:(RCTPromiseRejectBlock)reject)
 {
+    [self.ttsHandler cancelRequests];
     dispatch_async(ttsSerialQueue(), ^{
         @try {
             NSDictionary *result = [self.ttsHandler stopTts];
@@ -625,6 +627,7 @@ RCT_EXPORT_METHOD(stopTts:(RCTPromiseResolveBlock)resolve
 RCT_EXPORT_METHOD(releaseTts:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject)
 {
+    [self.ttsHandler cancelRequests];
     dispatch_async(ttsSerialQueue(), ^{
         @try {
             NSDictionary *result = [self.ttsHandler releaseTts];

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android: Kitten with `playAudio: true` generates the speech once instead of twice.
 - Kitten writes each part to the WAV file as it is generated, so long narration does not stay in memory.
 - iOS: `fileNamePrefix` can name a folder, as on Android. A WAV file that cannot be written returns an error; before, the call returned `success: true`.
+- iOS: `stopSpeech()` and `release()` cancel running and queued speech, as on Android. The generation returns an error; before, it ran to the end first.
 
 ## [3.1.0] - 2026-12-28
 

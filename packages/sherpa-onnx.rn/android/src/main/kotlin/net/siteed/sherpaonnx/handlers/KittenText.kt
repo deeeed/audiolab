@@ -192,10 +192,10 @@ internal class KittenText(lexicon: String) {
                     phrase.append(' ').append(piece)
                     pieces++
                     val phonemes = phonemes(phrase.toString())
-                    if (phonemes == 0) continue
-                    for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
                     // The engine drops spaces next to a mark, and no others.
-                    if (hasMark || hash(exact.toString()) in exactPhrases) end = i
+                    if (phonemes == 0 || !hasMark && hash(exact.toString()) !in exactPhrases) continue
+                    for (word in start..i) if (words[word].isNotEmpty()) tokens[word] = maxOf(tokens[word], divideUp(phonemes, count))
+                    end = i
                 }
             }
             // The engine takes the longest phrase and goes on after it.

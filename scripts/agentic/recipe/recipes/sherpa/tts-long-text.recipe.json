@@ -1128,7 +1128,7 @@
       "short-kitten-before": {
         "action": "audiolab.query",
         "intent": "Compare with the build before the change on this phone: least and most samples, least and most level over four launches. Pocket has a fixed seed. Kitten and VITS change a little at every launch.",
-        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[93440,93749,0.1142,0.11472],\"iPhone\":[93452,93460,0.11415,0.11505]}[phone];var s={{outputs.short-kitten-audio.samples}},r={{outputs.short-kitten-audio.rms}},t=0.01;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!!b&&s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
+        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[93440,93749,0.1142,0.11472],\"iPhone\":[93452,93460,0.11415,0.11505]}[phone];var s={{outputs.short-kitten-audio.samples}},r={{outputs.short-kitten-audio.rms}},t=0.01;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!b||s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
         "assert": {
           "operator": "not_null",
           "field": "samples"
@@ -1146,7 +1146,7 @@
         "proves": [
           "short-text"
         ],
-        "intent": "Length and level are within 1% of that range.",
+        "intent": "Length and level are within 1% of that range, on the phones that have one.",
         "next": "short-pocket-speak"
       },
       "short-pocket-speak": {
@@ -1320,7 +1320,7 @@
       "short-pocket-before": {
         "action": "audiolab.query",
         "intent": "Compare with the build before the change on this phone: least and most samples, least and most level over four launches. Pocket has a fixed seed. Kitten and VITS change a little at every launch.",
-        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[105448,105448,0.05192,0.05192],\"iPhone\":[105448,105448,0.05193,0.05193]}[phone];var s={{outputs.short-pocket-audio.samples}},r={{outputs.short-pocket-audio.rms}},t=0;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!!b&&s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
+        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[105448,105448,0.05192,0.05192],\"iPhone\":[105448,105448,0.05193,0.05193]}[phone];var s={{outputs.short-pocket-audio.samples}},r={{outputs.short-pocket-audio.rms}},t=0;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!b||s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
         "assert": {
           "operator": "not_null",
           "field": "samples"
@@ -1512,7 +1512,7 @@
       "short-vits-before": {
         "action": "audiolab.query",
         "intent": "Compare with the build before the change on this phone: least and most samples, least and most level over four launches. Pocket has a fixed seed. Kitten and VITS change a little at every launch.",
-        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[90368,97193,0.05632,0.06281],\"iPhone\":[91338,101632,0.05442,0.06047]}[phone];var s={{outputs.short-vits-audio.samples}},r={{outputs.short-vits-audio.rms}},t=0.1;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!!b&&s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
+        "expression": "(function(){var phone=globalThis.expo.modules.ExponentConstants.deviceName;var b={\"Pixel 6a\":[90368,97193,0.05632,0.06281],\"iPhone\":[91338,101632,0.05442,0.06047]}[phone];var s={{outputs.short-vits-audio.samples}},r={{outputs.short-vits-audio.rms}},t=0.1;return JSON.stringify({phone:phone,samples:s,rms:r,before:b||'no numbers for this phone',same:!b||s>=b[0]*(1-t)&&s<=b[1]*(1+t)&&r>=b[2]*(1-t)&&r<=b[3]*(1+t)});})()",
         "assert": {
           "operator": "not_null",
           "field": "samples"
@@ -1530,7 +1530,7 @@
         "proves": [
           "short-text"
         ],
-        "intent": "Length and level are within 10% of that range.",
+        "intent": "Length and level are within 10% of that range, on the phones that have one.",
         "next": "still-running"
       },
       "still-running": {

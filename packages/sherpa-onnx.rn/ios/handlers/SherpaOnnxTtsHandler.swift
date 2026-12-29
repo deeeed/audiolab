@@ -22,6 +22,11 @@ import CSherpaOnnx
     private var sampleRate: Int = 16000
     private var audioPlayer: AVAudioPlayer?
     private var isGenerating: Bool = false
+    /// Requests get a number before they are queued, so that a stop reaches the ones made
+    /// before it, also those still in the queue, and none made after it.
+    private let requestLock = NSLock()
+    private var newestRequest = 0
+    private var cancelledThrough = 0
     
     @objc public override init() {
         super.init()
@@ -97,7 +102,7 @@ import CSherpaOnnx
      * @param config Dictionary containing generation parameters
      * @return Dictionary with generation result
      */
-    @objc public func generateTts(_ config: NSDictionary) -> NSDictionary {
+    @objc public func generateTts(_ config: NSDictionary, request: Int) -> NSDictionary {
         if tts == nil || !isInitialized {
             return [
                 "success": false,
@@ -171,7 +176,7 @@ import CSherpaOnnx
             
             let numSamples: Int
             do {
-                numSamples = try generate(text, options, to: filePath)
+                numSamples = try generate(text, options, to: filePath, request: request)
             } catch {
                 try? fileManager.removeItem(at: filePath)
                 throw error
@@ -246,11 +251,33 @@ import CSherpaOnnx
         return ["released": true]
     }
     
+    /// Call on the thread of the caller, before the generation is queued.
+    @objc public func claimRequest() -> Int {
+        requestLock.lock()
+        defer { requestLock.unlock() }
+        newestRequest += 1
+        return newestRequest
+    }
+
+    /// Call on the thread of the caller: the queue is busy until the generation ends.
+    @objc public func cancelRequests() {
+        requestLock.lock()
+        defer { requestLock.unlock() }
+        cancelledThrough = newestRequest
+    }
+
     // MARK: - Private Helper Methods
+
+    private func checkActive(_ request: Int) throws {
+        requestLock.lock()
+        defer { requestLock.unlock() }
+        if request <= cancelledThrough { throw TtsConfigError("TTS generation was cancelled") }
+    }
     
     /// Runs the engine, more than once when the input is too long for one Kitten run, and
     /// writes each part to the WAV file before the next one. Returns the number of samples.
-    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL) throws -> Int {
+    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> Int {
+        try checkActive(request)
         try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
         let file = try AVAudioFile(forWriting: filePath, settings: format.settings)
@@ -259,7 +286,7 @@ import CSherpaOnnx
             // NULL when the engine finds nothing to speak.
             guard let audio = withUnsafePointer(to: &generationConfig.cConfig, { configPtr in
                 SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
-            }) else { return }
+            }) else { return try checkActive(request) }
             defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio) }
             guard let samples = audio.pointee.samples, audio.pointee.n > 0 else { return }
             let count = AVAudioFrameCount(audio.pointee.n)
@@ -268,6 +295,7 @@ import CSherpaOnnx
             }
             buffer.frameLength = count
             buffer.floatChannelData![0].update(from: samples, count: Int(count))
+            try checkActive(request)
             try file.write(from: buffer)
         }
 
