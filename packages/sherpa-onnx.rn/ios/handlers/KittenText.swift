@@ -99,6 +99,8 @@ final class KittenText {
     private static let tokensPerSentence = 4
 
     /// Phonemes per sentence that every Kitten model takes without cutting it in the middle of a word.
+    /// Some models take more, but this code cannot read which. So about 500 phonemes without a space can be
+    /// refused although they fit: a wrong guess crashes the app.
     private static let maxPhonemes = 250
 
     /// Where a text may be cut. A higher value is a better place.

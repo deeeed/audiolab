@@ -232,7 +232,11 @@ internal class KittenText(lexicon: String) {
         /** Start, end and padding around each sentence the engine makes, and a repeated full stop. */
         private const val TOKENS_PER_SENTENCE = 4
 
-        /** Phonemes per sentence that every Kitten model takes without cutting it in the middle of a word. */
+        /**
+         * Phonemes per sentence that every Kitten model takes without cutting it in the middle of a word.
+         * Some models take more, but this code cannot read which. So about 500 phonemes without a space can be
+         * refused although they fit: a wrong guess crashes the app.
+         */
         private const val MAX_PHONEMES = 250
 
         private const val SPACES = " \t\n\r\u000B\u000C"
