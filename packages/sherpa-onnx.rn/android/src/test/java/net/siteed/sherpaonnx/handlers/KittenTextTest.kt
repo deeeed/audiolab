@@ -130,9 +130,17 @@ class KittenTextTest {
     }
 
     @Test fun `the last entry of a word counts`() {
-        val kitten = KittenText(folder.newFile().apply { writeText("rx || ${"h ".repeat(600)}\nRX || h h\n") }.path)
+        val long = "h ".repeat(600)
+        val kitten = KittenText(folder.newFile().apply { writeText("rx || $long\nRX || h h\nnew   york || $long\nNew   York || h\n") }.path)
         assertEquals("rx", kitten.split("rx").single())
+        assertEquals("new york", kitten.split("new york").single())
         assertEquals(1, kitten.split(List(100) { "rx" }.joinToString(" ")).size)
+    }
+
+    @Test fun `a huge lexicon entry does not overflow the count`() {
+        val kitten = KittenText(folder.newFile().apply { writeText("x || ${"h ".repeat(60_000)}\none || h\n") }.path)
+        assertTrue(kitten.split(List(9_000) { "one" }.joinToString(" ")).size > 1)
+        assertThrows(IllegalArgumentException::class.java) { kitten.split("x") }
     }
 
     @Test fun `vertical tabs and form feeds become spaces`() {

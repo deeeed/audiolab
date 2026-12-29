@@ -277,7 +277,7 @@ import CSherpaOnnx
                 try run(text, part)
             }
         } else if let kittenText {
-            for part in try kittenText.split(text, customSentences: !options.extra.isEmpty) {
+            for part in try kittenText.split(text, customSentences: options.extra.keys.contains { KittenText.sentenceOptions.contains($0) }) {
                 try run(part, options)
             }
         } else {

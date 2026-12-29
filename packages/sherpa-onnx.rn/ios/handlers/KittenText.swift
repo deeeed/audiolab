@@ -18,6 +18,7 @@ final class KittenText {
 
     init(lexicon: String) throws {
         typealias K = KittenText
+        var phrases: [String: (hash: UInt64, phonemes: Int)] = [:]
         let spaces = CharacterSet(charactersIn: " \t\n\r\u{0B}\u{0C}")
         for path in lexicon.split(separator: ",") {
             guard let file = fopen(String(path), "r") else { throw TtsConfigError("Could not read the lexicon: \(path)") }
@@ -40,29 +41,36 @@ final class KittenText {
                     c += 1
                 }
                 guard phonemes > 0 else { continue }
+                // Any more do not fit either, and sums stay small.
+                phonemes = min(phonemes, K.maxTokens * 2)
                 let bytes = UnsafeRawBufferPointer(start: keyStart, count: keyEnd - keyStart)
                 var entry = K.key(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: spaces))
                 var letters = entry.unicodeScalars.count
-                var isPhrase = false
                 if entry.unicodeScalars.contains(where: { !K.isWord($0) || K.isCjk($0) }) {
                     let scalars = Array(entry.unicodeScalars)
                     // The engine drops some spaces of the text, so a phrase is compared without its spaces.
                     let parts = K.pieces(scalars).filter { !K.isSpace(scalars[$0.lowerBound]) }
                     letters = parts.reduce(0) { $0 + (K.isWord(scalars[$1.lowerBound]) ? $1.count : 0) }
                     longestPhrase = max(longestPhrase, parts.count)
-                    isPhrase = parts.count > 1
+                    let phrase = entry
                     entry = parts.map { K.isWord(scalars[$0.lowerBound]) ? K.string(scalars[$0]) : K.engineMark(scalars[$0.lowerBound]) }
                         .joined(separator: " ")
+                    phrases[phrase] = (K.hash(entry), phonemes)
+                } else {
+                    // The last entry of a word counts.
+                    entries[K.hash(entry)] = phonemes
                 }
-                // The last entry of a word counts. Phrases that differ in spaces are different to the engine.
-                let hash = K.hash(entry)
-                entries[hash] = isPhrase ? max(phonemes, entries[hash] ?? 0) : phonemes
                 if letters > 0 { phonemesPerLetter = max(phonemesPerLetter, K.divideUp(phonemes, letters)) }
             }
         }
+        // Phrases that differ in spaces are different to the engine. The longest counts.
+        for (hash, phonemes) in phrases.values { entries[hash] = max(phonemes, entries[hash] ?? 0) }
     }
 
     static let maxTokens = 512
+
+    /// The `extra` options that change how the engine makes sentences.
+    static let sentenceOptions: Set = ["min_words_in_sentence", "max_words_in_sentence"]
 
     /// Kitten 0.8 is made for 400 tokens. Closer to 512 it can drop or repeat words, so
     /// input that has to be split anyway is split to this.

@@ -205,7 +205,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         val engine = tts ?: throw Exception("TTS not initialized")
         val phonemes = config.phonemeCodepoints
         val parts = if (phonemes.isNullOrEmpty()) {
-            kitten.split(text, customSentences = !config.extra.isNullOrEmpty()).map { it to config }
+            kitten.split(text, customSentences = config.extra.orEmpty().keys.any { it in KittenText.SENTENCE_OPTIONS }).map { it to config }
         } else {
             KittenText.split(phonemes).map { text to config.copy(phonemeCodepoints = it) }
         }
