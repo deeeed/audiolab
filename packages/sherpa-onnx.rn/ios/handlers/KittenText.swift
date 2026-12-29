@@ -63,7 +63,8 @@ final class KittenText {
                         let spaces = b.lowerBound - a.upperBound
                         return spaces % 2 == 1 || spaces == 0 && K.isCjk(scalars[a.lowerBound]) && K.isCjk(scalars[b.lowerBound])
                     }
-                    if !canMatch { continue }
+                    // It changes other marks to these in the text, but not in the lexicon.
+                    if !canMatch || parts.contains(where: { K.isMark(scalars[$0.lowerBound]) && !",.;!?".unicodeScalars.contains(scalars[$0.lowerBound]) }) { continue }
                     letters = parts.reduce(0) { $0 + (K.isWord(scalars[$1.lowerBound]) ? $1.count : 0) }
                     longestPhrase = max(longestPhrase, parts.count)
                     let phrase = entry

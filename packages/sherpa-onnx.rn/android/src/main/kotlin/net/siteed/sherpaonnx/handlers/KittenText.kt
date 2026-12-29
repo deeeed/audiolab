@@ -371,6 +371,8 @@ internal class KittenText(lexicon: String) {
         /** The engine joins words with one space and makes each space of the text a word, except between CJK characters. */
         private fun canMatch(phrase: String): Boolean {
             val parts = pieces(phrase).filter { phrase[it.first] !in SPACES }
+            // It changes other marks to these in the text, but not in the lexicon.
+            if (parts.any { phrase[it.first] in MARKS && phrase[it.first] !in ",.;!?" }) return false
             return parts.zipWithNext().all { (a, b) ->
                 val spaces = b.first - a.last - 1
                 spaces % 2 == 1 || spaces == 0 && isCjk(phrase.codePointAt(a.first)) && isCjk(phrase.codePointAt(b.first))
