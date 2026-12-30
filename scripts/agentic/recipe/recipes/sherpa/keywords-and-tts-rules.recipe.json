@@ -32,6 +32,17 @@
         "poll": true,
         "timeout_ms": 90000,
         "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "phone"
+      },
+      "phone": {
+        "action": "audiolab.query",
+        "intent": "Kokoro and the changed code run only on iOS and Android.",
+        "expression": "JSON.stringify({native:navigator.product==='ReactNative'})",
+        "assert": {
+          "operator": "eq",
+          "field": "native",
+          "value": true
+        },
         "next": "download-kws"
       },
       "download-kws": {

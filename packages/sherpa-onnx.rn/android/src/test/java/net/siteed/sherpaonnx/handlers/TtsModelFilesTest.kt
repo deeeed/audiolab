@@ -99,10 +99,16 @@ class TtsModelFilesTest {
             assertEquals("ruleFile '$name' is not a rule file the engine can read", error.message)
         }
         for (name in listOf("echo hi |", "number.fst:12")) {
-            rule(name)
+            val path = rule(name)
             val error = assertThrows(Exception::class.java) { rules(name, setOf(TtsModelFiles.FST)) }
-            assertEquals("ruleFile '$name' has a name the engine cannot open", error.message)
+            assertEquals("ruleFile '$path' is a path the engine cannot open", error.message)
         }
+        // The app names the file, but its folder has a comma.
+        touch("a,b/model.onnx")
+        val inFolder = rule("a,b/number.fst")
+        val folder = TtsModelFiles(File(folder.root, "a,b").path) { mapOf("modelFile" to "model.onnx", "ruleFile" to "number.fst")[it] }
+        val error = assertThrows(Exception::class.java) { folder.rules("ruleFile", setOf(TtsModelFiles.FST)) }
+        assertEquals("ruleFile '$inFolder' is a path the engine cannot open", error.message)
     }
 
     @Test fun keepsACommaInASingleFileName() {

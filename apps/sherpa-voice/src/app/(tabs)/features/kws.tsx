@@ -835,6 +835,7 @@ export default function KwsScreen() {
                             testID="kws-start-mic"
                             label="Start Listening"
                             variant="primary"
+                            disabled={detecting}
                             onPress={handleStartMic}
                         />
                     ) : (
@@ -934,7 +935,8 @@ export default function KwsScreen() {
                                         '#ffebee'),
                                 borderRadius: theme.roundness,
                             }}
-                            disabled={detecting}
+                            // Both would read keywords from one stream.
+                            disabled={detecting || recorder.isRecording}
                             onPress={() => handleDetect(audio)}
                         >
                             <Text

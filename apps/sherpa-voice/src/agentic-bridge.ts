@@ -2993,11 +2993,14 @@ if (__DEV__) {
                         DEFAULT_LIVE_SAMPLE_RATE,
                         samples
                     )
-                    await KWS.resetStream()
+                    const reset = await KWS.resetStream()
                     const afterReset = await KWS.acceptWaveform(
                         DEFAULT_LIVE_SAMPLE_RATE,
                         []
                     )
+                    if (!reset.success || !afterReset.success) {
+                        throw new Error(afterReset.error || 'Reset failed')
+                    }
 
                     // Step 4: Release
                     const t4 = Date.now()
