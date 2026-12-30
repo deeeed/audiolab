@@ -110,6 +110,7 @@ export default function KwsScreen() {
     const [chunksProcessed, setChunksProcessed] = useState(0)
     const [statusLog, setStatusLog] = useState<string[]>([])
     const recorder = useAudioRecorder()
+    const [startingMic, setStartingMic] = useState(false)
     const processingRef = useRef(false)
     const queueRef = useRef<{ samples: number[]; sampleRate: number }[]>([])
     const recordingRef = useRef(false)
@@ -376,6 +377,7 @@ export default function KwsScreen() {
             return
         }
         logger.info('action: start live mic')
+        setStartingMic(true)
         setMicError(null)
         setDetectedKeywords([])
         setChunksProcessed(0)
@@ -424,6 +426,8 @@ export default function KwsScreen() {
             addLog(`Mic error: ${msg}`)
             setError(`Mic error: ${msg}`)
             recordingRef.current = false
+        } finally {
+            setStartingMic(false)
         }
     }, [initialized, recorder, processKwsQueue, addLog])
 
@@ -561,6 +565,10 @@ export default function KwsScreen() {
             }
 
             logger.info(`Decoded ${numSamples} samples at ${sampleRate}Hz`)
+
+            // The microphone can leave audio that is not decoded yet.
+            const reset = await KWS.resetStream()
+            if (!reset.success) throw new Error('Reset failed')
 
             // Feed all samples at once. Each call stops at a keyword, so ask
             // again until the rest of the file is decoded.
@@ -835,7 +843,7 @@ export default function KwsScreen() {
                             testID="kws-start-mic"
                             label="Start Listening"
                             variant="primary"
-                            disabled={detecting}
+                            disabled={detecting || startingMic}
                             onPress={handleStartMic}
                         />
                     ) : (
@@ -936,7 +944,9 @@ export default function KwsScreen() {
                                 borderRadius: theme.roundness,
                             }}
                             // Both would read keywords from one stream.
-                            disabled={detecting || recorder.isRecording}
+                            disabled={
+                                detecting || startingMic || recorder.isRecording
+                            }
                             onPress={() => handleDetect(audio)}
                         >
                             <Text
