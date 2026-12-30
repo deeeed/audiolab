@@ -437,7 +437,14 @@ namespace {
 // Forgets a job however its work ends.
 struct JobGuard {
   std::function<void()> end;
-  ~JobGuard() { end(); }
+  ~JobGuard() noexcept {
+    try {
+      end();
+    } catch (...) {
+      // Only locking the mutex can fail. Losing the cleanup is better than ending the app,
+      // and this also runs while the error of the work itself is on its way to the caller.
+    }
+  }
 };
 
 }  // namespace
