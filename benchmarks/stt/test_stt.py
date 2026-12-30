@@ -191,6 +191,12 @@ class Receipts(unittest.TestCase):
         raw["conditions"].update(load_avg_1m=7.9, cpu_count=8)
         self.assertFalse(receipts.score_raw(raw)["speed"]["publishable"])
 
+    def test_browser_without_a_load_does_not_publish_speed(self) -> None:
+        raw = raw_receipt(wrong_words(0.04))
+        self.assertTrue(receipts.score_raw(raw)["speed"]["publishable"])
+        raw["device"]["tier"] = "browser"
+        self.assertFalse(receipts.score_raw(raw)["speed"]["publishable"])
+
     def test_repeated_clip_is_refused(self) -> None:
         raw = raw_receipt()
         raw["file"]["clips"].append(raw["file"]["clips"][0])

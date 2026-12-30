@@ -47,10 +47,13 @@ def speed(part: dict[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
-def quiet(conditions: dict[str, Any]) -> bool | None:
-    """Whether other work could have slowed the run. None when the platform does not say."""
+def quiet(receipt: dict[str, Any]) -> bool | None:
+    """Whether other work could have slowed the run. None on phones, which do not say.
+
+    A browser does not say either, but it runs on a computer, so without a load it counts as busy."""
+    conditions = receipt["conditions"]
     if conditions.get("load_avg_1m") is None:
-        return None
+        return None if receipt["device"]["tier"] == "phone" else False
     return conditions["load_avg_1m"] <= MAX_LOAD_PER_CORE * conditions["cpu_count"]
 
 
@@ -67,7 +70,7 @@ def measure(receipt: dict[str, Any]) -> dict[str, Any]:
     found = {
         "scores": {"scorer": "whisper-normalizer 1.0.1, jiwer 4.0.0", "file": scores("file"), "live": scores("live")},
         "speed": {
-            "publishable": quiet(receipt["conditions"]) is not False,
+            "publishable": quiet(receipt) is not False,
             "file": speed(receipt["file"]),
             "live": speed(receipt["live"]),
         },

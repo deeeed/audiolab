@@ -27,7 +27,7 @@ A new engine version adds a bar, so a loss of accuracy shows up here.
 
 - **Read speech only.** LibriSpeech is clean English from audiobooks. Expect more errors with noise, accents or several speakers.
 - **Languages differ.** A model for one language can spend all its weights on it. The TinyASR model also covers Russian and Ukrainian.
-- **Memory differs by system.** Macs and iPhones report `phys_footprint`, Android reports total PSS. Compare engines on one device, not devices with each other. In the app, the number includes the app itself.
+- **Memory differs by system.** Macs and iPhones report `phys_footprint`, Android reports total PSS. Compare engines on one device, not devices with each other. In the app, the number includes the app itself. On Macs, every engine except TinyASR runs inside Python, which adds a little.
 - **Web runs other Moonshine models.** The package uses the first generation tiny and base models there, not the streaming ones.
 
 <Models />
@@ -38,7 +38,7 @@ A new engine version adds a bar, so a loss of accuracy shows up here.
 - **Live speed** feeds 40 of the clips in pieces of 100 ms, as fast as the engine takes them. Below 1x, an engine falls behind the speaker.
 - **Cold load** is the first load in a run. The system may still have the model file in memory.
 - **Moonshine starts fresh for every clip** on phones and computers, and that time does not count. Version 0.1.6 otherwise begins some transcripts with a "Yeah" that nobody said.
-- **A result is published only if it passes a check.** Its word errors must be within 1.5 points of the reference, and no invented first word may appear in more than 2 clips.
+- **A result is published only if it passes a check.** Its word errors must be within 1.5 points of the reference, and no invented first word may appear in more than 2 clips. An engine missing from a table failed that check or has not run on that device.
 
 The [suite](https://github.com/deeeed/audiolab/tree/main/benchmarks/stt) has the clip list, the scorer and the commands to run it.
 

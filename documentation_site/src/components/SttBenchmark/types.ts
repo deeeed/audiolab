@@ -15,7 +15,7 @@ export interface SttSpeed {
 
 interface SttReading {
   thermal: string | null
-  battery: { level_percent: number | null; charging: boolean | null; celsius: number | null }
+  battery: { level_percent: number | null; charging: boolean | null; celsius?: number | null }
 }
 
 /** A file of benchmarks/stt/results without its transcripts. */

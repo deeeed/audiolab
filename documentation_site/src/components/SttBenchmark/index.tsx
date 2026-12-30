@@ -110,10 +110,10 @@ const LEADERBOARD: Column[] = [
 function conditions({ conditions: { before, after, cooldown_s } }: SttReceipt): string {
   const parts = [`${cooldown_s} s of rest before each engine`]
   if (before.thermal && after.thermal) parts.push(`thermal state ${before.thermal} before and ${after.thermal} after`)
-  if (before.battery.level_percent !== null && after.battery.level_percent !== null) {
+  if (before.battery.level_percent != null && after.battery.level_percent != null) {
     parts.push(`battery ${Math.round(before.battery.level_percent)}% before and ${Math.round(after.battery.level_percent)}% after`)
   }
-  if (before.battery.celsius !== null && after.battery.celsius !== null) {
+  if (before.battery.celsius != null && after.battery.celsius != null) {
     parts.push(`battery at ${before.battery.celsius} °C before and ${after.battery.celsius} °C after`)
   }
   return parts.join(', ')
@@ -212,11 +212,23 @@ export function Models(): ReactNode {
 const PROVENANCE: Column[] = [
   { label: 'Engine', cell: (r) => r.engine.name },
   { label: 'Device', cell: (r) => r.device.name },
-  { label: 'Runtime', cell: (r) => `${r.engine.runtime}, ${r.engine.accelerator.toUpperCase()}${r.engine.threads ? `, ${r.engine.threads} thread${r.engine.threads === 1 ? '' : 's'}` : ''}` },
-  { label: 'Engine code', cell: (r) => (r.binary ? <span title={r.binary.what}>{megabytes(r.binary.bytes)}</span> : 'not measured') },
-  { label: 'Character errors', cell: (r) => percent(r.scores.file.cer_percent) },
-  { label: 'Raw word errors', cell: (r) => percent(r.scores.file.raw_wer_percent) },
-  { label: 'Live memory', cell: (r) => (r.scores.live ? mebibytes(r.memory.live_peak_mib) : 'no live mode') },
+  {
+    label: 'Runtime',
+    cell: (r) =>
+      [
+        r.engine.runtime,
+        r.engine.accelerator.toUpperCase(),
+        r.engine.threads ? `${r.engine.threads} thread${r.engine.threads === 1 ? '' : 's'}` : null,
+        r.binary ? `${megabytes(r.binary.bytes)} of engine code` : null,
+        r.memory.live_peak_mib != null ? `${mebibytes(r.memory.live_peak_mib)} at most while live` : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
+  },
+  {
+    label: 'Other errors',
+    cell: (r) => `${percent(r.scores.file.cer_percent)} of characters, ${percent(r.scores.file.raw_wer_percent)} of raw words`,
+  },
   { label: 'Conditions', cell: conditions },
   { label: 'Receipt', cell: (r) => (
     <>
