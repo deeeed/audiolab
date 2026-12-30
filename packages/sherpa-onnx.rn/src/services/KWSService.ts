@@ -80,7 +80,10 @@ export class KWSService {
   }
 
   /**
-   * Accept waveform samples and check for keyword detection
+   * Accept waveform samples and check for keyword detection.
+   *
+   * Decoding stops at the first keyword, so audio after it waits for the next call.
+   * At the end of a recording, call this with an empty array until `detected` is false.
    * @param sampleRate Sample rate of the audio (typically 16000)
    * @param samples Audio samples as float array
    * @returns Promise with detection result

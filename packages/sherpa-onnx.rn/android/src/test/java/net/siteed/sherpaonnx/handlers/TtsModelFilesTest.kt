@@ -66,6 +66,11 @@ class TtsModelFilesTest {
         fun rules(value: String?) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).optionalPaths("ruleFstsFile")
         assertEquals("$date,$number", rules("date-zh.fst, $number"))
         assertEquals("", rules(null))
+        // The model in the folder of its archive, one rule file next to that folder.
+        File(folder.root, "model.onnx").delete()
+        touch("archive/model.onnx")
+        val phone = touch("archive/phone-zh.fst")
+        assertEquals("$date,$phone", rules("date-zh.fst,phone-zh.fst"))
         for (gone in listOf("gone.fst", "$date/gone.fst")) {
             val error = assertThrows(Exception::class.java) { rules("date-zh.fst,$gone") }
             assertTrue(error.message!!, error.message!!.startsWith("ruleFstsFile '$gone' not found"))

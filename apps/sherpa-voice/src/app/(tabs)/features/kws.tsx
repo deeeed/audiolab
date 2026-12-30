@@ -562,14 +562,20 @@ export default function KwsScreen() {
 
             logger.info(`Decoded ${numSamples} samples at ${sampleRate}Hz`)
 
-            // Feed all samples at once — the native handler calls
-            // acceptWaveform + decode loop internally.
-            const result = await KWS.acceptWaveform(sampleRate, samples)
+            // Feed all samples at once. Each call stops at a keyword, so ask
+            // again until the rest of the file is decoded.
+            const found: string[] = []
+            let result = await KWS.acceptWaveform(sampleRate, samples)
+            while (result.detected) {
+                found.push(result.keyword)
+                result = await KWS.acceptWaveform(sampleRate, [])
+            }
 
-            if (result.detected) {
-                setDetectedKeyword(result.keyword)
-                setStatusMessage(`Keyword detected: "${result.keyword}"`)
-                logger.info(`Detected: "${result.keyword}"`)
+            if (found.length > 0) {
+                const keywords = found.join(', ')
+                setDetectedKeyword(keywords)
+                setStatusMessage(`Keyword detected: "${keywords}"`)
+                logger.info(`Detected: "${keywords}"`)
             } else {
                 setDetectedKeyword('')
                 setStatusMessage('No keyword detected in this audio')

@@ -2954,7 +2954,7 @@ if (__DEV__) {
                     // Step 3: Feed samples in chunks to KWS (simulate streaming)
                     const t3 = Date.now()
                     const CHUNK_SIZE = Math.floor(
-                        (DEFAULT_LIVE_SAMPLE_RATE * chunkMs) / 1000
+                        (DEFAULT_LIVE_SAMPLE_RATE * Math.max(10, chunkMs)) / 1000
                     )
                     let totalChunks = 0
                     let detectedKeywords: string[] = []
@@ -2975,6 +2975,15 @@ if (__DEV__) {
                         if (result.detected && result.keyword) {
                             detectedKeywords.push(result.keyword)
                         }
+                    }
+                    // A call stops at a keyword: ask for what is left.
+                    for (;;) {
+                        const rest = await KWS.acceptWaveform(
+                            DEFAULT_LIVE_SAMPLE_RATE,
+                            []
+                        )
+                        if (!rest.detected) break
+                        detectedKeywords.push(rest.keyword)
                     }
                     timing.feedMs = Date.now() - t3
 

@@ -14,6 +14,7 @@ struct TtsModelFiles {
     private static let defaultNames = ["modelFile": "model.onnx", "tokensFile": "tokens.txt"]
 
     private let config: NSDictionary
+    private let modelDir: String
     private let baseDir: String
 
     init(config: NSDictionary, anchorKey: String = "modelFile") throws {
@@ -27,6 +28,7 @@ struct TtsModelFiles {
             throw TtsConfigError("\(anchorKey) '\(name)' not found in '\(modelDir)' or its immediate subdirectories")
         }
         self.config = config
+        self.modelDir = modelDir
         self.baseDir = found
     }
 
@@ -49,14 +51,13 @@ struct TtsModelFiles {
             .joined(separator: ",")
     }
 
-    /// Like optionalList, but a path that starts with "/" is used as it is.
+    /// Like optionalList, but a file can also be in modelDir or have an absolute path.
     func optionalPaths(_ key: String) throws -> String {
         guard let names = Self.name(config, key) else { return "" }
         return try names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             .map { name in
-                guard name.hasPrefix("/") else { return try existing(key, name) }
-                guard FileManager.default.fileExists(atPath: name) else { throw TtsConfigError("\(key) '\(name)' not found") }
-                return name
+                let path = name.hasPrefix("/") ? name : "\(modelDir)/\(name)"
+                return FileManager.default.fileExists(atPath: path) ? path : try existing(key, name)
             }
             .joined(separator: ",")
     }

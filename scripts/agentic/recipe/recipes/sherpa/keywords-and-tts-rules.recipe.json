@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa voice: keywords in large chunks and Chinese numbers in Kokoro",
-  "description": "Android and iOS. Finds the two keywords of a test file with 100 ms and with 1 second of audio per call. Then speaks a Chinese sentence with digits, with and without the rule files of Kokoro, and compares the length with the same sentence in words. A rule file that does not exist must return an error.",
+  "description": "Android and iOS. Finds the two keywords of a test file with 100 ms and with the whole file in one call. Then speaks a Chinese sentence with digits, with and without the rule files of Kokoro, and compares the length with the same sentence in words. A rule file that does not exist must return an error.",
   "proofTargets": [
     {
       "id": "keywords",
@@ -110,8 +110,8 @@
       },
       "kws-large-start": {
         "action": "audiolab.query",
-        "intent": "Find keywords in the second test file of the model, 1000 ms of audio per call.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testKWSFull('kws-test:1.wav','test_wavs/test_keywords.txt',1000))",
+        "intent": "Find keywords in the second test file of the model, the whole file in one call.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testKWSFull('kws-test:1.wav','test_wavs/test_keywords.txt',60000))",
         "assert": {
           "operator": "eq",
           "field": "status",

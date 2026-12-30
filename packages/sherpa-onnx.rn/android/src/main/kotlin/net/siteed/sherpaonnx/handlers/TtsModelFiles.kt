@@ -10,7 +10,7 @@ import java.io.File
  * whichever holds the file named by [anchorKey].
  */
 internal class TtsModelFiles(
-    modelDir: String,
+    private val modelDir: String,
     anchorKey: String = "modelFile",
     private val nameOf: (key: String) -> String?,
 ) {
@@ -45,12 +45,12 @@ internal class TtsModelFiles(
         return found.joinToString(",") { it.absolutePath }
     }
 
-    /** Like [optionalList] with every file required, but a path that starts with "/" is used as it is. */
+    /** Like [optionalList] with every file required, but a file can also be in modelDir or have an absolute path. */
     fun optionalPaths(key: String): String {
         if (!has(key)) return ""
         return nameOf(key)!!.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",") { name ->
-            if (!name.startsWith("/")) existing(key, name)
-            else if (File(name).exists()) name else throw Exception("$key '$name' not found")
+            val file = if (name.startsWith("/")) File(name) else File(modelDir, name)
+            if (file.exists()) file.absolutePath else existing(key, name)
         }
     }
 
