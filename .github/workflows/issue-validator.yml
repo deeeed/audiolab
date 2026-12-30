@@ -6,8 +6,8 @@ on:
 
 # Without this the default GITHUB_TOKEN is read-only and every write fails with
 # "Resource not accessible by integration" — which is why this workflow has failed on
-# every run. The script calls issues.addLabels and issues.createComment,
-# so `issues: write` is the whole requirement; contents stays read-only.
+# every run. The script calls issues.addLabels, so
+# `issues: write` is the whole requirement; contents stays read-only.
 permissions:
   contents: read
   issues: write
@@ -26,23 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Validate Issue
+      - name: Label for triage
         uses: actions/github-script@v7
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
-            // The issue stays open either way: a report in another format can be right.
-            const target = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number };
-            // Read the issue now: it may have been edited since it was opened.
-            const { data: issue } = await github.rest.issues.get(target);
-            const body = (issue.body || '').replace(/<!--.*?-->/gs, '');
-            const complete = ['expo-audio-studio version', 'Platform & OS version'].every(
-              field => new RegExp(`${field}:[ \\t]*\\S`).test(body)
-            );
-            if (!complete) {
-              await github.rest.issues.createComment({
-                ...target,
-                body: 'Thanks for the report. If they are not in it yet, please add the package and its version, the platform and OS version, and steps to reproduce.'
-              });
-            }
-            await github.rest.issues.addLabels({ ...target, labels: [complete ? 'triage' : 'incomplete'] });
+            // Whether a report is complete is for a person to judge: it can be right in any format.
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              labels: ['triage']
+            });
