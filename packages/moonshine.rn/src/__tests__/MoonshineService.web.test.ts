@@ -172,6 +172,22 @@ describe('MoonshineService on web', () => {
     await transcriber.release();
   });
 
+  it('transcribes quiet speech when vadThreshold is 0', async () => {
+    const quiet = Array.from(speech(2), (sample) => sample * 0.001);
+    for (const [options, text] of [
+      [undefined, ''],
+      [{ vadThreshold: 0 }, 'word word word'],
+    ] as const) {
+      const transcriber = await createTranscriber(service, { options });
+      const result = await transcriber.transcribe({
+        input: quiet,
+        sampleRate: 16000,
+      });
+      expect(result.text).toBe(text);
+      await transcriber.release();
+    }
+  });
+
   it('joins lines with a space', async () => {
     const transcriber = await createTranscriber(service);
     const result = await transcriber.transcribe({

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-31
+
+From [#590](https://github.com/deeeed/audiolab/pull/590).
+
 ### Fixed
 
 - ASR on iOS and Android: `modelType: 'nemo_transducer'` loads the encoder, decoder and joiner of a NeMo transducer such as Parakeet TDT, as on web. Before, it looked for a single CTC model file, so these models only worked as `'zipformer2'`. For a CTC model, use `'nemo_ctc'`.
