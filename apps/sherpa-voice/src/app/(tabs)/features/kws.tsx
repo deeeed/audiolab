@@ -391,6 +391,10 @@ export default function KwsScreen() {
                 return
             }
 
+            // An earlier session can leave audio that is not decoded yet.
+            const reset = await KWS.resetStream()
+            if (!reset.success) throw new Error('Reset failed')
+
             recordingRef.current = true
             setStatusMessage('Listening for keywords...')
             addLog(`Starting mic recording at ${DEFAULT_LIVE_SAMPLE_RATE}Hz...`)
