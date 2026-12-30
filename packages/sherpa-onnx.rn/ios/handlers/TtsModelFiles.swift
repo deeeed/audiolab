@@ -58,13 +58,17 @@ struct TtsModelFiles {
 
     /// Paths of text rules: like optionalList, but a file can also be in modelDir or have an
     /// absolute path. The engine crashes on a file that is not an FST and ignores one that is
-    /// not a FAR, so a file must start with one of `formats`.
+    /// not a FAR, so a file must start with one of `formats`. It runs a path that ends in | as a
+    /// command and reads one that ends in :1 from that byte, so both are refused.
     func rules(_ key: String, formats: Set<UInt32>) throws -> String {
         guard let names = Self.name(config, key) else { return "" }
         return try names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             .map { name in
                 var path = name.hasPrefix("/") ? name : "\(modelDir)/\(name)"
                 if !FileManager.default.fileExists(atPath: path) { path = try existing(key, name) }
+                if path.range(of: "\\||:[0-9]+$", options: .regularExpression) != nil {
+                    throw TtsConfigError("\(key) '\(name)' has a name the engine cannot open")
+                }
                 let file = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
                 defer { try? file.close() }
                 let start = [UInt8](try file.read(upToCount: 4) ?? Data())

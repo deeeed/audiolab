@@ -170,6 +170,34 @@
           "keywords"
         ],
         "intent": "Both are also found when one call holds the audio after the keyword. Version 3.1.0 finds none.",
+        "next": "kws-before-reset"
+      },
+      "kws-before-reset": {
+        "action": "assert_output",
+        "source": "kws-large-wait",
+        "assert": {
+          "path": "$.result.beforeReset",
+          "operator": "eq",
+          "value": "LOVELY CHILD"
+        },
+        "proves": [
+          "keywords"
+        ],
+        "intent": "The same audio again: the call stops at the first keyword.",
+        "next": "kws-after-reset"
+      },
+      "kws-after-reset": {
+        "action": "assert_output",
+        "source": "kws-large-wait",
+        "assert": {
+          "path": "$.result.afterReset",
+          "operator": "eq",
+          "value": ""
+        },
+        "proves": [
+          "keywords"
+        ],
+        "intent": "After a reset the second keyword of the old audio is gone.",
         "next": "digits-start"
       },
       "digits-start": {

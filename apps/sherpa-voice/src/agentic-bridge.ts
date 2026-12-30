@@ -2988,6 +2988,17 @@ if (__DEV__) {
                     }
                     timing.feedMs = Date.now() - t3
 
+                    // A reset after the first keyword drops the audio behind it.
+                    const beforeReset = await KWS.acceptWaveform(
+                        DEFAULT_LIVE_SAMPLE_RATE,
+                        samples
+                    )
+                    await KWS.resetStream()
+                    const afterReset = await KWS.acceptWaveform(
+                        DEFAULT_LIVE_SAMPLE_RATE,
+                        []
+                    )
+
                     // Step 4: Release
                     const t4 = Date.now()
                     await KWS.release()
@@ -3001,6 +3012,8 @@ if (__DEV__) {
                             numSamples,
                             totalChunks,
                             detectedKeywords,
+                            beforeReset: beforeReset.keyword,
+                            afterReset: afterReset.keyword,
                             timing,
                             wavPath,
                             modelSubDir,

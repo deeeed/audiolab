@@ -240,7 +240,10 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
                     throw Exception("KWS is not initialized")
                 }
 
-                spotter!!.reset(stream!!)
+                // A new stream: the old one can hold audio after a keyword that is not decoded yet.
+                val old = stream!!
+                stream = spotter!!.createStream()
+                old.release()
 
                 val resultMap = Arguments.createMap()
                 resultMap.putBoolean("success", true)

@@ -190,7 +190,12 @@ import CSherpaOnnx
             return ["success": false, "error": "KWS not initialized"]
         }
 
-        SherpaOnnxResetKeywordStream(spotterPtr, streamPtr)
+        // A new stream: the old one can hold audio after a keyword that is not decoded yet.
+        guard let newStream = SherpaOnnxCreateKeywordStream(spotterPtr) else {
+            return ["success": false, "error": "Failed to create KWS stream"]
+        }
+        SherpaOnnxDestroyOnlineStream(streamPtr)
+        stream = newStream
         return ["success": true]
     }
 

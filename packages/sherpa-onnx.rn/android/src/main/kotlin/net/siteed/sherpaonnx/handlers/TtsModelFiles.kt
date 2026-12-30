@@ -50,13 +50,15 @@ internal class TtsModelFiles(
     /**
      * Paths of text rules: like [optionalList] with every file required, but a file can also be
      * in modelDir or have an absolute path. The engine crashes on a file that is not an FST and
-     * ignores one that is not a FAR, so a file must start with one of [formats].
+     * ignores one that is not a FAR, so a file must start with one of [formats]. It runs a path
+     * that ends in | as a command and reads one that ends in :1 from that byte, so both are refused.
      */
     fun rules(key: String, formats: Set<Int>): String {
         if (!has(key)) return ""
         return nameOf(key)!!.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",") { name ->
             val file = if (name.startsWith("/")) File(name) else File(modelDir, name)
             val path = if (file.exists()) file.absolutePath else existing(key, name)
+            if (Regex("\\||:\\d+$").containsMatchIn(path)) throw Exception("$key '$name' has a name the engine cannot open")
             val start = ByteArray(4)
             File(path).inputStream().use { it.read(start) }
             if (ByteBuffer.wrap(start).order(ByteOrder.LITTLE_ENDIAN).int !in formats) {

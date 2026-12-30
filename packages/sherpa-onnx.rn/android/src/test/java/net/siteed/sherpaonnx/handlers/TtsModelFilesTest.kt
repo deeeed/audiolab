@@ -98,6 +98,11 @@ class TtsModelFilesTest {
             val error = assertThrows(Exception::class.java) { rules(name, formats) }
             assertEquals("ruleFile '$name' is not a rule file the engine can read", error.message)
         }
+        for (name in listOf("echo hi |", "number.fst:12")) {
+            rule(name)
+            val error = assertThrows(Exception::class.java) { rules(name, setOf(TtsModelFiles.FST)) }
+            assertEquals("ruleFile '$name' has a name the engine cannot open", error.message)
+        }
     }
 
     @Test fun keepsACommaInASingleFileName() {
