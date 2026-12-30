@@ -138,7 +138,12 @@ def main() -> int:
             started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
             deadline = time.monotonic() + 60 * args.timeout_min
             print(f"{engine}: started", flush=True)
-            phone.start(engine, f"{args.scheme}://stt-benchmark?autorun=1&clips={args.clips}&live=1&cooldown={args.cooldown}&engines={engine}")
+            for _ in range(3):  # iOS sometimes refuses a launch right after the last app ended
+                time.sleep(5)
+                phone.start(engine, f"{args.scheme}://stt-benchmark?autorun=1&clips={args.clips}&live=1&cooldown={args.cooldown}&engines={engine}")
+                time.sleep(5)
+                if phone.running():
+                    break
             while not finished(receipt, started):
                 if not phone.running() or time.monotonic() > deadline:
                     print(f"{engine}: no receipt", file=sys.stderr, flush=True)
