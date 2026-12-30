@@ -13,6 +13,8 @@ describe('toEngineAsrConfig', () => {
     );
     expect(decodingMethod).toBe('modified_beam_search');
     expect(toEngineAsrConfig(config({})).decodingMethod).toBeUndefined();
+    const empty = { decodingMethod: '' } as unknown as Partial<AsrModelConfig>;
+    expect(toEngineAsrConfig(config(empty)).decodingMethod).toBeUndefined();
   });
 
   it('refuses what would end the app', () => {

@@ -8,7 +8,7 @@ const check = (keywords: string) => () =>
 // The same cases as KeywordsFileTest.kt.
 describe('checkKeywords', () => {
   it('accepts what the engine accepts', () => {
-    expect(check('▁HE Y :1.5 #0.35 @HEY\r\n\n  Y\t▁HE :-.5 #1e-2x\n:x @\n')).not.toThrow();
+    expect(check('▁HE Y :1.5 #0.35 @HEY\r\n\n  Y\t▁HE :-.5 #1e-2x\n:x @\nY :0e-99 #inf\n')).not.toThrow();
     expect(check('')).not.toThrow();
   });
 
@@ -24,5 +24,8 @@ describe('checkKeywords', () => {
   it('names a score or threshold that is not a number', () => {
     expect(check('▁HE : 1.5')).toThrow("has ':', which needs a number after ':'");
     expect(check('▁HE #high')).toThrow("has '#high', which needs a number after '#'");
+    for (const number of [':1e999', ':-1e999', ':1e-999', '#4e38']) {
+      expect(check(`Y ${number}`)).toThrow(`has '${number}', which needs a number`);
+    }
   });
 });

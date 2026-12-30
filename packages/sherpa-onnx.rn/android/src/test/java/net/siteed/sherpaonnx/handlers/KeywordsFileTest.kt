@@ -19,7 +19,7 @@ class KeywordsFileTest {
     private fun errorOf(keywords: String) = assertThrows(Exception::class.java) { check(keywords) }.message
 
     @Test fun `accepts what the engine accepts`() {
-        check("▁HE Y :1.5 #0.35 @HEY\r\n\n  Y\t▁HE :-.5 #1e-2x\n:x @\n")
+        check("▁HE Y :1.5 #0.35 @HEY\r\n\n  Y\t▁HE :-.5 #1e-2x\n:x @\nY :0e-99 #inf\n")
         check("")
     }
 
@@ -34,5 +34,8 @@ class KeywordsFileTest {
     @Test fun `names a score or threshold that is not a number`() {
         assertEquals("Line 1 of keywords.txt has ':', which needs a number after ':': ▁HE : 1.5", errorOf("▁HE : 1.5"))
         assertEquals("Line 1 of keywords.txt has '#high', which needs a number after '#': ▁HE #high", errorOf("▁HE #high"))
+        for (number in listOf(":1e999", ":-1e999", ":1e-999", "#4e38")) {
+            assertEquals("Line 1 of keywords.txt has '$number', which needs a number after '${number[0]}': Y $number", errorOf("Y $number"))
+        }
     }
 }

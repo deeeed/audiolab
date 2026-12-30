@@ -108,7 +108,8 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
         this.speakerIdStreamRate = checkStreamRate(
           this.speakerIdStream ? this.speakerIdStreamRate : null,
           sampleRate,
-          samples.length
+          samples.length,
+          null
         );
       } catch (error) {
         return {

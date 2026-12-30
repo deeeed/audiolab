@@ -647,7 +647,8 @@ export interface AsrModelConfig {
   /**
    * Spoken/source language hint for multilingual offline models such as Whisper
    * and SenseVoice. Without it the model detects the language when it can.
-   * Cohere Transcribe needs one.
+   * Cohere Transcribe needs one. For Whisper, 'yue' needs a large-v3 model or one
+   * made from it: the engine ends the app when an older model gets it.
    */
   language?: string;
 

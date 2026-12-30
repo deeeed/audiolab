@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web: `transcribe()` with `wordTimestamps` and `webDecoderUrl` works on audio over 9 seconds while something listens for events. Before, a failed draft failed the whole call.
 - Web: chunks of 8 seconds and more no longer fail with `Maximum call stack size exceeded`.
 - Web: `release()` during `transcribe()` with `wordTimestamps` no longer leaves a worker and a model behind.
+- iOS and Android: `release()` during `transcribe()` rejects with `MOONSHINE_TRANSCRIPTION_CANCELLED`. Before, the next chunk used the freed model.
+- Web: an error in a pass with `wordTimestamps` has the code `MOONSHINE_TRANSCRIBE_ERROR`.
 - Web: `release()` during `transcribe()` rejects with `MOONSHINE_TRANSCRIPTION_CANCELLED`. Before, the error said that the transcriber does not exist.
 - Web: times restart at 0 with every `start()`, as on Android and iOS. Before, they continued from the previous session, whose last 100 ms were also added to the new one.
 - Web: `transcribe()` joins lines with a space, as on Android and iOS. Before, it used a line break.

@@ -1252,6 +1252,18 @@ export class MoonshineService {
     throw createMoonshineCancelledError(job.transcriberId);
   }
 
+  /** Gives an error the code that native uses. A release makes any later step fail. */
+  private offlineTranscriptionError(
+    job: WebOfflineTranscriptionJob,
+    error: unknown
+  ): unknown {
+    this.throwIfOfflineTranscriptionCancelled(job);
+    if (error instanceof Error && !('code' in error)) {
+      return Object.assign(error, { code: 'MOONSHINE_TRANSCRIBE_ERROR' });
+    }
+    return error;
+  }
+
   private async transcribeViaTemporaryStream(
     transcriberId: string,
     sampleRate: number,
@@ -1278,6 +1290,8 @@ export class MoonshineService {
       await this.removeStreamForTranscriber(transcriberId, streamId);
       throw error;
     }
+    // A release before this point found no job to cancel.
+    if (this.transcribers.get(transcriberId) !== state) job.cancelled = true;
     const totalSampleCount = samples.length;
     let lastProgressEmitMs = -1;
     if (progressSettings.enabled) {
@@ -1363,6 +1377,8 @@ export class MoonshineService {
       await this.stopStreamForTranscriber(transcriberId, streamId);
       this.throwIfOfflineTranscriptionCancelled(job);
       if (failure) throw failure;
+    } catch (error) {
+      throw this.offlineTranscriptionError(job, error);
     } finally {
       this.clearOfflineTranscription(state, job);
       removeListener();
@@ -1688,6 +1704,8 @@ export class MoonshineService {
       }
 
       return result;
+    } catch (error) {
+      throw this.offlineTranscriptionError(job, error);
     } finally {
       this.clearOfflineTranscription(state, job);
     }

@@ -99,6 +99,10 @@ object ArchiveUtils {
 
                             entry = tarInputStream.nextTarEntry
                         }
+                        // A header that is not whole looks like the end of the archive.
+                        if (tarInputStream.bytesRead % 512 != 0L) {
+                            throw IOException("The archive is cut off")
+                        }
                     }
                 }
             }

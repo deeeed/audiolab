@@ -1178,6 +1178,8 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
 
   private fun releaseTranscriberInternal(transcriberId: String): Boolean {
     val state = transcriberStates.remove(transcriberId) ?: return false
+    // Its next chunk is already queued and must not use the freed handles.
+    state.activeOfflineJob?.cancelRequested = true
     state.activeStreamHandles.toList().forEach { streamHandle ->
       try {
         MoonshineDirectJni.freeStream(state.handle, streamHandle)
@@ -1243,6 +1245,9 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
 
   private fun cleanupOfflineTemporaryStream(state: TranscriberState, streamHandle: Int) {
     clearOfflineTranscription(state, streamHandle)
+    releaseStreamState(state, streamHandle)
+    // Releasing the transcriber has freed the stream already.
+    if (!state.activeStreamHandles.remove(streamHandle)) return
     try {
       MoonshineDirectJni.stopStream(state.handle, streamHandle)
     } catch (_: Throwable) {
@@ -1251,8 +1256,6 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
       MoonshineDirectJni.freeStream(state.handle, streamHandle)
     } catch (_: Throwable) {
     }
-    state.activeStreamHandles.remove(streamHandle)
-    releaseStreamState(state, streamHandle)
   }
 
   private fun requireArray(config: ReadableMap, key: String): ReadableArray {

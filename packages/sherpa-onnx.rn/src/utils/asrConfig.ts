@@ -26,7 +26,8 @@ const COHERE_LANGUAGES: ReadonlySet<string> = new Set(
  */
 export function toEngineAsrConfig(config: AsrModelConfig): AsrModelConfig {
   const { modelType } = config;
-  let decodingMethod: string | undefined = config.decodingMethod;
+  let decodingMethod: string | undefined =
+    config.decodingMethod || undefined;
   if (decodingMethod && decodingMethod !== 'greedy_search') {
     if (
       decodingMethod !== 'beam_search' &&

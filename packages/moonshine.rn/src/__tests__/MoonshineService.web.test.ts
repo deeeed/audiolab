@@ -297,6 +297,35 @@ describe('MoonshineService on web', () => {
     });
   });
 
+  it.each([false, true])(
+    'rejects with the cancelled code when released right after transcribe() (word timestamps: %s)',
+    async (wordTimestamps) => {
+      const transcriber = await createTranscriber(service, {
+        options: { wordTimestamps },
+      });
+      const result = transcriber.transcribe({
+        input: speech(1),
+        sampleRate: 16000,
+      });
+      result.catch(() => undefined);
+      await transcriber.release();
+      await expect(result).rejects.toMatchObject({
+        code: 'MOONSHINE_TRANSCRIPTION_CANCELLED',
+      });
+    }
+  );
+
+  it('rejects with a code when the pass with word timestamps fails', async () => {
+    const transcriber = await createTranscriber(service, {
+      options: { wordTimestamps: true },
+    });
+    FakeWorker.runError = 'out of memory';
+    await expect(
+      transcriber.transcribe({ input: speech(1), sampleRate: 16000 })
+    ).rejects.toMatchObject({ code: 'MOONSHINE_TRANSCRIBE_ERROR' });
+    await transcriber.release();
+  });
+
   it('starts every live session at 0', async () => {
     const transcriber = await createTranscriber(service);
     const starts: Array<number | undefined> = [];

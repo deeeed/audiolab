@@ -320,6 +320,7 @@
     const size_t length = tarData.length;
     size_t position = 0;
     NSString *pendingLongName = nil; // GNU @LongLink support
+    BOOL hasEnd = NO;
 
     while (position + blockSize <= length) {
         const char *header = (const char *)bytes + position;
@@ -334,6 +335,7 @@
         }
 
         if (isEmptyBlock) {
+            hasEnd = YES;
             position += blockSize;
             continue;
         }
@@ -446,6 +448,9 @@
         }
     }
     
+    if (!hasEnd && position < length) {
+        return @"it is cut off";
+    }
     return extractedFiles.count > 0 ? nil : @"it has no files";
 }
 

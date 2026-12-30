@@ -347,9 +347,9 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
         const rawType = config.modelType || 'transducer';
         loadDir = `${modelDir}-${++loadCount}`;
 
-        // Offline if type is offline-only or user explicitly set streaming: false
+        // Offline unless asked otherwise, as on iOS and Android.
         const useOffline =
-          OFFLINE_ONLY_TYPES.has(rawType) || config.streaming === false;
+          OFFLINE_ONLY_TYPES.has(rawType) || !config.streaming;
 
         if (useOffline) {
           return await this._initOfflineAsr(config, checkCurrent, {

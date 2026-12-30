@@ -12,9 +12,9 @@ class OnnxFileTest {
 
     private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
 
-    /** ir_version 8, a graph of 300 bytes, and one field each of 8 and 4 bytes. */
+    /** ir_version 8, a graph of 300 bytes, an opset, and one field each of 8 and 4 bytes. */
     private val model = bytes(0x08, 8, 0x3a, 0xac, 0x02) + ByteArray(300) +
-        bytes(0x09) + ByteArray(8) + bytes(0x15) + ByteArray(4)
+        bytes(0x42, 2, 0x10, 17) + bytes(0x09) + ByteArray(8) + bytes(0x15) + ByteArray(4)
 
     private fun errorOf(content: ByteArray, name: String = "model.onnx"): String {
         val path = File(folder.root, name).apply { writeBytes(content) }.absolutePath
@@ -30,9 +30,9 @@ class OnnxFileTest {
         assertEquals("Model file is empty: model.onnx", errorOf(ByteArray(0)))
     }
 
-    @Test fun `rejects a model that is cut off anywhere inside a field`() {
-        // 2, 305 and 314 are the ends of fields, where the outer level looks whole.
-        for (size in (1 until model.size).filter { it !in listOf(2, 305, 314) }) {
+    @Test fun `rejects a model that is cut off inside a field or before the opset`() {
+        // 309 and 318 are the ends of later fields, where the outer level looks whole.
+        for (size in (1 until model.size).filter { it !in listOf(309, 318) }) {
             assertEquals("size $size", "Model file is cut off or is not an ONNX model: model.onnx", errorOf(model.copyOf(size)))
         }
     }

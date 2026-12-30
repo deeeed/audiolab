@@ -54,7 +54,10 @@ class MoonshineOptionPolicyTest {
       "file:///data/100%" to "/data/100%",
       "file:///data/100%25" to "/data/100%",
       "file:///data/50%zz%2" to "/data/50%zz%2",
-      "file:///data/%FF" to "/data/%FF"
+      "file:///data/%FF" to "/data/%FF",
+      "file:///data/model?rev=2#part" to "/data/model",
+      "file:///data/a%23b%3Fc" to "/data/a#b?c",
+      "/data/a#b?c" to "/data/a#b?c"
     )
     paths.forEach { (value, path) -> assertEquals(path, MoonshineOptionPolicy.localPath(value)) }
   }

@@ -9,6 +9,9 @@ import java.io.RandomAccessFile
  * damaged part inside one of them is not found.
  */
 internal object OnnxFile {
+    private const val GRAPH = 7L
+    private const val OPSET_IMPORT = 8L
+
     fun check(path: String) {
         val file = File(path)
         // ONNX Runtime also reads its own format, which is not protobuf.
@@ -16,28 +19,33 @@ internal object OnnxFile {
         RandomAccessFile(file, "r").use { opened ->
             val size = opened.length()
             if (size == 0L) throw Exception("Model file is empty: $path")
-            while (opened.filePointer < size) {
-                if (!skipField(opened, size)) {
-                    throw Exception("Model file is cut off or is not an ONNX model: $path")
-                }
+            val fields = mutableSetOf<Long>()
+            var whole = true
+            while (whole && opened.filePointer < size) {
+                val field = skipField(opened, size)
+                if (field == null) whole = false else fields.add(field)
+            }
+            // A file can also end between two fields. Every model has these.
+            if (!whole || GRAPH !in fields || OPSET_IMPORT !in fields) {
+                throw Exception("Model file is cut off or is not an ONNX model: $path")
             }
         }
     }
 
-    /** Whether a whole field is there. */
-    private fun skipField(file: RandomAccessFile, size: Long): Boolean {
-        val tag = varint(file) ?: return false
-        if (tag ushr 3 == 0L) return false
+    /** The number of the field, or null when it is not whole. */
+    private fun skipField(file: RandomAccessFile, size: Long): Long? {
+        val tag = varint(file) ?: return null
+        if (tag ushr 3 == 0L) return null
         val length = when ((tag and 7).toInt()) {
-            0 -> if (varint(file) == null) return false else 0L
+            0 -> if (varint(file) == null) return null else 0L
             1 -> 8L
-            2 -> varint(file) ?: return false
+            2 -> varint(file) ?: return null
             5 -> 4L
-            else -> return false
+            else -> return null
         }
-        if (length < 0 || length > size - file.filePointer) return false
+        if (length < 0 || length > size - file.filePointer) return null
         file.seek(file.filePointer + length)
-        return true
+        return tag ushr 3
     }
 
     /** Null when the file ends inside the number or the number is too long. */

@@ -17,6 +17,13 @@ class StreamRateTest {
         assertNull(stream.error(48000, 10))
     }
 
+    @Test fun `a stream keeps its first rate when the rate of the model is not known`() {
+        val stream = StreamRate(modelRate = null)
+        assertNull(stream.error(16000, 10))
+        assertEquals("The sample rate changed from 16000 to 8000 Hz. Reset the stream first.", stream.error(8000, 10))
+        assertNull(stream.error(16000, 10))
+    }
+
     @Test fun `empty audio does not bind or break a stream`() {
         val stream = StreamRate()
         assertNull(stream.error(44100, 0))

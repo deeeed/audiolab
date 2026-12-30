@@ -89,12 +89,14 @@ export function checkModelFiles(
 /**
  * Throws when a stream gets audio at another rate than before. The engine
  * stops the whole WASM module on it. Returns the rate the stream is bound to,
- * which is null until it gets audio that is not at the 16000 Hz of the models.
+ * which is null until it gets audio that is not at the rate of the model.
+ * Pass null as modelRate when that rate is not known.
  */
 export function checkStreamRate(
   streamRate: number | null,
   sampleRate: number,
-  sampleCount: number
+  sampleCount: number,
+  modelRate: number | null = 16000
 ): number | null {
   if (sampleCount === 0) return streamRate;
   if (streamRate !== null && streamRate !== sampleRate) {
@@ -102,5 +104,5 @@ export function checkStreamRate(
       `The sample rate changed from ${streamRate} to ${sampleRate} Hz. Reset the stream first.`
     );
   }
-  return sampleRate === 16000 ? streamRate : sampleRate;
+  return sampleRate === modelRate ? streamRate : sampleRate;
 }

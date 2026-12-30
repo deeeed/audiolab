@@ -14,9 +14,7 @@ enum KeywordsFile {
                 let problem: String
                 if word.first != UInt8(ascii: ":") && word.first != UInt8(ascii: "#") {
                     problem = "which is not in \((tokens as NSString).lastPathComponent)"
-                } else if text(word.dropFirst()).range(
-                    // The number a word starts with is enough for the engine.
-                    of: "^[+-]?([0-9]|\\.[0-9]|inf|nan)", options: [.regularExpression, .caseInsensitive]) == nil {
+                } else if !startsWithFloat(text(word.dropFirst())) {
                     problem = "which needs a number after '\(text(word.prefix(1)))'"
                 } else {
                     continue
@@ -26,6 +24,20 @@ enum KeywordsFile {
             }
         }
         return nil
+    }
+
+    /// The number a word starts with is enough for the engine. It also ends the app on a number that
+    /// does not fit in a 32-bit float.
+    private static func startsWithFloat(_ text: String) -> Bool {
+        let options: String.CompareOptions = [.regularExpression, .caseInsensitive]
+        guard let found = text.range(
+            of: "^[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)(e[+-]?[0-9]+)?", options: options) else {
+            return text.range(of: "^[+-]?(inf|nan)", options: options) != nil
+        }
+        let number = text[found].lowercased()
+        let value = abs(strtof(number, nil))
+        if value >= Float.leastNormalMagnitude { return value.isFinite }
+        return !number.prefix { $0 != "e" }.contains { ("1"..."9").contains($0) }
     }
 
     /// The words of each line, split at the whitespace the engine splits at.

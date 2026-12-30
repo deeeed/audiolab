@@ -25,7 +25,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
     private var speakerExtractor: SpeakerEmbeddingExtractor? = null
     private var speakerManager: SpeakerEmbeddingManager? = null
     private var stream: OnlineStream? = null
-    private var streamRate = StreamRate()
+    private var streamRate = StreamRate(modelRate = null)
 
     companion object {
         private const val TAG = "SherpaOnnxSpeakerId"
@@ -81,7 +81,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
 
                 // Create initial stream and initialize manager
                 stream = speakerExtractor?.createStream()
-                streamRate = StreamRate()
+                streamRate = StreamRate(modelRate = null)
 
                 // Check stream creation
                 if (stream == null) {
@@ -664,7 +664,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
         try {
             stream?.release()
             stream = speakerExtractor?.createStream()
-            streamRate = StreamRate()
+            streamRate = StreamRate(modelRate = null)
         } catch (e: Exception) {
             Log.e(TAG, "Error resetting speaker ID stream: ${e.message}")
             stream = null

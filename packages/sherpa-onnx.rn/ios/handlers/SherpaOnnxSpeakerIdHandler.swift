@@ -10,7 +10,7 @@ import CSherpaOnnx
     private var extractor: OpaquePointer?  // const SherpaOnnxSpeakerEmbeddingExtractor *
     private var manager: OpaquePointer?    // const SherpaOnnxSpeakerEmbeddingManager *
     private var stream: OpaquePointer?     // const SherpaOnnxOnlineStream *
-    private var streamRate = StreamRate()
+    private var streamRate = StreamRate(modelRate: nil)
     private var embeddingDim: Int = 0
     private var expectedSampleRate: Int = 16_000
 
@@ -80,7 +80,7 @@ import CSherpaOnnx
         let streamPtr = SherpaOnnxSpeakerEmbeddingExtractorCreateStream(extractor)
         if streamPtr != nil {
             stream = streamPtr
-            streamRate = StreamRate()
+            streamRate = StreamRate(modelRate: nil)
         }
 
         NSLog("%@ Speaker ID initialized, embeddingDim=%d", SherpaOnnxSpeakerIdHandler.TAG, embeddingDim)
@@ -565,7 +565,7 @@ import CSherpaOnnx
         let newStream = SherpaOnnxSpeakerEmbeddingExtractorCreateStream(extractorPtr)
         if newStream != nil {
             stream = newStream
-            streamRate = StreamRate()
+            streamRate = StreamRate(modelRate: nil)
         }
     }
 

@@ -9,13 +9,13 @@ import java.nio.charset.CharacterCodingException
 internal object MoonshineOptionPolicy {
   private val SPEAKER_MODEL_FILES = listOf("segmentation.ort", "embedding.ort")
 
-  /** The path a `file:` URI names. Other paths stay as they are. */
+  /** The path a `file:` URI names, without a query or fragment. Other paths stay as they are. */
   fun localPath(rawPath: String): String {
     val trimmed = rawPath.trim()
     if (!trimmed.startsWith("file:", ignoreCase = true)) {
       return trimmed
     }
-    var path = trimmed.substring("file:".length)
+    var path = trimmed.substring("file:".length).takeWhile { it != '?' && it != '#' }
     if (path.startsWith("//")) {
       path = path.substring(2)
       if (path.startsWith("localhost/", ignoreCase = true)) {

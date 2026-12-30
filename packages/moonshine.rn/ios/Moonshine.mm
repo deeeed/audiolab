@@ -116,7 +116,7 @@ NSString *PercentDecodedString(NSString *value) {
                                 encoding:NSUTF8StringEncoding] ?: value;
 }
 
-// The path a `file:` URI names, as in MoonshineOptionPolicy.kt. Other paths stay as they are.
+// The path a `file:` URI names, without a query or fragment, as in MoonshineOptionPolicy.kt. Other paths stay as they are.
 NSString *ResolvedLocalPathString(NSString *value) {
   if (value == nil) {
     return nil;
@@ -126,6 +126,10 @@ NSString *ResolvedLocalPathString(NSString *value) {
     return trimmed;
   }
   NSString *path = [trimmed substringFromIndex:@"file:".length];
+  const NSRange suffix = [path rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
+  if (suffix.location != NSNotFound) {
+    path = [path substringToIndex:suffix.location];
+  }
   if ([path hasPrefix:@"//"]) {
     path = [path substringFromIndex:2];
     if ([path.lowercaseString hasPrefix:@"localhost/"]) {
@@ -1517,6 +1521,8 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     return NO;
   }
   [self.transcriberStates removeObjectForKey:transcriberId];
+  // Its next chunk is already queued and must not use the freed handles.
+  [self requestOfflineTranscriptionCancellationForState:state];
 
   for (NSNumber *streamHandle in state.activeStreamHandles.allObjects) {
     @try {
@@ -1661,6 +1667,12 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
 - (void)cleanupOfflineTemporaryStreamForState:(MoonshineTranscriberState *)state
                                  streamHandle:(int32_t)streamHandle {
   [self clearOfflineTranscriptionForState:state streamHandle:streamHandle];
+  [state.streamStates removeObjectForKey:@(streamHandle)];
+  // Releasing the transcriber has freed the stream already.
+  if (![state.activeStreamHandles containsObject:@(streamHandle)]) {
+    return;
+  }
+  [state.activeStreamHandles removeObject:@(streamHandle)];
   @try {
     moonshine_stop_stream(state.handle, streamHandle);
   } @catch (...) {
@@ -1669,8 +1681,6 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     moonshine_free_stream(state.handle, streamHandle);
   } @catch (...) {
   }
-  [state.activeStreamHandles removeObject:@(streamHandle)];
-  [state.streamStates removeObjectForKey:@(streamHandle)];
 }
 
 - (void)transcribeFromSamplesInternalForTranscriber:(NSString *)transcriberId
