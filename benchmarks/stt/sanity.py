@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import scoring
+
 # Percentage points between our WER and the published one. 200 clips instead of all 2,620 move the
 # WER by about 0.6 points, and text normalizers differ a little.
 MAX_WER_DEVIATION = 1.5
@@ -16,9 +18,14 @@ def check(name: str, passed: bool, detail: str) -> dict[str, Any]:
     return {"check": name, "passed": bool(passed), "detail": detail}
 
 
+def empty_clips(clips: list[dict[str, Any]]) -> list[str]:
+    """Clips without a word after normalizing, as scoring.py counts them: "[noise]" and "..." are empty too."""
+    return [clip["id"] for clip in clips if scoring.is_empty(scoring.normalize(clip["text"]))]
+
+
 def accuracy_checks(mode: str, receipt: dict[str, Any], known_empty: set[str]) -> list[dict[str, Any]]:
     scores, reference = receipt["scores"][mode], receipt["reference"]
-    empty = [clip["id"] for clip in receipt[mode]["clips"] if not clip["text"].strip()]
+    empty = empty_clips(receipt[mode]["clips"])
     prefixes = scores["leading_insertions"]
     worst = max(prefixes, key=prefixes.get, default=None)
     total = sum(prefixes.values())

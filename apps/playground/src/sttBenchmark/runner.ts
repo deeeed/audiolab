@@ -7,6 +7,7 @@ import tinyAsrPackage from '../../../../packages/tinyasr.rn/package.json'
 import { BenchMetrics } from '../../modules/bench-metrics/src'
 import whisperVersion from '../../node_modules/whisper.rn/src/version.json'
 import whisperPackage from '../../node_modules/whisper.rn/package.json'
+import { cooldown, START_SIGNAL, stopIfAborted } from './cooldown'
 import { loadEngine, type FileResult, type LiveResult, type LoadedEngine } from './engines'
 import { downloadModel, prepareClip, type PreparedClip } from './files'
 import { countWordErrors, MANIFEST, MANIFEST_SHA256, pickClips, type SttClip, type SttEngineInfo } from './suite'
@@ -165,18 +166,6 @@ async function withPeak<T>(run: () => Promise<T>): Promise<{ value: T; peakMib: 
     return { value, peakMib: peak === undefined ? null : round(peak / MIB) }
 }
 
-function stopIfAborted(signal: AbortSignal): void {
-    if (signal.aborted) throw new Error('Cancelled')
-}
-
-async function cooldown(seconds: number, options: RunOptions): Promise<void> {
-    for (let left = seconds; left > 0; left -= 1) {
-        stopIfAborted(options.signal)
-        options.onStatus(`Cooling down, ${left} s left`)
-        await new Promise((resolve) => setTimeout(resolve, 1000))
-    }
-}
-
 export function speedOf(rows: ClipRow[]): number {
     const seconds = new Map(MANIFEST.clips.map((clip) => [clip.id, clip.duration_s]))
     const audio = rows.reduce((sum, row) => sum + (seconds.get(row.id) ?? 0), 0)
@@ -214,7 +203,7 @@ async function runClips(
 async function runEngine(engine: SttEngineInfo, clips: SttClip[], options: RunOptions): Promise<RawReceipt> {
     if (Platform.OS !== 'web') await downloadModel(engine, options.onStatus)
     stopIfAborted(options.signal)
-    await cooldown(options.cooldownS, options)
+    await cooldown(options.cooldownS, options, () => console.log(START_SIGNAL, engine.id))
 
     const before = await read()
     const liveIds = new Set(MANIFEST.live_clip_ids)

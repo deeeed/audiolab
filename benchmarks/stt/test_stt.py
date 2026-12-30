@@ -135,6 +135,26 @@ class Gate(unittest.TestCase):
         other["engine"] |= {"id": "whisper-base.en", "options": None}
         self.assertIn(empty, failed(receipts.score_raw(other)))
 
+    def test_text_without_words_counts_as_empty(self) -> None:
+        check = "no unexpected empty transcripts"
+        squeak = "672-122797-0049"
+        for text in ("", "[noise]", "(silence)", "...", " ?! "):
+            with self.subTest(text):
+                raw = raw_receipt(wrong_words(0.04))
+                clip = next(c for c in raw["file"]["clips"] if c["id"] == squeak)
+                clip["text"] = text
+                receipt = receipts.score_raw(raw)
+                self.assertEqual(receipt["scores"]["file"]["empty_clips"], 1)
+                self.assertEqual(failed(receipt), [f"file: {check}"])
+                raw["engine"] |= {"id": "moonshine-small-streaming-en-whole", "options": {"vad_threshold": 0, "vad_max_segment_s": 60}}
+                receipt = receipts.score_raw(raw)
+                self.assertNotIn(f"file: {check}", failed(receipt))
+                self.assertIn(f"1 empty: {squeak}", [c["detail"] for c in receipt["gate"]["checks"]])
+                # The exception is for whole files only.
+                raw["live"] = {"clips": [dict(c) for c in raw["file"]["clips"] if c["id"] in set(MANIFEST["live_clip_ids"])]}
+                raw["live"]["clips"][0]["text"] = text
+                self.assertIn(f"live: {check}", failed(receipts.score_raw(raw)))
+
     def test_yeah_in_live_mode_fails(self) -> None:
         raw = raw_receipt(wrong_words(0.04))
         live = set(MANIFEST["live_clip_ids"])

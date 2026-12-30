@@ -16,6 +16,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
+import { measureOthers, startedEngine } from './web_sampling.mjs'
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const WebSocket = createRequire(path.join(here, '../../package.json'))('ws')
 const { values: args } = parseArgs({
@@ -76,6 +78,8 @@ function cpuSeconds() {
 const profile = mkdtempSync(path.join(os.tmpdir(), 'stt-bench-chrome-'))
 let chrome
 const received = new Set()
+const measuring = new Map()
+let wake = () => {}
 try {
     let announce
     const collectorUrl = new Promise((resolve, reject) => {
@@ -86,7 +90,10 @@ try {
         for (const line of text.trim().split('\n')) {
             console.log(line)
             if (line.startsWith('http://')) announce(line.trim())
-            if (line.startsWith('received ')) received.add(line.slice(9).trim())
+            if (line.startsWith('received ')) {
+                received.add(line.slice(9).trim())
+                wake()
+            }
         }
     })
     const collect = await collectorUrl
@@ -114,6 +121,11 @@ try {
     socket.on('message', (data) => {
         const message = JSON.parse(data)
         waiting.get(message.id)?.(message.result)
+        const started = startedEngine(message)
+        if (started) {
+            measuring.set(started, measureOthers(cpuSeconds))
+            console.log(`${started}: cooldown over, measuring other programs`)
+        }
         if (message.method === 'Runtime.exceptionThrown') console.error('page exception:', message.params.exceptionDetails.exception?.description?.slice(0, 400))
         if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') console.error('page error:', message.params.args.map((arg) => arg.value ?? arg.description).join(' ').slice(0, 400))
     })
@@ -126,17 +138,23 @@ try {
         console.log(`${id}: load ${loads.get(id)}`)
         const query = new URLSearchParams({ autorun: '1', engines: id, clips: args.clips, live: '1', cooldown: args.cooldown, clipsUrl: `${collect}/clips`, collect })
         await send('Page.navigate', { url: `http://127.0.0.1:${site.address().port}${args['base-path']}/stt-benchmark?${query}` })
-        await new Promise((resolve) => setTimeout(resolve, 2000)) // the new page may get a new process
-        const [before, startedAt] = [cpuSeconds(), Date.now()]
         const deadline = Date.now() + Number(args['timeout-min']) * 60_000
         while (!received.has(id)) {
-            await new Promise((resolve) => setTimeout(resolve, 5000))
-            const now = cpuSeconds()
-            others.set(id, Number(Math.max(0, (now.all - before.all - (now.own - before.own)) / ((Date.now() - startedAt) / 1000)).toFixed(2)))
+            await new Promise((resolve) => {
+                const timer = setTimeout(resolve, 5000)
+                wake = () => {
+                    clearTimeout(timer)
+                    resolve()
+                }
+            })
+            if (received.has(id)) break
             const page = await text()
             if (/Benchmark failed/.test(page) || Date.now() > deadline) throw new Error(`The run stopped:\n${page.slice(0, 1500)}`)
             if (!received.has(id) && /Export JSON/.test(page) && !/Cancel/.test(page)) throw new Error(`${id} failed:\n${page.slice(0, 2500)}`)
         }
+        if (!measuring.has(id)) throw new Error(`${id} never said that its cooldown was over. Rebuild --dist from this commit.`)
+        others.set(id, measuring.get(id)())
+        console.log(`${id}: other programs used ${others.get(id)} cores`)
     }
     socket.close()
 

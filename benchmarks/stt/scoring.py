@@ -29,6 +29,11 @@ def percent(value: float) -> float:
     return round(100 * value, 3)
 
 
+def is_empty(normalized: str) -> bool:
+    """No word is left. The normalizer turns "[noise]" into "" but "..." into "."."""
+    return not any(char.isalnum() for char in normalized)
+
+
 def leading_insertion(reference: str, hypothesis: str) -> str | None:
     """Words heard before the first reference word, e.g. "yeah" for "Yeah. He hoped there would be"."""
     if not reference or not hypothesis:
@@ -92,6 +97,6 @@ def score(clips: list[dict[str, Any]], texts: dict[str, str]) -> dict[str, Any]:
         "punctuation_f1": round(punctuation_f1(punctuated), 4)
         if any(re.search(r"[.,?!;:]", h) for _, h in punctuated)
         else None,
-        "empty_clips": sum(not hypothesis for hypothesis in hypotheses),
+        "empty_clips": sum(map(is_empty, hypotheses)),
         "leading_insertions": dict(prefixes.most_common()),
     }

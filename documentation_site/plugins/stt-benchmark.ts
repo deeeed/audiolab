@@ -20,7 +20,9 @@ export default function sttBenchmark(context: LoadContext): Plugin<SttReceipt[]>
           if (receipt.schema_version !== 'stt-receipt-v1' || !receipt.gate?.passed) {
             throw new Error(`${name} is not a receipt that passed the sanity gate`)
           }
-          const silent = new Set(file.clips.filter((clip: { text: string }) => !clip.text.trim()).map((clip: { id: string }) => clip.id))
+          // sanity.py lists the clips without a word after normalizing, as in "1 empty: 672-122797-0049".
+          const { detail } = receipt.gate.checks.find(({ check }: { check: string }) => check === 'file: no unexpected empty transcripts')
+          const silent = new Set(detail.split(': ')[1]?.split(', '))
           const known_empty = receipt.known_empty.filter(({ clip }: { clip: string }) => silent.has(clip))
           return { ...receipt, known_empty, file_name: name } as SttReceipt
         }),
