@@ -33,6 +33,9 @@ internal class KittenText(lexicon: String) {
     /** Set when a key has a letter newer than this system. The engine can find it for a letter that is not new. */
     private var hasNewKeys = false
 
+    /** Set when a phrase has a letter that is not ASCII, so a new letter in the text can change what its neighbours say. */
+    private var hasNonAsciiPhrases = false
+
     init {
         val read = HashMap<Long, Int>()
         val phrases = HashMap<String, Pair<Long, Int>>()
@@ -57,6 +60,7 @@ internal class KittenText(lexicon: String) {
                     val isPhrase = entry.any { it in SPACES || it in MARKS || isCjk(it.code) || it.isSurrogate() }
                     if (isPhrase && !canMatch(entry)) return@forEachLine
                     if (isPhrase) {
+                        if (entry.any { it >= '\u0080' }) hasNonAsciiPhrases = true
                         // The engine drops some spaces of the text, so a phrase is compared without its spaces.
                         val parts = pieces(entry).filter { entry[it.first] !in SPACES }
                         letters = parts.sumOf { if (isWord(entry, it)) it.last - it.first + 1 else 0 }
@@ -172,11 +176,12 @@ internal class KittenText(lexicon: String) {
      */
     private fun countTokens(text: String, ranges: List<IntRange>, last: IntArray, inside: BooleanArray): IntArray {
         val words = ranges.map { if (isWord(text, it)) key(text.substring(it)) else "" }
+        val allCanHide = hasNewKeys || hasNonAsciiPhrases && words.any { hasNewLetters(it) }
         val tokens = IntArray(words.size) { i ->
             val exact = if (words[i].isEmpty()) 0 else phonemes(words[i])
             val known = if (exact > 0 && !lastFileIsEmpty) exact.toLong() else maxOf(exact.toLong(), words[i].split('-').sumOf { phonemes(it).toLong() })
             // Letters newer than this system have no lower case here, but the engine can know them.
-            val hidden = if (hasNewLetters(words[i]) || hasNewKeys && words[i].any { it >= '\u0080' }) words[i].length.toLong() * phonemesPerLetter else 0
+            val hidden = if (allCanHide || hasNewLetters(words[i])) words[i].length.toLong() * phonemesPerLetter else 0
             maxOf(known, hidden).coerceAtMost(MAX_TOKENS * 2L).toInt()
         }
         var next = 0

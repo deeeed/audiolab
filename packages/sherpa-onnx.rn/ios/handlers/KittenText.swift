@@ -16,6 +16,8 @@ final class KittenText {
     private var lastFileIsEmpty = false
     /// Set when a key has a letter newer than this system. The engine can find it for a letter that is not new.
     private var hasNewKeys = false
+    /// Set when a phrase has a letter that is not ASCII, so a new letter in the text can change what its neighbours say.
+    private var hasNonAsciiPhrases = false
     /// Phonemes of the phrases, by the hash of each with the spaces it has in the lexicon.
     private var exactPhrases: [UInt64: Int] = [:]
 
@@ -58,6 +60,7 @@ final class KittenText {
                 var letters = entry.unicodeScalars.count
                 if K.hasNewLetters(entry) { hasNewKeys = true }
                 if entry.unicodeScalars.contains(where: { !K.isWord($0) || K.isCjk($0) }) {
+                    if entry.utf8.contains(where: { $0 >= 0x80 }) { hasNonAsciiPhrases = true }
                     let scalars = Array(entry.unicodeScalars)
                     // The engine drops some spaces of the text, so a phrase is compared without its spaces.
                     let parts = K.pieces(scalars).filter { !K.isSpace(scalars[$0.lowerBound]) }
@@ -258,12 +261,13 @@ final class KittenText {
     private func countTokens(_ scalars: [Unicode.Scalar], _ ranges: [Range<Int>]) -> (tokens: [Int], last: [Int], inside: [Bool]) {
         typealias K = KittenText
         let words = ranges.map { K.isWord(scalars[$0.lowerBound]) ? K.key(K.string(scalars[$0])) : "" }
+        let allCanHide = hasNewKeys || hasNonAsciiPhrases && words.contains(where: K.hasNewLetters)
         var tokens = words.map { word -> Int in
             let exact = word.isEmpty ? 0 : phonemes(word)
             let known = exact > 0 && !lastFileIsEmpty ? exact
                 : max(exact, word.unicodeScalars.split(separator: "-").reduce(0) { $0 + phonemes(String($1)) })
             // Letters newer than this system have no lower case here, but the engine can know them.
-            let isNew = K.hasNewLetters(word) || hasNewKeys && word.utf8.contains { $0 >= 0x80 }
+            let isNew = allCanHide || K.hasNewLetters(word)
             return isNew ? max(known, word.unicodeScalars.count * phonemesPerLetter) : known
         }
         var last = Array(words.indices)

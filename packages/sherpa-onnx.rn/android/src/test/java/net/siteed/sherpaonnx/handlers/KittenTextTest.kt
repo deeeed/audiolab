@@ -195,10 +195,13 @@ class KittenTextTest {
         assertTrue("$parts", parts.size > 1 && parts.all { it.endsWith("。") })
     }
 
-    @Test fun `a key with a new letter can match any letter that is not ASCII`() {
-        val kitten = KittenText(folder.newFile().apply { writeText("\u0378 || ${"h ".repeat(30)}\na || h\n") }.path)
-        assertTrue(kitten.split("ƛ ".repeat(20)).size > 1)
-        assertEquals(1, kitten.split("a ".repeat(100)).size)
+    @Test fun `a new letter can hide a phrase`() {
+        fun kitten(lines: String) = KittenText(folder.newFile().apply { writeText(lines) }.path)
+        assertTrue(kitten("\u0378 || ${"h ".repeat(30)}\n").split("ƛ ".repeat(20)).size > 1)
+        // New in the lexicon, or new in the text. Cut in two, the engine does not find the phrase.
+        assertTrue(kitten("\u0378   a || ${"h ".repeat(900)}\na || h\n").split("ɤ a").size > 1)
+        assertTrue(kitten("ɤ   a || ${"h ".repeat(900)}\na || h\n").split("\u0378 a").size > 1)
+        assertEquals(1, kitten("hello || h h h h h\n").split("hello ".repeat(20) + "\u0378").size)
     }
 
     @Test fun `a hyphenated word counts by its own entry`() {
