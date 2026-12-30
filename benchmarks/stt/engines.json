@@ -567,6 +567,225 @@
    }
   },
   {
+   "id": "parakeet-tdt-110m-int8",
+   "name": "Parakeet TDT 110M",
+   "family": "Sherpa-ONNX",
+   "package": "@siteed/sherpa-onnx.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "web",
+    "macos"
+   ],
+   "model": {
+    "name": "parakeet_tdt_transducer_110m-en-36000",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-tdt-110m",
+    "type": "nemo_transducer",
+    "files": [
+     {
+      "name": "encoder.int8.onnx",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx",
+      "bytes": 131113202,
+      "sha256": "0f35509ddeb9b39002fb077d979a9fe74f06eb0bc4dd5c34f512f82e5111d657",
+      "md5": "fc6c01a51d62220e5faf2c0f1a939e91"
+     },
+     {
+      "name": "decoder.int8.onnx",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/decoder.int8.onnx",
+      "bytes": 3955863,
+      "sha256": "f7c331c5504c2e593c76ed22b728e3f554af6c4a383dde862e719ced08b1da19",
+      "md5": "e52c20e7ed60717e27a1e9e7e564257a"
+     },
+     {
+      "name": "joiner.int8.onnx",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/joiner.int8.onnx",
+      "bytes": 1411403,
+      "sha256": "bf7dff69e9f2cdbe9943d70da358f38b361c115ba0105bae7e908e0d6ec782f6",
+      "md5": "9c8eced57c1e0ffb16c80bfddfe15c1f"
+     },
+     {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/tokens.txt",
+      "bytes": 9953,
+      "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
+      "md5": "70f6281bcdfad8e9a7a63737f72573f0"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 2.4,
+    "kind": "published",
+    "source": "NVIDIA model card, TDT decoder, greedy, full test-clean",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt_ctc-110m"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "parakeet-ctc-110m-int8",
+   "name": "Parakeet CTC 110M",
+   "family": "Sherpa-ONNX",
+   "package": "@siteed/sherpa-onnx.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "web",
+    "macos"
+   ],
+   "model": {
+    "name": "parakeet_tdt_ctc_110m-en-36000, CTC decoder",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-ctc-110m",
+    "type": "nemo_ctc",
+    "files": [
+     {
+      "name": "model.int8.onnx",
+      "url": "https://huggingface.co/VocaHQ/sherpa-onnx-nemo-parakeet-tdt-ctc-110m-en-int8/resolve/43869f73831659dd8b0ccee617ee42474b7aa974/model.int8.onnx",
+      "bytes": 131652171,
+      "sha256": "9177a9146cf32ee0cc8152276ef95116f312018d316be37ccf57f7efea81fc1a",
+      "md5": "298e6dbd1c191ded0cf1a06a5b2ace0f"
+     },
+     {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/VocaHQ/sherpa-onnx-nemo-parakeet-tdt-ctc-110m-en-int8/resolve/43869f73831659dd8b0ccee617ee42474b7aa974/tokens.txt",
+      "bytes": 9953,
+      "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
+      "md5": "70f6281bcdfad8e9a7a63737f72573f0"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 2.4,
+    "kind": "published",
+    "source": "NVIDIA model card, full test-clean. The card gives the TDT decoder only; this is the CTC decoder of the same model",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt_ctc-110m"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "parakeet-tdt-0.6b-v2-int8",
+   "name": "Parakeet TDT 0.6B v2",
+   "family": "Sherpa-ONNX",
+   "package": "@siteed/sherpa-onnx.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "parakeet-tdt-0.6b-v2",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-tdt-0.6b-v2",
+    "type": "nemo_transducer",
+    "files": [
+     {
+      "name": "encoder.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/encoder.int8.onnx",
+      "bytes": 652282309,
+      "sha256": "928beda4b0aeebed5f577a60d7047a798228073fc3d32782ed3e7526f5760353",
+      "md5": "b2a6bd2a03a2a9fd11b48c208c5449ea"
+     },
+     {
+      "name": "decoder.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/decoder.int8.onnx",
+      "bytes": 7257753,
+      "sha256": "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41",
+      "md5": "f3751d47c54fe4286b6d1b7669e81b75"
+     },
+     {
+      "name": "joiner.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/joiner.int8.onnx",
+      "bytes": 1739080,
+      "sha256": "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428",
+      "md5": "f1d9cdbd6e88286366a0601a2bf26480"
+     },
+     {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/tokens.txt",
+      "bytes": 9384,
+      "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d",
+      "md5": "46cdc350180f6b26462255364a9a299f"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 1.69,
+    "kind": "published",
+    "source": "NVIDIA model card, greedy, full test-clean",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "parakeet-tdt-0.6b-v2-mlx",
+   "name": "Parakeet TDT 0.6B v2, MLX",
+   "family": "Parakeet MLX",
+   "package": "parakeet-mlx",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "macos"
+   ],
+   "model": {
+    "name": "mlx-community/parakeet-tdt-0.6b-v2",
+    "quantization": "FP32, run as BF16",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-tdt-0.6b-v2-mlx",
+    "files": [
+     {
+      "name": "config.json",
+      "url": "https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v2/resolve/8ae155301e23d820d82aa60d24817c900e69e487/config.json",
+      "bytes": 36176,
+      "sha256": "9bd323e60afe2615c983a5d9fc3a2c0470df2a03edf90c0f861bd59509d07264",
+      "md5": "857d6096fd93edd1821682c49ea60aed"
+     },
+     {
+      "name": "model.safetensors",
+      "url": "https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v2/resolve/8ae155301e23d820d82aa60d24817c900e69e487/model.safetensors",
+      "bytes": 2471559904,
+      "sha256": "b958c37a6baa6874a279108755c8f2818e27bf647d72d54800a234a421341dfe",
+      "md5": "d3a8e30d1d596a7eb1e7cee7d5a96924"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 1.69,
+    "kind": "published",
+    "source": "NVIDIA model card, greedy, full test-clean",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
    "id": "moonshine-tiny-web",
    "name": "Moonshine tiny",
    "family": "Moonshine",

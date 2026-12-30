@@ -14,6 +14,7 @@ interface Row {
     device: string
     tier: string
     package_version: string
+    accelerator: string
     runtime: string
     wer_percent: number
     file_rtfx: number | null
@@ -54,6 +55,7 @@ function thisDevice({ engineId, fileSpeed, liveSpeed, previewWer, receipt }: Eng
             device: `This device, ${receipt.file.clips.length} clips, preview`,
             tier: 'this',
             package_version: receipt.engine.package_version,
+            accelerator: receipt.engine.accelerator,
             runtime: receipt.engine.runtime,
             wer_percent: previewWer * 100,
             file_rtfx: fileSpeed,
@@ -105,7 +107,7 @@ export function SttComparison({ summaries }: { summaries: EngineSummary[] }) {
                                 <Text style={styles.body}>{row.device}</Text>
                                 <Text style={styles.small}>{figures(row, engine)}</Text>
                                 <Text style={styles.small}>
-                                    {[...new Set([/^\d/.test(row.package_version) ? `${engine.package} ${row.package_version}` : row.package_version, row.runtime, 'CPU'])].join(', ')}
+                                    {[...new Set([/^\d/.test(row.package_version) ? `${engine.package} ${row.package_version}` : row.package_version, row.runtime, row.accelerator.toUpperCase()])].join(', ')}
                                 </Text>
                             </View>
                         ))}

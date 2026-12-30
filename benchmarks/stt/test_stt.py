@@ -188,7 +188,7 @@ class Receipts(unittest.TestCase):
 
     def test_busy_machine_does_not_publish_speed(self) -> None:
         raw = raw_receipt(wrong_words(0.04))
-        raw["conditions"].update(load_avg_1m=7.9, cpu_count=8)
+        raw["conditions"].update(load_avg_1m=7.9, other_cores=0.1, cpu_count=8)
         self.assertFalse(receipts.score_raw(raw)["speed"]["publishable"])
 
     def test_browser_without_a_load_does_not_publish_speed(self) -> None:
@@ -218,7 +218,7 @@ class Receipts(unittest.TestCase):
         receipts.publish(self.receipt, self.folder)
         raw = raw_receipt(wrong_words(0.05))
         raw["created_at"] = "2026-12-31T00:00:00Z"
-        raw["conditions"].update(load_avg_1m=8.0, cpu_count=8)
+        raw["conditions"].update(load_avg_1m=8.0, other_cores=0.1, cpu_count=8)
         newer = receipts.score_raw(raw)
         receipts.publish(newer, self.folder)
         [row] = receipts.comparison(self.folder)["rows"]

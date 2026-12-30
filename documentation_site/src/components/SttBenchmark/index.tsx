@@ -97,11 +97,11 @@ export function Comparison(): ReactNode {
                       <Figure name="Load" value={r.speed.publishable ? `${Math.round(r.cold_load_ms)} ms` : 'withheld'} />
                       <Figure name="Memory" value={mebibytes(r.memory.file_peak_mib)} mode={r.memory.file_peak_mib === null ? undefined : 'file, peak'} />
                       <small className={styles.block}>
-                        {[...new Set([packageOf(r), r.engine.runtime, 'CPU', threadsOf(r)])].filter(Boolean).join(', ')}
+                        {[...new Set([packageOf(r), r.engine.runtime, r.engine.accelerator.toUpperCase(), threadsOf(r)])].filter(Boolean).join(', ')}
                       </small>
                     </div>
                   ) : (
-                    <small>{device.tier === 'browser' ? 'not tested on web' : engine.model.name.includes('first generation') ? 'web model only' : 'no published result'}</small>
+                    <small>{engine.engine.accelerator === 'gpu' ? 'Mac only' : device.tier === 'browser' ? 'not tested on web' : engine.model.name.includes('first generation') ? 'web model only' : 'no published result'}</small>
                   )}
                 </td>
               )

@@ -21,8 +21,8 @@ test('the full run has every clip and short runs are spread out', () => {
 
 test('web never claims the phone models of Moonshine', () => {
     const web = enginesFor('web').map((engine) => engine.id)
-    assert.deepEqual(web, ['tinyasr-int4', 'moonshine-tiny-web', 'moonshine-base-web'])
-    assert.equal(enginesFor('ios').length, 8)
+    assert.deepEqual(web, ['tinyasr-int4', 'parakeet-tdt-110m-int8', 'parakeet-ctc-110m-int8', 'moonshine-tiny-web', 'moonshine-base-web'])
+    assert.equal(enginesFor('ios').length, 11)
     assert.equal(new Set(ENGINES.map((engine) => engine.id)).size, ENGINES.length)
 })
 

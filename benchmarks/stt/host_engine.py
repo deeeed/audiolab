@@ -7,15 +7,16 @@ run_host.py starts it. Live mode feeds 100 ms at a time, as fast as the engine t
 from __future__ import annotations
 
 import ctypes
+import importlib
 import json
 import os
 import sys
 import time
+import wave
 from pathlib import Path
 from typing import Any
 
 import numpy
-import soundfile
 
 RATE = 16000
 CHUNK = RATE // 10
@@ -189,17 +190,80 @@ class Zipformer:
         return self.run(feed, feed.chunks())
 
 
+class Offline:
+    """A Sherpa-ONNX model that takes a whole clip at once."""
+
+    fresh_per_clip = False
+
+    def __init__(self, directory: Path, _: dict[str, Any]):
+        import sherpa_onnx
+
+        shared = {"tokens": str(directory / "tokens.txt"), "num_threads": THREADS}
+        if (directory / "model.int8.onnx").exists():
+            self.recognizer = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(model=str(directory / "model.int8.onnx"), **shared)
+        else:
+            parts = {part: str(directory / f"{part}.int8.onnx") for part in ("encoder", "decoder", "joiner")}
+            self.recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(**parts, model_type="nemo_transducer", **shared)
+
+    def close(self) -> None:
+        pass
+
+    def file(self, samples: numpy.ndarray) -> dict[str, Any]:
+        started = time.perf_counter()
+        stream = self.recognizer.create_stream()
+        stream.accept_waveform(RATE, samples)
+        self.recognizer.decode_stream(stream)
+        return {"text": stream.result.text.strip(), "wall_ms": 1000 * (time.perf_counter() - started)}
+
+
+class ParakeetMlx:
+    """Runs on the GPU."""
+
+    fresh_per_clip = False
+
+    def __init__(self, directory: Path, _: dict[str, Any]):
+        import mlx.core
+        import parakeet_mlx
+        import parakeet_mlx.audio
+
+        self.mlx, self.audio = mlx.core, parakeet_mlx.audio
+        self.model = parakeet_mlx.from_pretrained(str(directory))
+        self.mlx.eval(self.model.parameters())  # MLX reads the weights only when something needs them
+
+    def close(self) -> None:
+        pass
+
+    def file(self, samples: numpy.ndarray) -> dict[str, Any]:
+        started = time.perf_counter()
+        # The same steps as model.transcribe(), without starting ffmpeg to read the file.
+        mel = self.audio.get_logmel(self.mlx.array(samples), self.model.preprocessor_config)
+        text = self.model.generate(mel)[0].text
+        return {"text": text.strip(), "wall_ms": 1000 * (time.perf_counter() - started)}
+
+
+KINDS = {
+    "moonshine": (Moonshine, "moonshine_voice.transcriber"),
+    "whisper": (Whisper, "_pywhispercpp"),
+    "sherpa": (Zipformer, "sherpa_onnx"),
+    "parakeet": (Offline, "sherpa_onnx"),
+    "mlx": (ParakeetMlx, "parakeet_mlx"),
+}
+
+
 def main() -> None:
     engine_id, mode, model, options, *files = sys.argv[1:]
-    kind = {"moonshine": Moonshine, "whisper": Whisper, "sherpa": Zipformer}[engine_id.split("-")[0]]
+    kind, library = KINDS["mlx" if engine_id.endswith("-mlx") else engine_id.split("-")[0]]
     baseline = footprint_mib()
+    # In an app the engine library is in memory before the model loads, so it is not load time here either.
+    importlib.import_module(library)
     started = time.perf_counter()
     engine = kind(Path(model), json.loads(options))
     load_ms = 1000 * (time.perf_counter() - started)
     rows = []
     for index, path in enumerate(files):
         # One clip at a time: all 200 take 106 MiB, which would count as engine memory.
-        samples = soundfile.read(path, dtype="float32")[0]
+        with wave.open(path) as clip:
+            samples = numpy.frombuffer(clip.readframes(clip.getnframes()), numpy.int16).astype(numpy.float32) / 32768
         if kind.fresh_per_clip and index:
             engine.close()
             engine = kind(Path(model), json.loads(options))

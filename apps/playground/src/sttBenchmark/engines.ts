@@ -270,6 +270,54 @@ async function loadSherpa(engine: SttEngineInfo): Promise<LoadedEngine> {
     }
 }
 
+/** Sherpa-ONNX models that take a whole clip at once. */
+async function loadSherpaOffline(engine: SttEngineInfo): Promise<LoadedEngine> {
+    const isWeb = Platform.OS === 'web'
+    const blobUrls: string[] = []
+    const modelFiles: Record<string, string> = {}
+    for (const file of engine.model.files) {
+        const role = file.name.split('.')[0]
+        modelFiles[role] = file.name
+        if (isWeb) {
+            // Loading from these runs the checked bytes, and keeps the download out of the load time.
+            const url = URL.createObjectURL(new Blob([await fetchModelFile(file)]))
+            blobUrls.push(url)
+            modelFiles[role] = url.slice(url.lastIndexOf('/') + 1)
+        }
+    }
+    const startedAt = performance.now()
+    const loaded = await SherpaASR.initialize({
+        modelDir: isWeb ? '/stt-benchmark' : toNativePath(modelFolder(engine)).replace(/\/$/, ''),
+        ...(isWeb ? { modelBaseUrl: `blob:${window.location.origin}` } : {}),
+        // sherpa-onnx.rn 3.1.2 passes `nemo_transducer` a single CTC file on phones. With `zipformer2` it passes all
+        // three, and the engine reads from the model that it is a NeMo one.
+        modelType: engine.model.type === 'nemo_ctc' ? 'nemo_ctc' : 'zipformer2',
+        streaming: false,
+        numThreads: THREADS,
+        decodingMethod: 'greedy_search',
+        provider: 'cpu',
+        modelFiles,
+    })
+    if (!loaded.success) throw new Error(loaded.error ?? 'Sherpa did not load the model')
+    const loadMs = performance.now() - startedAt
+    blobUrls.forEach((url) => URL.revokeObjectURL(url))
+    return {
+        loadMs,
+        threads: isWeb ? 1 : THREADS,
+        file: ({ path, samples }) =>
+            timed(async () => {
+                const result = path
+                    ? await SherpaASR.recognizeFromFile(path)
+                    : await SherpaASR.recognizeFromSamples(SAMPLE_RATE, Array.from(samples))
+                if (!result.success) throw new Error(result.error ?? 'Sherpa did not transcribe the clip')
+                return result.text ?? ''
+            }),
+        release: async () => {
+            await SherpaASR.release()
+        },
+    }
+}
+
 export function loadEngine(engine: SttEngineInfo): Promise<LoadedEngine> {
     switch (engine.family) {
         case 'TinyASR':
@@ -279,7 +327,7 @@ export function loadEngine(engine: SttEngineInfo): Promise<LoadedEngine> {
         case 'Whisper':
             return loadWhisper(engine)
         case 'Sherpa-ONNX':
-            return loadSherpa(engine)
+            return engine.streaming ? loadSherpa(engine) : loadSherpaOffline(engine)
         default:
             throw new Error(`No runner for ${engine.family}`)
     }

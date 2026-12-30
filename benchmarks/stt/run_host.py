@@ -10,6 +10,7 @@ with the patches of @siteed/moonshine.rn; without it, the PyPI build runs, which
 from __future__ import annotations
 
 import argparse
+import ctypes
 import datetime
 import hashlib
 import importlib.metadata
@@ -17,6 +18,7 @@ import json
 import os
 import platform
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -89,7 +91,22 @@ def tinyasr_row(line: dict[str, Any], mode: str) -> dict[str, Any]:
     return {"text": join_words(words), "wall_ms": line["wallMs"], "first_text_ms": first}
 
 
-def run_mode(engine_id: str, mode: str, model: Path, wavs: list[str], tool: Path | None) -> dict[str, Any]:
+def busy_seconds() -> float:
+    """CPU time all programs on this Mac have used."""
+    ticks, size = (ctypes.c_uint32 * 4)(), ctypes.c_uint32(4)
+    system = ctypes.CDLL(None)
+    if system.host_statistics(system.mach_host_self(), 3, ctypes.byref(ticks), ctypes.byref(size)):  # HOST_CPU_LOAD_INFO
+        raise OSError("host_statistics failed")
+    user, kernel, _idle, nice = ticks
+    return (user + kernel + nice) / os.sysconf("SC_CLK_TCK")
+
+
+def own_seconds() -> float:
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
+
+
+def run_mode(engine_id: str, mode: str, model: Path, wavs: list[str], tool: Path | None, mlx_python: Path | None) -> dict[str, Any]:
     if engine_id.startswith("tinyasr"):
         action = "transcribe" if mode == "file" else "stream"
         vad = model.parent / "silero_vad.onnx"
@@ -101,7 +118,8 @@ def run_mode(engine_id: str, mode: str, model: Path, wavs: list[str], tool: Path
             "peak_mib": peak,
             "rows": [tinyasr_row(line, mode) for line in lines],
         }
-    text, peak = measured([sys.executable, str(HERE / "host_engine.py"), engine_id, mode, str(model), json.dumps(ENGINES[engine_id].get("options", {})), *wavs])
+    python = str(mlx_python) if engine_id.endswith("-mlx") else sys.executable
+    text, peak = measured([python, str(HERE / "host_engine.py"), engine_id, mode, str(model), json.dumps(ENGINES[engine_id].get("options", {})), *wavs])
     return {**json.loads(text.splitlines()[-1]), "peak_mib": peak}
 
 
@@ -124,7 +142,7 @@ def use_moonshine_library(library: Path, folder: Path) -> None:
     os.environ["PYTHONPATH"] = str(folder)
 
 
-def runtime(engine_id: str, tool: Path | None, moonshine_library: Path | None) -> dict[str, Any]:
+def runtime(engine_id: str, tool: Path | None, moonshine_library: Path | None, mlx_python: Path | None) -> dict[str, Any]:
     """Version and code size of the engine on this machine."""
     if engine_id.startswith("tinyasr"):
         package = json.loads((REPO / "packages/tinyasr.rn/package.json").read_text())
@@ -137,6 +155,11 @@ def runtime(engine_id: str, tool: Path | None, moonshine_library: Path | None) -
         version = re.search(r"libwhisper\.([\d.]+)\.dylib", library.name).group(1)
         parts = [library, *(path for path in folder.glob("libggml*.dylib") if path.name.count(".") > 3)]
         return {"version": f"whisper.cpp {version}", "files": parts, "package_version": f"pywhispercpp {importlib.metadata.version('pywhispercpp')}"}
+    if engine_id.endswith("-mlx"):
+        script = "import json, mlx.core, importlib.metadata as m; print(json.dumps([m.version('parakeet-mlx'), m.version('mlx'), mlx.core.__file__]))"
+        parakeet, mlx, core = json.loads(output(str(mlx_python), "-B", "-c", script))
+        files = [path for path in (Path(core).parent / "lib").iterdir() if path.suffix in (".dylib", ".metallib")]
+        return {"version": f"mlx {mlx}", "files": files, "package_version": f"parakeet-mlx {parakeet}"}
     name = "moonshine-voice" if engine_id.startswith("moonshine") else "sherpa-onnx"
     module = Path(__import__(name.replace("-", "_")).__file__).parent
     files = [*module.glob("lib*.dylib")] if name == "moonshine-voice" else [module / "lib/libonnxruntime.dylib", module / "lib/libsherpa-onnx-c-api.dylib"]
@@ -156,6 +179,7 @@ def main() -> None:
     parser.add_argument("--engine", action="append", choices=host_engines)
     parser.add_argument("--tinyasr-tool", type=Path)
     parser.add_argument("--moonshine-library", type=Path)
+    parser.add_argument("--parakeet-mlx-python", type=Path, help="Python that has parakeet-mlx")
     parser.add_argument("--cooldown", type=float, default=60, help="Seconds of rest before each engine")
     parser.add_argument("--limit", type=int, help="Only the first clips, for a trial. Cannot be published")
     parser.add_argument("--allow-busy", action="store_true", help="Run on a loaded machine; its speed is not published")
@@ -169,6 +193,8 @@ def main() -> None:
     engines = args.engine or host_engines
     if any(engine.startswith("tinyasr") for engine in engines) and not args.tinyasr_tool:
         raise SystemExit("--tinyasr-tool is required for TinyASR")
+    if any(engine.endswith("-mlx") for engine in engines) and not args.parakeet_mlx_python:
+        raise SystemExit("--parakeet-mlx-python is required for Parakeet MLX")
     for engine in engines:
         model_files(ENGINES[engine], root / "models")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -182,19 +208,22 @@ def main() -> None:
 
     for engine_id in engines:
         engine = ENGINES[engine_id]
+        model = model_path(engine, root / "models")
+        # The first launch of a library includes checks and compilation macOS does once. Get that out of the way.
+        run_mode(engine_id, "file", model, [str(clip_path(root / "data", clips[0]["id"]))], args.tinyasr_tool, args.parakeet_mlx_python)
         time.sleep(args.cooldown)
         load, cores = os.getloadavg()[0], os.cpu_count()
         if load > MAX_LOAD_PER_CORE * cores and not args.allow_busy:
             raise SystemExit(f"Load {load:.1f} on {cores} cores is too high to measure speed. Try later or pass --allow-busy")
         before = {"thermal": thermal(), "battery": battery()}
         print(f"{engine_id}: load {load:.1f}", file=sys.stderr, flush=True)
-        model = model_path(engine, root / "models")
         parts: dict[str, Any] = {"file": None, "live": None}
         memory: dict[str, Any] = {"metric": "phys_footprint", "baseline_mib": None, "file_peak_mib": None, "live_peak_mib": None}
         loads = []
+        started, busy, own = time.monotonic(), busy_seconds(), own_seconds()
         for mode in ("file", "live") if engine["streaming"] else ("file",):
             chosen = [clip for clip in clips if mode == "file" or clip["id"] in live_ids]
-            result = run_mode(engine_id, mode, model, [str(clip_path(root / "data", clip["id"])) for clip in chosen], args.tinyasr_tool)
+            result = run_mode(engine_id, mode, model, [str(clip_path(root / "data", clip["id"])) for clip in chosen], args.tinyasr_tool, args.parakeet_mlx_python)
             loads.append(result["load_ms"])
             memory["baseline_mib"] = memory["baseline_mib"] or round(result["baseline_mib"], 1)
             memory[f"{mode}_peak_mib"] = round(result["peak_mib"], 1)
@@ -204,7 +233,8 @@ def main() -> None:
                     for clip, row in zip(chosen, result["rows"], strict=True)
                 ]
             }
-        info = runtime(engine_id, args.tinyasr_tool, args.moonshine_library)
+        other_cores = ((busy_seconds() - busy) - (own_seconds() - own)) / (time.monotonic() - started)
+        info = runtime(engine_id, args.tinyasr_tool, args.moonshine_library, args.parakeet_mlx_python)
         raw = {
             "schema_version": SCHEMA,
             "stage": "raw",
@@ -214,8 +244,8 @@ def main() -> None:
                 "id": engine_id,
                 "package_version": info["package_version"],
                 "runtime": info["version"],
-                "accelerator": "cpu",
-                "threads": THREADS if not engine_id.startswith("moonshine") else None,
+                "accelerator": "gpu" if engine_id.endswith("-mlx") else "cpu",
+                "threads": None if engine_id.startswith("moonshine") or engine_id.endswith("-mlx") else THREADS,
                 "fresh_instance_per_clip": engine_id.startswith("moonshine"),
                 "segmentation": engine["segmentation"],
                 "options": engine.get("options"),
@@ -235,6 +265,7 @@ def main() -> None:
             "conditions": {
                 "cooldown_s": args.cooldown,
                 "load_avg_1m": round(load, 2),
+                "other_cores": round(max(0.0, other_cores), 2),
                 "cpu_count": cores,
                 "before": before,
                 "after": {"thermal": thermal(), "battery": battery()},

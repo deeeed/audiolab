@@ -21,6 +21,8 @@ ENGINES = {engine["id"]: engine for engine in json.loads((HERE / "engines.json")
 SCHEMA = "stt-receipt-v1"
 # Load average per core above which speed is not worth publishing.
 MAX_LOAD_PER_CORE = 0.35
+# Cores, per core of the machine, that other programs may use on average during the run.
+MAX_OTHER_PER_CORE = 0.15
 PRIVATE = re.compile(r"/Users/|/home/|\.local\b|[\w.+-]+@[\w-]+\.\w+")
 
 
@@ -55,7 +57,10 @@ def quiet(receipt: dict[str, Any]) -> bool | None:
     conditions = receipt["conditions"]
     if conditions.get("load_avg_1m") is None:
         return None if receipt["device"]["tier"] == "phone" else False
-    return conditions["load_avg_1m"] <= MAX_LOAD_PER_CORE * conditions["cpu_count"]
+    if conditions.get("other_cores") is None:
+        return False
+    cores = conditions["cpu_count"]
+    return conditions["load_avg_1m"] <= MAX_LOAD_PER_CORE * cores and conditions["other_cores"] <= MAX_OTHER_PER_CORE * cores
 
 
 def measure(receipt: dict[str, Any]) -> dict[str, Any]:
@@ -131,6 +136,7 @@ def comparison(results: Path = RESULTS) -> dict[str, Any]:
             "tier": receipt["device"]["tier"],
             "package_version": receipt["engine"]["package_version"],
             "runtime": receipt["engine"]["runtime"],
+            "accelerator": receipt["engine"]["accelerator"],
             "wer_percent": scores["file"]["wer_percent"],
             "file_rtfx": rates["file"]["rtfx"] if published else None,
             "live_rtfx": rates["live"]["rtfx"] if published and rates["live"] else None,

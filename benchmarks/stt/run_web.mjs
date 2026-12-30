@@ -7,7 +7,7 @@
  *
  * --dist is the output of `expo export -p web`. rerun.sh builds it.
  */
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
@@ -60,6 +60,19 @@ const collector = spawn(args.python, ['-u', path.join(here, 'stt.py'), 'serve', 
     stdio: ['ignore', 'pipe', 'inherit'],
 })
 const loads = new Map()
+const others = new Map()
+/** CPU seconds used so far: by every program, and by Chrome alone. */
+function cpuSeconds() {
+    const all = os.cpus().reduce((sum, { times }) => sum + times.user + times.sys + times.nice, 0) / 1000
+    const rows = execFileSync('ps', ['-Ao', 'pid=,ppid=,time='], { encoding: 'utf8' }).trim().split('\n').map((row) => row.trim().split(/\s+/))
+    const own = new Set([String(chrome.pid)])
+    for (let size = 0; size !== own.size; ) {
+        size = own.size
+        for (const [pid, parent] of rows) if (own.has(parent)) own.add(pid)
+    }
+    const seconds = (time) => time.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
+    return { all, own: rows.reduce((sum, [pid, , time]) => sum + (own.has(pid) ? seconds(time) : 0), 0) }
+}
 const profile = mkdtempSync(path.join(os.tmpdir(), 'stt-bench-chrome-'))
 let chrome
 const received = new Set()
@@ -113,9 +126,13 @@ try {
         console.log(`${id}: load ${loads.get(id)}`)
         const query = new URLSearchParams({ autorun: '1', engines: id, clips: args.clips, live: '1', cooldown: args.cooldown, clipsUrl: `${collect}/clips`, collect })
         await send('Page.navigate', { url: `http://127.0.0.1:${site.address().port}${args['base-path']}/stt-benchmark?${query}` })
+        await new Promise((resolve) => setTimeout(resolve, 2000)) // the new page may get a new process
+        const [before, startedAt] = [cpuSeconds(), Date.now()]
         const deadline = Date.now() + Number(args['timeout-min']) * 60_000
         while (!received.has(id)) {
             await new Promise((resolve) => setTimeout(resolve, 5000))
+            const now = cpuSeconds()
+            others.set(id, Number(Math.max(0, (now.all - before.all - (now.own - before.own)) / ((Date.now() - startedAt) / 1000)).toFixed(2)))
             const page = await text()
             if (/Benchmark failed/.test(page) || Date.now() > deadline) throw new Error(`The run stopped:\n${page.slice(0, 1500)}`)
             if (!received.has(id) && /Export JSON/.test(page) && !/Cancel/.test(page)) throw new Error(`${id} failed:\n${page.slice(0, 2500)}`)
@@ -132,6 +149,7 @@ try {
         raw.device.name += `, ${chip}`
         raw.device.slug += `-${chip.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
         raw.conditions.load_avg_1m = loads.get(id)
+        raw.conditions.other_cores = others.get(id)
         if (id.startsWith('tinyasr')) {
             const tinyAsr = JSON.parse(readFileSync(path.join(here, '../../packages/tinyasr.rn/package.json'), 'utf8')).version
             const wasm = await fetch(`https://cdn.jsdelivr.net/npm/@siteed/tinyasr.rn@${tinyAsr}/prebuilt/web/tinyasr-relaxed.wasm`)

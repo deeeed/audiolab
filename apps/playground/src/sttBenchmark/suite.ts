@@ -32,6 +32,8 @@ export interface SttEngineInfo {
         languages: string[]
         directory: string
         entry?: string
+        /** Sherpa-ONNX: how the model decodes, when it takes whole clips. */
+        type?: string
         files: SttModelFile[]
     }
 }
