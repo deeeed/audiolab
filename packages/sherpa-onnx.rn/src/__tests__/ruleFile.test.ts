@@ -4,6 +4,8 @@ const FST = 2125659606;
 const TABLE = 2125656924;
 const LIST = 5656924;
 
+const codes = (text: string) => Array.from(text, (letter) => letter.charCodeAt(0));
+
 /** Bytes as OpenFst writes them. */
 class FstBytes {
   readonly data: number[] = [];
@@ -16,7 +18,7 @@ class FstBytes {
   int = (value: number) => this.number(value, 4);
   long = (value: number) => this.number(value, 8);
   string(value: string) {
-    this.int(value.length).data.push(...Buffer.from(value));
+    this.int(value.length).data.push(...codes(value));
     return this;
   }
   bytes(value: number[]) {
@@ -104,7 +106,7 @@ describe('checkRuleFile', () => {
     expect(problem(vector(), false)).toBeNull();
     expect(problem(table([vector()]), false)).toBe(unknown);
     expect(problem(list([vector()]), false)).toBe(unknown);
-    expect(problem([...Buffer.from('<html>')])).toBe(unknown);
+    expect(problem(codes('<html>'))).toBe(unknown);
   });
 
   it.each([
