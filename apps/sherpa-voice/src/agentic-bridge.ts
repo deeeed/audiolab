@@ -2460,8 +2460,10 @@ if (__DEV__) {
             overrides: {
                 config?: Record<string, unknown>
                 options?: TtsOptions
-                /** Writes the start of a model file to `to`, as a broken download would. */
-                cutFile?: { from: string; to: string; bytes: number }
+                /** Writes `base64`, or the first `bytes` of the model file `from`, to `to`. */
+                writeFile?:
+                    | { to: string; base64: string }
+                    | { to: string; from: string; bytes: number }
             } = {}
         ) => {
             const op = 'ttsModel'
@@ -2480,15 +2482,21 @@ if (__DEV__) {
                 const timing: Record<string, number> = {}
                 const modelDir = `${MODELS_BASE}/${modelId}`
                 try {
-                    if (overrides.cutFile) {
-                        const { from, to, bytes } = overrides.cutFile
+                    const file = overrides.writeFile
+                    if (file) {
                         const encoding = FileSystem.EncodingType.Base64
                         await FileSystem.writeAsStringAsync(
-                            `${modelDir}/${to}`,
-                            await FileSystem.readAsStringAsync(
-                                `${modelDir}/${from}`,
-                                { encoding, position: 0, length: bytes }
-                            ),
+                            `${modelDir}/${file.to}`,
+                            'base64' in file
+                                ? file.base64
+                                : await FileSystem.readAsStringAsync(
+                                      `${modelDir}/${file.from}`,
+                                      {
+                                          encoding,
+                                          position: 0,
+                                          length: file.bytes,
+                                      }
+                                  ),
                             { encoding }
                         )
                     }

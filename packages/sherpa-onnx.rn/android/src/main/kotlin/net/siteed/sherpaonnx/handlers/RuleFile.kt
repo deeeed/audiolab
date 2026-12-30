@@ -75,11 +75,20 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         if (type == "const") {
             val aligned = version == 1 || flags and 4 != 0
             if (aligned) align()
+            val table = at
             skip(states, 20)
+            // The engine follows each state's range of arcs without checking it.
+            for (i in 0 until states) {
+                val state = (table + 20 * i).toInt()
+                val first = data.getInt(state + 4).toLong() and 0xffffffffL
+                val count = data.getInt(state + 8).toLong() and 0xffffffffL
+                ensure(first + count <= arcs)
+            }
             if (aligned) align()
             skip(arcs, 16)
         } else {
             // A file written to a pipe has -1 states and goes on to its end.
+            ensure(states >= -1)
             var state = 0L
             while (if (states < 0) at < end else state < states) {
                 skip(1, 4)

@@ -82,11 +82,19 @@ struct RuleFile {
         if type == "const" {
             let aligned = version == 1 || flags & 4 != 0
             if aligned { try align() }
+            let table = at
             try skip(states, 20)
+            // The engine follows each state's range of arcs without checking it.
+            for i in 0..<states {
+                let first = data.loadUnaligned(fromByteOffset: table + 20 * i + 4, as: UInt32.self)
+                let count = data.loadUnaligned(fromByteOffset: table + 20 * i + 8, as: UInt32.self)
+                try ensure(Int(first) + Int(count) <= arcs)
+            }
             if aligned { try align() }
             try skip(arcs, 16)
         } else {
             // A file written to a pipe has -1 states and goes on to its end.
+            try ensure(states >= -1)
             var state = 0
             while states < 0 ? at < end : state < states {
                 try skip(1, 4)

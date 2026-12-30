@@ -34,10 +34,10 @@ internal class FstBytes {
         int(0).long(2).arc().arc().int(0).long(0)
     }
 
-    fun const(aligned: Boolean) = apply {
+    fun const(aligned: Boolean, first: Int = 0) = apply {
         header("const", "standard", 2, if (aligned) 4 else 0, 2)
         if (aligned) align()
-        repeat(2) { int(0).int(0).int(1).int(0).int(0) }
+        repeat(2) { int(0).int(first).int(1).int(0).int(0) }
         if (aligned) align()
         arc().arc()
     }
@@ -102,6 +102,10 @@ class RuleFileTest {
         assertEquals(damaged, problem(FstBytes().int(RuleFile.TABLE).int(1).long(Long.MAX_VALUE).toByteArray()))
         assertEquals(damaged, problem(FstBytes.table(FstBytes().vector().toByteArray()) + ByteArray(8)))
         assertEquals(damaged, problem(FstBytes().vector(version = 1).toByteArray()))
+        assertEquals(damaged, problem(FstBytes().vector(states = -2).toByteArray()))
+        assertEquals(null, problem(FstBytes().const(aligned = false, first = 1).toByteArray()))
+        assertEquals(damaged, problem(FstBytes().const(aligned = false, first = 2).toByteArray()))
+        assertEquals(damaged, problem(FstBytes().const(aligned = false, first = -1).toByteArray()))
         // Archives without rules are complete.
         assertEquals(null, problem(FstBytes.table()))
         assertEquals(damaged, problem(FstBytes.table().copyOf(16)))

@@ -22,6 +22,11 @@
       "id": "cut-file",
       "claim": "A rule file that is cut off returns an error, and the app keeps running.",
       "proofMode": "state"
+    },
+    {
+      "id": "whole-archive",
+      "claim": "Whole archives of both kinds load, and the model speaks.",
+      "proofMode": "state"
     }
   ],
   "workflow": {
@@ -492,7 +497,7 @@
       "cut-fst-file-start": {
         "action": "audiolab.query",
         "intent": "Load a rule file that is cut off, as ruleFstsFile.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFstsFile:'cut.fst'}}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{writeFile:{from:'kokoro-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFstsFile:'cut.fst'}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
@@ -540,20 +545,114 @@
           "cut-file"
         ],
         "intent": "The error says what is wrong.",
-        "next": "cut-far-file-start"
+        "next": "build-archives"
       },
-      "cut-far-file-start": {
+      "build-archives": {
         "action": "audiolab.query",
-        "intent": "Load a rule file that is cut off, as ruleFarsFile.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFarsFile:'cut.fst'}}))",
+        "intent": "Build the two kinds of rule archives, each with one rule that leaves the text as it is, whole and cut off.",
+        "expression": "(function(){var b=[];function num(v,size){for(var i=0;i<size;i++)b.push(Math.floor(v/Math.pow(256,i))&255);}function text(s){num(s.length,4);for(var i=0;i<s.length;i++)b.push(s.charCodeAt(i));}function rule(){text('rule');num(2125659606,4);text('vector');text('standard');num(2,4);num(0,4);num(3,8);num(0,8);num(1,8);num(127,8);num(0,4);num(127,8);for(var c=1;c<128;c++){num(c,4);num(c,4);num(0,4);num(0,4);}}function save(size){return btoa(String.fromCharCode.apply(null,b.slice(0,size)));}var f=globalThis.__rulesFiles={};num(2125656924,4);num(1,4);rule();var count=b.length;num(1,8);num(8,8);num(1,8);f.table=save(b.length);f.tableCut=save(count-500);b=[];num(5656924,4);num(1,4);rule();num(0,4);f.list=save(b.length);f.listCut=save(b.length-4);return JSON.stringify({table:f.table.length,list:f.list.length});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "list"
+        },
+        "next": "far-table-start"
+      },
+      "far-table-start": {
+        "action": "audiolab.query",
+        "intent": "Load a whole archive of the table kind, as ruleFarsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{writeFile:{to:'table.far',base64:globalThis.__rulesFiles.table},config:{ruleFarsFile:'table.far'}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
           "value": "pending"
         },
-        "next": "cut-far-file-wait"
+        "next": "far-table-wait"
       },
-      "cut-far-file-wait": {
+      "far-table-wait": {
+        "action": "audiolab.query",
+        "intent": "The engine loads it and speaks.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "far-list-start",
+        "proves": [
+          "whole-archive"
+        ]
+      },
+      "far-list-start": {
+        "action": "audiolab.query",
+        "intent": "Load a whole archive of the list kind, as ruleFarsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{writeFile:{to:'list.far',base64:globalThis.__rulesFiles.list},config:{ruleFarsFile:'list.far'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "far-list-wait"
+      },
+      "far-list-wait": {
+        "action": "audiolab.query",
+        "intent": "The engine loads it and speaks.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "far-table-cut-start",
+        "proves": [
+          "whole-archive"
+        ]
+      },
+      "far-table-cut-start": {
+        "action": "audiolab.query",
+        "intent": "Load an archive of the table kind that is cut off, as ruleFarsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{writeFile:{to:'table-cut.far',base64:globalThis.__rulesFiles.tableCut},config:{ruleFarsFile:'table-cut.far'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "far-table-cut-wait"
+      },
+      "far-table-cut-wait": {
         "action": "audiolab.query",
         "intent": "The call ends with an error instead of a crash.",
         "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
@@ -579,15 +678,68 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 120000,
-        "next": "cut-far-file-error"
+        "next": "far-table-cut-error"
       },
-      "cut-far-file-error": {
+      "far-table-cut-error": {
         "action": "assert_output",
-        "source": "cut-far-file-wait",
+        "source": "far-table-cut-wait",
         "assert": {
           "path": "$.error",
           "operator": "matches",
-          "value": "ruleFarsFile 'cut\\.fst' is cut off or damaged"
+          "value": "ruleFarsFile 'table-cut\\.far' is cut off or damaged"
+        },
+        "proves": [
+          "cut-file"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "far-list-cut-start"
+      },
+      "far-list-cut-start": {
+        "action": "audiolab.query",
+        "intent": "Load an archive of the list kind that is cut off, as ruleFarsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{writeFile:{to:'list-cut.far',base64:globalThis.__rulesFiles.listCut},config:{ruleFarsFile:'list-cut.far'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "far-list-cut-wait"
+      },
+      "far-list-cut-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "far-list-cut-error"
+      },
+      "far-list-cut-error": {
+        "action": "assert_output",
+        "source": "far-list-cut-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "ruleFarsFile 'list-cut\\.far' is cut off or damaged"
         },
         "proves": [
           "cut-file"
