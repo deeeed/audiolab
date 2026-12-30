@@ -94,7 +94,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
     private var needsReferenceAudio = false
     /** Splits long text for a Kitten model. Null when another model is loaded. */
     private var kittenText: KittenText? = null
-    /** Most models read it from the options of each generation, not from the engine config. */
+    /** Goes with every generation, because most models ignore the one in the engine config. */
     private var silenceScale = 0.2f
     private var currentSampleRate: Int = 22050 // Default to 22050 Hz (common for speech)
     
@@ -139,10 +139,11 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                         ttsConfig.maxNumSentences = sentences
                     }
                 }
-                if (modelConfig.hasKey("silenceScale")) {
-                    ttsConfig.silenceScale = checkedSilenceScale(modelConfig.getDouble("silenceScale"))
+                silenceScale = if (modelConfig.hasKey("silenceScale")) {
+                    checkedSilenceScale(modelConfig.getDouble("silenceScale"))
+                } else {
+                    0.2f
                 }
-                silenceScale = ttsConfig.silenceScale
                 
                 // Save reference to model config for parameter overrides
                 this.ttsModelConfig = ttsModelConfig

@@ -22,24 +22,24 @@ internal class FstBytes {
     fun size() = out.size()
     fun toByteArray(): ByteArray = out.toByteArray()
 
-    private fun header(type: String, arc: String, version: Int, flags: Int, states: Long) =
-        int(RuleFile.FST).string(type).string(arc).int(version).int(flags).long(3).long(0).long(states).long(2)
+    private fun header(type: String, arc: String, version: Int, flags: Int, states: Long, start: Long = 0) =
+        int(RuleFile.FST).string(type).string(arc).int(version).int(flags).long(3).long(start).long(states).long(2)
 
-    private fun arc() = int(65).int(66).int(0).int(1)
+    private fun arc(to: Int = 1) = int(65).int(66).int(0).int(to)
 
     /** Two states and two arcs. */
-    fun vector(type: String = "vector", arc: String = "standard", flags: Int = 0, states: Long = 2, symbols: Int = 0, version: Int = 2) = apply {
-        header(type, arc, version, flags, states)
+    fun vector(type: String = "vector", arc: String = "standard", flags: Int = 0, states: Long = 2, symbols: Int = 0, version: Int = 2, start: Long = 0, to: Int = 1) = apply {
+        header(type, arc, version, flags, states, start)
         repeat(symbols) { int(2125658996).string("names").long(2).long(2).string("a").long(0).string("b").long(1) }
-        int(0).long(2).arc().arc().int(0).long(0)
+        int(0).long(2).arc().arc(to).int(0).long(0)
     }
 
-    fun const(aligned: Boolean, first: Int = 0) = apply {
+    fun const(aligned: Boolean, first: Int = 0, to: Int = 1) = apply {
         header("const", "standard", 2, if (aligned) 4 else 0, 2)
         if (aligned) align()
         repeat(2) { int(0).int(first).int(1).int(0).int(0) }
         if (aligned) align()
-        arc().arc()
+        arc().arc(to)
     }
 
     companion object {
@@ -106,6 +106,14 @@ class RuleFileTest {
         assertEquals(null, problem(FstBytes().const(aligned = false, first = 1).toByteArray()))
         assertEquals(damaged, problem(FstBytes().const(aligned = false, first = 2).toByteArray()))
         assertEquals(damaged, problem(FstBytes().const(aligned = false, first = -1).toByteArray()))
+        // A start or an arc that leads to a state that is not there. -1 is a rule without states.
+        assertEquals(null, problem(FstBytes().vector(start = -1).toByteArray()))
+        for (start in listOf(-2L, 2L)) assertEquals(damaged, problem(FstBytes().vector(start = start).toByteArray()))
+        for (to in listOf(-1, 2)) {
+            assertEquals(damaged, problem(FstBytes().vector(to = to).toByteArray()))
+            assertEquals(damaged, problem(FstBytes().vector(states = -1, to = to).toByteArray()))
+            assertEquals(damaged, problem(FstBytes().const(aligned = true, to = to).toByteArray()))
+        }
         // Archives without rules are complete.
         assertEquals(null, problem(FstBytes.table()))
         assertEquals(damaged, problem(FstBytes.table().copyOf(16)))

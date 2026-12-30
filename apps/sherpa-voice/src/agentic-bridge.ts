@@ -2486,11 +2486,11 @@ if (__DEV__) {
                     if (file) {
                         const encoding = FileSystem.EncodingType.Base64
                         await FileSystem.writeAsStringAsync(
-                            `${modelDir}/${file.to}`,
+                            `file://${modelDir}/${file.to}`,
                             'base64' in file
                                 ? file.base64
                                 : await FileSystem.readAsStringAsync(
-                                      `${modelDir}/${file.from}`,
+                                      `file://${modelDir}/${file.from}`,
                                       {
                                           encoding,
                                           position: 0,

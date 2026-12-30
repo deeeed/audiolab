@@ -19,7 +19,7 @@ import CSherpaOnnx
     private var needsReferenceAudio = false
     /// Lexicon files of a Kitten model, or nil when another model is loaded.
     private var kittenText: KittenText?
-    /// Most models read it from the options of each generation, not from the engine config.
+    /// Goes with every generation, because most models ignore the one in the engine config.
     private var silenceScale: Float = 0.2
     private var sampleRate: Int = 16000
     private var audioPlayer: AVAudioPlayer?
@@ -61,9 +61,8 @@ import CSherpaOnnx
                 model: model,
                 ruleFsts: try TtsModels.rules(config, "ruleFstsFile"),
                 ruleFars: try TtsModels.rules(config, "ruleFarsFile"),
-                maxNumSentences: try TtsModels.maxNumSentences(config),
-                silenceScale: try TtsModels.silenceScale(config))
-            silenceScale = cTtsConfig.silence_scale
+                maxNumSentences: try TtsModels.maxNumSentences(config))
+            silenceScale = try TtsModels.silenceScale(config)
 
             needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
             kittenText = config["ttsModelType"] as? String == "kitten" ? try KittenText(lexicon: String(cString: model.kitten.lexicon)) : nil

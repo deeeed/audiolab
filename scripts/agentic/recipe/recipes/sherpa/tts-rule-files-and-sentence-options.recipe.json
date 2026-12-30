@@ -10,7 +10,7 @@
     },
     {
       "id": "silence",
-      "claim": "silenceScale reaches the engine for a model that reads it per generation and for one that reads it from the engine config.",
+      "claim": "silenceScale changes the pauses.",
       "proofMode": "state"
     },
     {
@@ -25,7 +25,7 @@
     },
     {
       "id": "whole-archive",
-      "claim": "Whole archives of both kinds load, and the model speaks.",
+      "claim": "The engine applies the rules of whole archives of both kinds.",
       "proofMode": "state"
     }
   ],
@@ -549,18 +549,57 @@
       },
       "build-archives": {
         "action": "audiolab.query",
-        "intent": "Build the two kinds of rule archives, each with one rule that leaves the text as it is, whole and cut off.",
-        "expression": "(function(){var b=[];function num(v,size){for(var i=0;i<size;i++)b.push(Math.floor(v/Math.pow(256,i))&255);}function text(s){num(s.length,4);for(var i=0;i<s.length;i++)b.push(s.charCodeAt(i));}function rule(){text('rule');num(2125659606,4);text('vector');text('standard');num(2,4);num(0,4);num(3,8);num(0,8);num(1,8);num(127,8);num(0,4);num(127,8);for(var c=1;c<128;c++){num(c,4);num(c,4);num(0,4);num(0,4);}}function save(size){return btoa(String.fromCharCode.apply(null,b.slice(0,size)));}var f=globalThis.__rulesFiles={};num(2125656924,4);num(1,4);rule();var count=b.length;num(1,8);num(8,8);num(1,8);f.table=save(b.length);f.tableCut=save(count-500);b=[];num(5656924,4);num(1,4);rule();num(0,4);f.list=save(b.length);f.listCut=save(b.length-4);return JSON.stringify({table:f.table.length,list:f.list.length});})()",
+        "intent": "Build the two kinds of rule archives, whole and cut off. The rule in them drops everything after the first full stop.",
+        "expression": "(function(){var b=[];function num(v,size){for(var i=0;i<size;i++)b.push(Math.floor(v/Math.pow(256,i))&255);}function text(s){num(s.length,4);for(var i=0;i<s.length;i++)b.push(s.charCodeAt(i));}function rule(){text('rule');num(2125659606,4);text('vector');text('standard');num(2,4);num(0,4);num(3,8);num(0,8);num(2,8);num(254,8);for(var s=0;s<2;s++){num(0,4);num(127,8);for(var c=1;c<128;c++){num(c,4);num(s?0:c,4);num(0,4);num(s||c===46?1:0,4);}}}function save(size){return btoa(String.fromCharCode.apply(null,b.slice(0,size)));}var f=globalThis.__rulesFiles={};num(2125656924,4);num(1,4);rule();var count=b.length;num(1,8);num(8,8);num(1,8);f.table=save(b.length);f.tableCut=save(count-500);b=[];num(5656924,4);num(1,4);rule();num(0,4);f.list=save(b.length);f.listCut=save(b.length-4);return JSON.stringify({table:f.table.length,list:f.list.length});})()",
         "assert": {
           "operator": "not_null",
           "field": "list"
         },
+        "next": "far-none-start"
+      },
+      "far-none-start": {
+        "action": "audiolab.query",
+        "intent": "Speak two sentences without an archive.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three. Four five six seven eight nine ten.',{}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "far-none-wait"
+      },
+      "far-none-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['no-archive']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
         "next": "far-table-start"
       },
       "far-table-start": {
         "action": "audiolab.query",
         "intent": "Load a whole archive of the table kind, as ruleFarsFile.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{writeFile:{to:'table.far',base64:globalThis.__rulesFiles.table},config:{ruleFarsFile:'table.far'}}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three. Four five six seven eight nine ten.',{writeFile:{to:'table.far',base64:globalThis.__rulesFiles.table},config:{ruleFarsFile:'table.far'}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
@@ -570,8 +609,8 @@
       },
       "far-table-wait": {
         "action": "audiolab.query",
-        "intent": "The engine loads it and speaks.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['table']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
         "assert": {
           "all": [
             {
@@ -594,26 +633,12 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
-        "next": "far-table-check"
-      },
-      "far-table-check": {
-        "action": "assert_output",
-        "source": "far-table-wait",
-        "assert": {
-          "path": "$.status",
-          "operator": "eq",
-          "value": "success"
-        },
-        "proves": [
-          "whole-archive"
-        ],
-        "intent": "The model spoke with the archive loaded.",
         "next": "far-list-start"
       },
       "far-list-start": {
         "action": "audiolab.query",
         "intent": "Load a whole archive of the list kind, as ruleFarsFile.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{writeFile:{to:'list.far',base64:globalThis.__rulesFiles.list},config:{ruleFarsFile:'list.far'}}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three. Four five six seven eight nine ten.',{writeFile:{to:'list.far',base64:globalThis.__rulesFiles.list},config:{ruleFarsFile:'list.far'}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
@@ -623,8 +648,8 @@
       },
       "far-list-wait": {
         "action": "audiolab.query",
-        "intent": "The engine loads it and speaks.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['list']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
         "assert": {
           "all": [
             {
@@ -647,20 +672,30 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
-        "next": "far-list-check"
+        "next": "archives"
       },
-      "far-list-check": {
-        "action": "assert_output",
-        "source": "far-list-wait",
+      "archives": {
+        "action": "audiolab.query",
+        "intent": "With either archive only the first sentence is spoken.",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify(Object.assign({ok:c.table>0&&c.list>0&&c.table<c['no-archive']*0.7&&c.list<c['no-archive']*0.7},c));})()",
         "assert": {
-          "path": "$.status",
+          "operator": "not_null",
+          "field": "ok"
+        },
+        "next": "archives-check"
+      },
+      "archives-check": {
+        "action": "assert_output",
+        "source": "archives",
+        "assert": {
+          "path": "$.ok",
           "operator": "eq",
-          "value": "success"
+          "value": true
         },
         "proves": [
           "whole-archive"
         ],
-        "intent": "The model spoke with the archive loaded.",
+        "intent": "The engine applied both archives.",
         "next": "far-table-cut-start"
       },
       "far-table-cut-start": {

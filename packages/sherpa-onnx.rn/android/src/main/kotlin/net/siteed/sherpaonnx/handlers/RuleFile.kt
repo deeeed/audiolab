@@ -63,7 +63,8 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         val arc = string()
         val version = int()
         val flags = int()
-        skip(1, 16) // properties and start state
+        skip(1, 8) // properties
+        val start = long()
         val states = long()
         val arcs = long()
         if (type !in listOf("vector", "const") || arc != "standard") {
@@ -72,6 +73,8 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         ensure(version >= if (type == "vector") 2 else 1)
         if (flags and 1 != 0) symbols()
         if (flags and 2 != 0) symbols()
+        var last = start // highest state that the start or an arc leads to
+        var found = states
         if (type == "const") {
             val aligned = version == 1 || flags and 4 != 0
             if (aligned) align()
@@ -85,17 +88,32 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
                 ensure(first + count <= arcs)
             }
             if (aligned) align()
-            skip(arcs, 16)
+            last = maxOf(last, arcs(arcs))
         } else {
             // A file written to a pipe has -1 states and goes on to its end.
             ensure(states >= -1)
             var state = 0L
             while (if (states < 0) at < end else state < states) {
                 skip(1, 4)
-                skip(long(), 16)
+                last = maxOf(last, arcs(long()))
                 state++
             }
+            found = state
         }
+        ensure(start >= -1 && last < found)
+    }
+
+    /** Highest state that the next [count] arcs lead to. */
+    private fun arcs(count: Long): Long {
+        val from = at
+        skip(count, 16)
+        var last = -1
+        for (i in 0 until count) {
+            val state = data.getInt((from + 16 * i + 12).toInt())
+            ensure(state >= 0)
+            last = maxOf(last, state)
+        }
+        return last.toLong()
     }
 
     private fun symbols() {

@@ -71,7 +71,8 @@ struct RuleFile {
         try ensure(int() == Self.fst)
         let type = try string(), arc = try string()
         let version = try int(), flags = try int()
-        try skip(1, 16) // properties and start state
+        try skip(1, 8) // properties
+        let start = try long()
         let states = try long(), arcs = try long()
         guard ["vector", "const"].contains(type), arc == "standard" else {
             throw TtsConfigError("has rules of type '\(type)' with '\(arc)' arcs, expected vector or const with standard arcs")
@@ -79,6 +80,8 @@ struct RuleFile {
         try ensure(version >= (type == "vector" ? 2 : 1))
         if flags & 1 != 0 { try symbols() }
         if flags & 2 != 0 { try symbols() }
+        var last = start // highest state that the start or an arc leads to
+        var found = states
         if type == "const" {
             let aligned = version == 1 || flags & 4 != 0
             if aligned { try align() }
@@ -91,17 +94,32 @@ struct RuleFile {
                 try ensure(Int(first) + Int(count) <= arcs)
             }
             if aligned { try align() }
-            try skip(arcs, 16)
+            last = max(last, try self.arcs(arcs))
         } else {
             // A file written to a pipe has -1 states and goes on to its end.
             try ensure(states >= -1)
             var state = 0
             while states < 0 ? at < end : state < states {
                 try skip(1, 4)
-                try skip(long(), 16)
+                last = max(last, try self.arcs(long()))
                 state += 1
             }
+            found = state
         }
+        try ensure(start >= -1 && last < found)
+    }
+
+    /// Highest state that the next `count` arcs lead to.
+    private mutating func arcs(_ count: Int) throws -> Int {
+        let from = at
+        try skip(count, 16)
+        var last: Int32 = -1
+        for i in 0..<count {
+            let state = data.loadUnaligned(fromByteOffset: from + 16 * i + 12, as: Int32.self)
+            try ensure(state >= 0)
+            last = max(last, state)
+        }
+        return Int(last)
     }
 
     private mutating func symbols() throws {
