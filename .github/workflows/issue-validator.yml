@@ -2,19 +2,15 @@ name: Issue Validator
 
 on:
   issues:
-    types: [opened, edited]
+    types: [opened]
 
 # Without this the default GITHUB_TOKEN is read-only and every write fails with
 # "Resource not accessible by integration" — which is why this workflow has failed on
-# every run. The script calls issues.addLabels, issues.createComment and issues.update,
+# every run. The script calls issues.addLabels and issues.createComment,
 # so `issues: write` is the whole requirement; contents stays read-only.
 permissions:
   contents: read
   issues: write
-
-# One run at a time for an issue, so the newest edit decides.
-concurrency:
-  group: issue-validator-${{ github.event.issue.number }}
 
 jobs:
   validate:
@@ -22,9 +18,6 @@ jobs:
     # is a bug-report form, and it fits an external bug report — it does not fit a
     # maintainer's engineering write-up, which uses "## Summary" and has no
     # "expo-audio-studio version:" line because it is not a version-specific report.
-    #
-    # The trigger includes `edited`, so without this an edit of the repo's own issues would
-    # ask for template sections too.
     if: >-
       github.event.issue.author_association != 'OWNER' &&
       github.event.issue.author_association != 'MEMBER' &&
@@ -38,41 +31,13 @@ jobs:
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
+            // The issue stays open either way: a report in another format can be right.
             const target = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number };
-            // The event can be older than the issue: read it as it is now.
-            const { data: issue } = await github.rest.issues.get(target);
-            // Without the hints of the template.
-            const body = (issue.body || '').replace(/<!--.*?-->/gs, '');
-            const missing = [];
-
-            if (!issue.title.startsWith('[BUG]')) {
-              missing.push('A title that starts with [BUG]');
-            } else if (issue.title.replace('[BUG]', '').trim().length < 10) {
-              missing.push('A title that says what is wrong');
+            const complete = (context.payload.issue.body || '').includes('## Environment');
+            if (!complete) {
+              await github.rest.issues.createComment({
+                ...target,
+                body: 'Thanks for the report. If they are not in it yet, please add the package and its version, the platform and OS version, and steps to reproduce.'
+              });
             }
-            for (const section of ['## Environment', '## Description']) {
-              if (!body.includes(section)) missing.push(`The section "${section}"`);
-            }
-            for (const field of ['expo-audio-studio version:', 'Platform & OS version:']) {
-              const line = body.split('\n').find((text) => text.includes(field));
-              if (!line || !line.split(field)[1].trim()) missing.push(field.slice(0, -1));
-            }
-            const description = body.match(/## Description\s+(.*?)(?=\s*##|$)/s);
-            if (description && description[1].trim().length < 20) {
-              missing.push('A longer description');
-            }
-
-            const incomplete = issue.labels.some((label) => label.name === 'incomplete');
-            if (missing.length === 0) {
-              if (incomplete) await github.rest.issues.removeLabel({ ...target, name: 'incomplete' });
-              await github.rest.issues.addLabels({ ...target, labels: ['triage'] });
-              return;
-            }
-
-            // Ask once for all of it. The issue stays open: a report in another format can be right.
-            if (incomplete) return;
-            await github.rest.issues.createComment({
-              ...target,
-              body: `Thanks for the report. The template also asks for:\n${missing.map((item) => `- ${item}`).join('\n')}\n\nIf it helps to reproduce the problem, please add it by editing the issue.`
-            });
-            await github.rest.issues.addLabels({ ...target, labels: ['incomplete'] });
+            await github.rest.issues.addLabels({ ...target, labels: [complete ? 'triage' : 'incomplete'] });
