@@ -480,4 +480,35 @@ describe('MoonshineService', () => {
       })
     );
   });
+
+  it('sends no progress for a live session after an aborted transcribe()', async () => {
+    mockNativeModule.createTranscriberFromFiles.mockResolvedValue({
+      success: true,
+      transcriberId: 'transcriber-1',
+    });
+    const service = new MoonshineService();
+    const transcriber = await service.createTranscriberFromFiles({
+      modelArch: 'small-streaming',
+      modelPath: '/tmp/moonshine-small',
+    });
+    const listener = jest.fn();
+    transcriber.addListener(listener);
+
+    await expect(
+      transcriber.transcribe({
+        input: [0, 0, 0],
+        progress: {},
+        sampleRate: 16000,
+        signal: { aborted: true },
+      })
+    ).rejects.toThrow('cancelled');
+    mockEventListeners.get(MOONSHINE_EVENT_NAME)?.({
+      line: { durationMs: 1000, lineId: 'line-1', startedAtMs: 0, text: 'Hi' },
+      streamId: 'transcriber-1:stream-1',
+      transcriberId: 'transcriber-1',
+      type: 'lineStarted',
+    });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });

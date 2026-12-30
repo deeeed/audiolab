@@ -10,6 +10,7 @@ import CSherpaOnnx
     private var extractor: OpaquePointer?  // const SherpaOnnxSpeakerEmbeddingExtractor *
     private var manager: OpaquePointer?    // const SherpaOnnxSpeakerEmbeddingManager *
     private var stream: OpaquePointer?     // const SherpaOnnxOnlineStream *
+    private var streamRate = StreamRate()
     private var embeddingDim: Int = 0
     private var expectedSampleRate: Int = 16_000
 
@@ -79,6 +80,7 @@ import CSherpaOnnx
         let streamPtr = SherpaOnnxSpeakerEmbeddingExtractorCreateStream(extractor)
         if streamPtr != nil {
             stream = streamPtr
+            streamRate = StreamRate()
         }
 
         NSLog("%@ Speaker ID initialized, embeddingDim=%d", SherpaOnnxSpeakerIdHandler.TAG, embeddingDim)
@@ -102,6 +104,10 @@ import CSherpaOnnx
             if let val = samples[i] as? NSNumber {
                 floatSamples.append(val.floatValue)
             }
+        }
+
+        if let error = streamRate.error(sampleRate: sampleRate, sampleCount: floatSamples.count) {
+            return ["success": false, "samplesProcessed": 0, "error": error]
         }
 
         SherpaOnnxOnlineStreamAcceptWaveform(streamPtr, Int32(sampleRate), floatSamples, Int32(floatSamples.count))
@@ -150,6 +156,12 @@ import CSherpaOnnx
         ]
     }
 
+    /// The manager reads as many values as the model has, also past the end of a shorter embedding.
+    private func embeddingError(_ embedding: [Float]) -> String? {
+        embedding.count == embeddingDim
+            ? nil : "The embedding has \(embedding.count) values, but the model needs \(embeddingDim)"
+    }
+
     // MARK: - Register speaker
 
     @objc public func registerSpeaker(_ name: String, embedding: NSArray) -> NSDictionary {
@@ -163,6 +175,10 @@ import CSherpaOnnx
             if let val = embedding[i] as? NSNumber {
                 floatEmbedding.append(val.floatValue)
             }
+        }
+
+        if let error = embeddingError(floatEmbedding) {
+            return ["success": false, "error": error]
         }
 
         let added = SherpaOnnxSpeakerEmbeddingManagerAdd(managerPtr, name, floatEmbedding)
@@ -230,6 +246,10 @@ import CSherpaOnnx
             }
         }
 
+        if let error = embeddingError(floatEmbedding) {
+            return ["success": false, "speakerName": "", "identified": false, "error": error]
+        }
+
         let namePtr = SherpaOnnxSpeakerEmbeddingManagerSearch(managerPtr, floatEmbedding, threshold)
         var speakerName = ""
         if let namePtr = namePtr {
@@ -263,6 +283,10 @@ import CSherpaOnnx
             if let val = embedding[i] as? NSNumber {
                 floatEmbedding.append(val.floatValue)
             }
+        }
+
+        if let error = embeddingError(floatEmbedding) {
+            return ["success": false, "verified": false, "error": error]
         }
 
         let verified = SherpaOnnxSpeakerEmbeddingManagerVerify(managerPtr, name, floatEmbedding, threshold)
@@ -541,6 +565,7 @@ import CSherpaOnnx
         let newStream = SherpaOnnxSpeakerEmbeddingExtractorCreateStream(extractorPtr)
         if newStream != nil {
             stream = newStream
+            streamRate = StreamRate()
         }
     }
 

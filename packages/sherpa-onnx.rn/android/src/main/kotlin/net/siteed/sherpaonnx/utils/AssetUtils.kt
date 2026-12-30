@@ -5,6 +5,8 @@ import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 
 /**
  * Utility class for working with Android assets
@@ -13,17 +15,24 @@ object AssetUtils {
     private const val TAG = "AssetUtils"
 
     /**
-     * Helper method to clean file paths by removing file:// or file:/ prefixes
-     * Useful for handling paths from Expo and React Native
-     * @param path The file path that might contain a prefix
-     * @return The cleaned path without file:// or file:/ prefixes
+     * The path a file: URI names (file:/x, file:///x or file://localhost/x, percent-encoded).
+     * Other paths stay as they are. Mirrors cleanFilePath in fileUtils.ts.
      */
     fun cleanFilePath(path: String): String {
-        return when {
-            path.startsWith("file://") -> path.substring(7)
-            path.startsWith("file:/") -> path.substring(6)
-            else -> path
+        if (!path.startsWith("file:", ignoreCase = true)) return path
+        val rest = path.substring(5).removePrefix("//").let {
+            if (it.startsWith("localhost/", ignoreCase = true)) it.substring(9) else it
         }
+        // A '%' that does not start an escape stays as it is.
+        val decoded = Regex("(?:%[0-9a-fA-F]{2})+").replace(rest) { escapes ->
+            val bytes = escapes.value.split("%").drop(1).map { it.toInt(16).toByte() }.toByteArray()
+            try {
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+            } catch (_: CharacterCodingException) {
+                escapes.value
+            }
+        }
+        return if (decoded.startsWith("/")) decoded else "/$decoded"
     }
 
     /**

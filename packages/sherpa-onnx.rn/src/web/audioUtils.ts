@@ -27,20 +27,12 @@ export function samplesToWav(samples: Float32Array, sampleRate: number): Blob {
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-// Module-level references so stopAudioPlayback() can interrupt active playback.
-let _activeSource: AudioBufferSourceNode | null = null;
-let _activeContext: AudioContext | null = null;
+// Module-level reference so stopAudioPlayback() can interrupt active playback.
+let _stopActive: (() => void) | null = null;
 
 /** Stop any audio currently playing via playAudioSamples(). No-op if nothing is playing. */
 export function stopAudioPlayback(): void {
-  if (_activeSource) {
-    try { _activeSource.stop(); } catch (_) {}
-    _activeSource = null;
-  }
-  if (_activeContext) {
-    _activeContext.close().catch(() => {});
-    _activeContext = null;
-  }
+  _stopActive?.();
 }
 
 export async function playAudioSamples(
@@ -67,17 +59,22 @@ export async function playAudioSamples(
   const source = audioContext.createBufferSource();
   source.buffer = buf;
   source.connect(audioContext.destination);
-  source.start();
-
-  _activeSource = source;
-  _activeContext = audioContext;
 
   return new Promise((resolve) => {
-    source.onended = () => {
-      _activeSource = null;
-      _activeContext = null;
+    // Also runs on a stop, because a closed context may never send onended.
+    const finish = () => {
+      source.onended = null;
+      if (_stopActive === stop) _stopActive = null;
+      audioContext.close().catch(() => {});
       resolve();
     };
+    const stop = () => {
+      try { source.stop(); } catch (_) {}
+      finish();
+    };
+    source.onended = finish;
+    _stopActive = stop;
+    source.start();
   });
 }
 
@@ -88,6 +85,7 @@ export async function playAudioSamples(
 export function decodeWav(
   buffer: ArrayBuffer
 ): { samples: Float32Array; sampleRate: number } | null {
+  if (buffer.byteLength < 44) return null;
   const view = new DataView(buffer);
   // Basic WAV header validation
   if (view.getUint32(0, false) !== 0x52494646) return null; // "RIFF"
@@ -102,20 +100,22 @@ export function decodeWav(
 
   // Find "data" chunk
   let dataOffset = 36;
+  let dataSize = -1;
   while (dataOffset < buffer.byteLength - 8) {
     const tag = view.getUint32(dataOffset, false);
     const chunkSize = view.getUint32(dataOffset + 4, true);
     if (tag === 0x64617461) {
       // "data"
       dataOffset += 8;
+      // Other chunks can follow. A file written as a stream has 0 or a size past its end.
+      dataSize = Math.min(chunkSize || Infinity, buffer.byteLength - dataOffset);
       break;
     }
-    dataOffset += 8 + chunkSize;
+    dataOffset += 8 + chunkSize + (chunkSize % 2); // chunks are padded to an even size
   }
+  if (dataSize < 0) return null;
 
-  const numSamples = Math.floor(
-    (buffer.byteLength - dataOffset) / 2 / channels
-  );
+  const numSamples = Math.floor(dataSize / 2 / channels);
   const samples = new Float32Array(numSamples);
   for (let i = 0; i < numSamples; i++) {
     // Take first channel only for mono ASR
@@ -134,6 +134,7 @@ export async function fetchAndDecodeAudio(
   signal?: AbortSignal
 ): Promise<{ samples: Float32Array; sampleRate: number }> {
   const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
   const buffer = await response.arrayBuffer();
 
   // Try WAV decoding first (faster, no async overhead)

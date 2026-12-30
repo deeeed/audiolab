@@ -109,6 +109,11 @@ import CSherpaOnnx
 
         NSLog("%@ Read WAV: sampleRate=%d, numSamples=%d", SherpaOnnxAudioTaggingHandler.TAG, sampleRate, numSamples)
 
+        if numSamples == 0 {
+            SherpaOnnxFreeWave(wave)
+            return ["success": false, "error": "The audio is empty"]
+        }
+
         // Create offline stream
         let streamPtr = SherpaOnnxAudioTaggingCreateOfflineStream(tagger)
         guard streamPtr != nil else {
@@ -170,6 +175,10 @@ import CSherpaOnnx
             if let val = samples[i] as? NSNumber {
                 floatSamples.append(val.floatValue)
             }
+        }
+
+        if floatSamples.isEmpty {
+            return ["success": false, "error": "The audio is empty"]
         }
 
         // Create offline stream

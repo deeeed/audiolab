@@ -114,7 +114,8 @@ function offsetWords(
 
 const DEFAULT_SAMPLE_RATE = 16000;
 const DEFAULT_UPDATE_INTERVAL_MS = 250;
-const DEFAULT_VAD_THRESHOLD = 0.008;
+// Loudness (RMS), unlike the speech probability in `options.vadThreshold`.
+const SPEECH_RMS_THRESHOLD = 0.008;
 const DEFAULT_END_SILENCE_MS = 500;
 const DEFAULT_LOOK_BEHIND_SAMPLES = 1600;
 const DEFAULT_MAX_SEGMENT_DURATION_MS = 15000;
@@ -422,14 +423,14 @@ export class MoonshineService {
   private readonly offlineProgressTracker = new OfflineProgressTracker();
   private readonly transcribers = new Map<string, WebTranscriberState>();
 
-  public addAudio(
+  public async addAudio(
     samples: number[],
     sampleRate: number
   ): Promise<{ success: boolean }> {
     return this.ensureDefaultTranscriber().addAudio(samples, sampleRate);
   }
 
-  public addAudioForTranscriber(
+  public async addAudioForTranscriber(
     transcriberId: string,
     samples: number[],
     sampleRate: number
@@ -443,7 +444,7 @@ export class MoonshineService {
     );
   }
 
-  public addAudioToStream(
+  public async addAudioToStream(
     streamId: string,
     samples: number[],
     sampleRate: number
@@ -455,7 +456,7 @@ export class MoonshineService {
     );
   }
 
-  public addAudioToStreamForTranscriber(
+  public async addAudioToStreamForTranscriber(
     transcriberId: string,
     streamId: string,
     samples: number[],
@@ -477,7 +478,7 @@ export class MoonshineService {
     };
   }
 
-  public clearIntents(
+  public async clearIntents(
     intentRecognizerId: string
   ): Promise<{ success: boolean }> {
     const state = this.getIntentRecognizerState(intentRecognizerId);
@@ -677,7 +678,7 @@ export class MoonshineService {
     return this.ensureDefaultTranscriber().removeStream(streamId);
   }
 
-  public removeStreamForTranscriber(
+  public async removeStreamForTranscriber(
     transcriberId: string,
     streamId: string
   ): Promise<{ success: boolean }> {
@@ -708,7 +709,7 @@ export class MoonshineService {
     return this.registerIntentInternal(_intentRecognizerId, _triggerPhrase);
   }
 
-  public setIntentThreshold(
+  public async setIntentThreshold(
     _intentRecognizerId: string,
     _threshold: number
   ): Promise<{ success: boolean }> {
@@ -721,34 +722,34 @@ export class MoonshineService {
     return this.ensureDefaultTranscriber().start();
   }
 
-  public startTranscriber(
+  public async startTranscriber(
     transcriberId: string
   ): Promise<{ success: boolean }> {
     const state = this.getTranscriberState(transcriberId);
-    const stream = this.getStreamState(state, state.defaultStreamId);
-    stream.isStarted = true;
-    return Promise.resolve({ success: true });
+    return this.startStreamInternal(
+      this.getStreamState(state, state.defaultStreamId)
+    );
   }
 
   public async startStream(streamId: string): Promise<{ success: boolean }> {
     return this.ensureDefaultTranscriber().startStream(streamId);
   }
 
-  public startStreamForTranscriber(
+  public async startStreamForTranscriber(
     transcriberId: string,
     streamId: string
   ): Promise<{ success: boolean }> {
     const state = this.getTranscriberState(transcriberId);
-    const stream = this.getStreamState(state, streamId);
-    stream.isStarted = true;
-    return Promise.resolve({ success: true });
+    return this.startStreamInternal(this.getStreamState(state, streamId));
   }
 
   public async stop(): Promise<{ success: boolean }> {
     return this.ensureDefaultTranscriber().stop();
   }
 
-  public stopTranscriber(transcriberId: string): Promise<{ success: boolean }> {
+  public async stopTranscriber(
+    transcriberId: string
+  ): Promise<{ success: boolean }> {
     const state = this.getTranscriberState(transcriberId);
     return this.stopStreamInternal(state, state.defaultStreamId);
   }
@@ -757,7 +758,7 @@ export class MoonshineService {
     return this.ensureDefaultTranscriber().stopStream(streamId);
   }
 
-  public stopStreamForTranscriber(
+  public async stopStreamForTranscriber(
     transcriberId: string,
     streamId: string
   ): Promise<{ success: boolean }> {
@@ -775,12 +776,6 @@ export class MoonshineService {
     transcriberId: string,
     params: MoonshineTranscribeParams
   ): Promise<MoonshineTranscriptionResult> {
-    this.offlineProgressTracker.begin(
-      transcriberId,
-      params.sampleRate,
-      params.input.length,
-      params.progress !== false && params.progress != null
-    );
     return runWithAbortSignal({
       cancel: async () => {
         // Another call may own the running job.
@@ -798,6 +793,12 @@ export class MoonshineService {
       },
       signal: params.signal,
       run: async (): Promise<MoonshineTranscriptionResult> => {
+        this.offlineProgressTracker.begin(
+          transcriberId,
+          params.sampleRate,
+          params.input.length,
+          params.progress !== false && params.progress != null
+        );
         if (!isPcmTranscriptionInput(params.input)) {
           throw new Error('Moonshine transcription input is not supported');
         }
@@ -823,7 +824,7 @@ export class MoonshineService {
     });
   }
 
-  public unregisterIntent(
+  public async unregisterIntent(
     _intentRecognizerId: string,
     _triggerPhrase: string
   ): Promise<{ success: boolean }> {
@@ -930,7 +931,7 @@ export class MoonshineService {
     try {
       await entry.model.load();
     } catch (error) {
-      this.stopUsingModels(models, userId);
+      this.stopUsingModels(models, userId, cacheKey);
       throw error;
     }
     return entry.model;
@@ -938,9 +939,11 @@ export class MoonshineService {
 
   private stopUsingModels<T extends { release(): void }>(
     models: Map<string, SharedModel<T>>,
-    userId: string
+    userId: string,
+    onlyCacheKey?: string
   ): void {
     for (const [cacheKey, { model, users }] of models) {
+      if (onlyCacheKey != null && cacheKey !== onlyCacheKey) continue;
       if (users.delete(userId) && users.size === 0) {
         models.delete(cacheKey);
         model.release();
@@ -1104,8 +1107,11 @@ export class MoonshineService {
   private getTranscriberState(transcriberId: string): WebTranscriberState {
     const state = this.transcribers.get(transcriberId);
     if (!state) {
-      throw new Error(
-        `Moonshine web transcriber "${transcriberId}" does not exist`
+      throw Object.assign(
+        new Error(
+          `Moonshine web transcriber "${transcriberId}" does not exist`
+        ),
+        { code: 'MOONSHINE_NOT_INITIALIZED' }
       );
     }
     return state;
@@ -1167,7 +1173,7 @@ export class MoonshineService {
 
     const state = this.getIntentRecognizerState(intentRecognizerId);
     const embedding = await state.model.getEmbedding(normalizedTriggerPhrase);
-    state.intents.set(normalizedTriggerPhrase, embedding);
+    state.intents.set(triggerPhrase, embedding);
     return { success: true };
   }
 
@@ -1288,12 +1294,18 @@ export class MoonshineService {
       string,
       MoonshineTranscriptionResult['lines'][number]
     >();
+    let failure: Error | undefined;
     const removeListener = this.addListener((event) => {
       if (
         event.transcriberId !== transcriberId ||
         event.streamId !== streamId
       ) {
         return;
+      }
+      if (event.type === 'error') {
+        failure ??= Object.assign(new Error(event.error), {
+          code: 'MOONSHINE_TRANSCRIBE_ERROR',
+        });
       }
       if (!event.line?.lineId) {
         return;
@@ -1309,6 +1321,7 @@ export class MoonshineService {
         startIndex += samplesPerChunk
       ) {
         this.throwIfOfflineTranscriptionCancelled(job);
+        if (failure) throw failure;
         const chunk = samples.slice(startIndex, startIndex + samplesPerChunk);
         await this.addAudioToStreamForTranscriber(
           transcriberId,
@@ -1349,6 +1362,7 @@ export class MoonshineService {
       this.throwIfOfflineTranscriptionCancelled(job);
       await this.stopStreamForTranscriber(transcriberId, streamId);
       this.throwIfOfflineTranscriptionCancelled(job);
+      if (failure) throw failure;
     } finally {
       this.clearOfflineTranscription(state, job);
       removeListener();
@@ -1368,7 +1382,7 @@ export class MoonshineService {
       text: lines
         .map((line) => line.text)
         .filter(Boolean)
-        .join('\n'),
+        .join(' '),
     };
   }
 
@@ -1485,6 +1499,9 @@ export class MoonshineService {
         this.throwIfOfflineTranscriptionCancelled(job);
         // Drafts exist only to send events, and cost a full pass per chunk.
         if (this.listeners.size === 0) break;
+        if (state.modelBasePath === '[memory]' && !progressModelBasePath) {
+          progressModel = state.model;
+        }
         progressModel ??= (
           await this.getOrCreateWebModel(
             transcriberId,
@@ -1495,6 +1512,8 @@ export class MoonshineService {
                 : state.modelBasePath)
           )
         ).model;
+        // Releasing the transcriber while that loads releases the model too.
+        this.throwIfOfflineTranscriptionCancelled(job);
         const partialSamples = samples.slice(
           0,
           Math.min(endIndex, samples.length)
@@ -1524,6 +1543,9 @@ export class MoonshineService {
             { wordTimestamps: false }
           );
         } catch (error) {
+          // The decoder with word timings fails on audio over about 9 seconds.
+          // The final pass handles that, so only the drafts stop.
+          if (!progressModelBasePath) break;
           throw new Error(`offline progress pass failed: ${String(error)}`);
         }
         const text = normalizeTranscriptText(transcription.text);
@@ -1650,6 +1672,9 @@ export class MoonshineService {
       );
 
       if (result.lines[0]) {
+        if (state.config.includeAudioData) {
+          result.lines[0].audioData = Array.from(samples);
+        }
         this.emit({
           line: {
             ...result.lines[0],
@@ -1770,7 +1795,6 @@ export class MoonshineService {
     const chunkDurationMs = (samples.length / sampleRate) * 1000;
     const rms = computeRms(samples);
     const options = transcriber.config.options;
-    const vadThreshold = options?.vadThreshold ?? DEFAULT_VAD_THRESHOLD;
     const endSilenceMs = DEFAULT_END_SILENCE_MS;
     const lookBehindSampleCount = Math.max(
       0,
@@ -1786,8 +1810,8 @@ export class MoonshineService {
       options?.vadMaxSegmentDurationMs ?? defaultMaxSegmentDurationMs
     );
     const isSpeechChunk =
-      rms >= vadThreshold ||
-      (stream.currentLineId != null && rms >= vadThreshold * 0.5);
+      rms >= SPEECH_RMS_THRESHOLD ||
+      (stream.currentLineId != null && rms >= SPEECH_RMS_THRESHOLD * 0.5);
     const previousLookBehind = stream.lookBehindSamples;
 
     if (isSpeechChunk) {
@@ -1804,7 +1828,7 @@ export class MoonshineService {
         );
         stream.segmentSamples = [...previousLookBehind, ...samples];
       } else {
-        stream.segmentSamples.push(...samples);
+        for (const sample of samples) stream.segmentSamples.push(sample);
       }
       stream.silenceDurationMs = 0;
       const updateIntervalMs =
@@ -1818,7 +1842,7 @@ export class MoonshineService {
         stream.lastRequestedAtMs = stream.processedDurationMs;
       }
     } else if (stream.currentLineId) {
-      stream.segmentSamples.push(...samples);
+      for (const sample of samples) stream.segmentSamples.push(sample);
       stream.silenceDurationMs += chunkDurationMs;
       if (stream.silenceDurationMs >= endSilenceMs) {
         stream.pendingFinalize = true;
@@ -2012,7 +2036,7 @@ export class MoonshineService {
             });
           }
           stream.lastCompletedAtMs = completedAtMs;
-          this.startNextLine(transcriber, stream, snapshotSamples.length);
+          this.startNextLine(stream, snapshotSamples.length);
         }
       } catch (error) {
         // Releasing the transcriber or the stream ends its running inference.
@@ -2047,15 +2071,12 @@ export class MoonshineService {
 
   /** Audio that came in while the last line was completed belongs to the next. */
   private startNextLine(
-    transcriber: WebTranscriberState,
     stream: WebStreamState,
     completedSampleCount: number
   ): void {
     const rest = stream.segmentSamples.slice(completedSampleCount);
     this.resetCurrentLine(stream);
-    const vadThreshold =
-      transcriber.config.options?.vadThreshold ?? DEFAULT_VAD_THRESHOLD;
-    if (rest.length === 0 || computeRms(rest) < vadThreshold) return;
+    if (rest.length === 0 || computeRms(rest) < SPEECH_RMS_THRESHOLD) return;
 
     stream.lineCounter += 1;
     stream.currentLineId = `${stream.streamId}:line:${stream.lineCounter}`;
@@ -2081,6 +2102,20 @@ export class MoonshineService {
     stream.pendingFinalize = false;
     stream.pendingRun = false;
     stream.lastTranscribedDurationMs = 0;
+  }
+
+  private async startStreamInternal(
+    stream: WebStreamState
+  ): Promise<{ success: boolean }> {
+    if (!stream.isStarted) {
+      // stop() may still be completing the last line.
+      while (stream.running) await stream.running;
+      // Every session starts at 0, as on Android and iOS.
+      stream.processedDurationMs = 0;
+      stream.lookBehindSamples = [];
+      stream.isStarted = true;
+    }
+    return { success: true };
   }
 
   private async stopStreamInternal(

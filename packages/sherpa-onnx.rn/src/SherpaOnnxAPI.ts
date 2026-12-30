@@ -65,6 +65,8 @@ import type {
 import { Platform } from 'react-native';
 import NativeModuleImport from './NativeSherpaOnnxSpec';
 import { WebSherpaOnnxImpl } from './WebSherpaOnnxImpl';
+import { toEngineAsrConfig } from './utils/asrConfig';
+import { cleanFilePath } from './utils/fileUtils';
 
 // On web, WebSherpaOnnxImpl already implements ApiInterface directly (object params).
 // On native, NativeModuleImport uses positional args — SherpaOnnxAPI adapts them below.
@@ -127,7 +129,8 @@ const nativeAdapter: ApiInterface = {
   },
 
   // ASR methods
-  initAsr(config: AsrModelConfig): Promise<AsrInitResult> {
+  async initAsr(publicConfig: AsrModelConfig): Promise<AsrInitResult> {
+    const config = toEngineAsrConfig(publicConfig);
     // Flatten modelFiles into top-level keys for TurboModule compatibility
     const nativeConfig: Record<string, unknown> = {
       modelDir: config.modelDir,
@@ -439,7 +442,10 @@ const nativeAdapter: ApiInterface = {
     message: string;
     extractedFiles: string[];
   }> {
-    return NativeSherpaOnnx.extractTarBz2(sourcePath, targetDir).then(
+    return NativeSherpaOnnx.extractTarBz2(
+      cleanFilePath(sourcePath),
+      cleanFilePath(targetDir)
+    ).then(
       (result: { success: boolean; message: string; extractedFiles?: string[] }) => ({
         ...result,
         extractedFiles: result.extractedFiles || [],

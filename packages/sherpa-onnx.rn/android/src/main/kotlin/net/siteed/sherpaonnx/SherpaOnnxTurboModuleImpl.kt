@@ -84,10 +84,6 @@ class SherpaOnnxTurboModuleImpl(
         implementation.processAudioSamples(sampleRate, audioBuffer, topK, promise)
     }
 
-    override fun computeAudioTagging(topK: Int, promise: Promise) {
-        implementation.computeAudioTagging(topK, promise)
-    }
-
     override fun processAndComputeAudioTagging(filePath: String, topK: Int, promise: Promise) {
         implementation.processAndComputeAudioTagging(filePath, topK, promise)
     }

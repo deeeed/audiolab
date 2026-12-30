@@ -26,3 +26,18 @@ test('never forwards the cluster threshold that Moonshine 0.1 rejects', () => {
   expect(android).not.toContain('speaker_id_cluster_threshold');
   expect(ios).not.toContain('speaker_id_cluster_threshold');
 });
+
+test('accepts a file URI for the input recording', () => {
+  expect(android).toMatch(
+    /"save_input_wav_path",\s*toFile\(it\.getString\("saveInputWavPath"\)\.orEmpty\(\)\)\.path/
+  );
+  expect(ios).toContain(
+    'addOption(@"save_input_wav_path", ResolvedLocalPathString('
+  );
+});
+
+test('exports package.json', () => {
+  expect(require('../../package.json').exports['./package.json']).toBe(
+    './package.json'
+  );
+});

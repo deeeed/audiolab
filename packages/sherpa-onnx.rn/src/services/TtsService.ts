@@ -132,6 +132,7 @@ export class TtsService {
   private initialized = false;
   private sampleRate = 0;
   private numSpeakers = 0;
+  private lengthScale = 1;
   private api: ApiInterface;
 
   constructor(api: ApiInterface) {
@@ -170,6 +171,7 @@ export class TtsService {
       this.initialized = result.success;
       this.sampleRate = result.sampleRate;
       this.numSpeakers = result.numSpeakers;
+      this.lengthScale = ('lengthScale' in config && config.lengthScale) || 1;
 
       return result;
     } catch (error) {
@@ -219,12 +221,9 @@ export class TtsService {
       const result = await this.api.generateTts({
         text,
         speakerId: options.speakerId ?? 0,
-        speakingRate: options.speakingRate ?? 1.0,
+        speakingRate: this.speedOf(options),
         playAudio: options.playAudio ?? false,
         fileNamePrefix: options.fileNamePrefix,
-        lengthScale: options.lengthScale,
-        noiseScale: options.noiseScale,
-        noiseScaleW: options.noiseScaleW,
         phonemeCodepoints: options.phonemeCodepoints,
         referenceAudioFile:
           options.referenceAudioFile &&
@@ -245,6 +244,16 @@ export class TtsService {
         error: error instanceof Error ? error.message : String(error),
       };
     }
+  }
+
+  /**
+   * The engine takes one speed per call, which is the inverse of a length scale.
+   */
+  private speedOf({ speakingRate = 1.0, lengthScale }: TtsOptions): number {
+    if (!lengthScale || !(lengthScale > 0)) return speakingRate;
+    const speed = speakingRate / lengthScale;
+    // At exactly 1 the engine uses the length scale from initialize() instead.
+    return speed === 1 && this.lengthScale !== 1 ? 1.000001 : speed;
   }
 
   /**

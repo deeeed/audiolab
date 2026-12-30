@@ -16,7 +16,6 @@ import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.WritableArray
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
-import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -46,15 +45,7 @@ private data class TranscriberState(
 class MoonshineModule(reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
 
-  private fun toFile(rawPath: String): File {
-    val trimmed = rawPath.trim()
-    return if (trimmed.startsWith("file://", ignoreCase = true)) {
-      val parsed = Uri.parse(trimmed)
-      parsed.path?.let(::File) ?: File(trimmed.removePrefix("file://"))
-    } else {
-      File(trimmed)
-    }
-  }
+  private fun toFile(rawPath: String): File = File(MoonshineOptionPolicy.localPath(rawPath))
 
   private fun resolveModelRootPath(rawPath: String, label: String): File {
     require(rawPath.isNotBlank()) { "Moonshine ${label} is required" }
@@ -771,7 +762,12 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
           )
         }
         if (it.hasKey("saveInputWavPath") && !it.isNull("saveInputWavPath")) {
-          options.add(TranscriberOption("save_input_wav_path", it.getString("saveInputWavPath")))
+          options.add(
+            TranscriberOption(
+              "save_input_wav_path",
+              toFile(it.getString("saveInputWavPath").orEmpty()).path
+            )
+          )
         }
         if (
           it.hasKey("speakerIdClusterThreshold") &&
@@ -929,6 +925,9 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
       requireNonNegativeHandle(handle, "load transcriber")
 
       val loadedDefaultStreamHandle = MoonshineDirectJni.createStream(handle)
+      if (loadedDefaultStreamHandle < 0) {
+        MoonshineDirectJni.freeTranscriber(handle)
+      }
       requireNonNegativeHandle(loadedDefaultStreamHandle, "create default stream")
 
       val transcriberId = nextTranscriberId()
@@ -1397,7 +1396,7 @@ class MoonshineModule(reactContext: ReactApplicationContext) :
       }
       requireNoError(MoonshineDirectJni.startStream(state.handle, streamHandle), "start stream")
 
-      val samplesPerChunk = ((sampleRate * chunkDurationMs) / 1000.0).toInt().coerceAtLeast(1)
+      val samplesPerChunk = MoonshineOptionPolicy.samplesPerChunk(sampleRate, chunkDurationMs)
       val totalSampleCount = audio.size
       var lastProgressEmitMs =
         if (progressEnabled) {

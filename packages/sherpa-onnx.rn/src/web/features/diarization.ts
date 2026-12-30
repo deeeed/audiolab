@@ -13,6 +13,8 @@ import {
   type Constructor,
   withDownloadProgress,
   freeModelFiles,
+  checkModelFiles,
+  modelFilesError,
 } from './mixinUtils';
 import {
   WasmWorkerManager,
@@ -49,6 +51,7 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
           numClusters: config?.numClusters,
           threshold: config?.threshold,
         };
+        const segmentationFile = `${fetchBase}/segmentation.onnx`;
         const embeddingFile = /^https?:/.test(config?.embeddingModelFile ?? '')
           ? config.embeddingModelFile
           : `${fetchBase}/embedding.onnx`;
@@ -68,9 +71,7 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
               {
                 ...engineConfig,
                 modelDir,
-                segmentationFile: toAbsoluteUrl(
-                  `${fetchBase}/segmentation.onnx`
-                ),
+                segmentationFile: toAbsoluteUrl(segmentationFile),
                 embeddingFile: toAbsoluteUrl(embeddingFile),
               },
               config?.onProgress
@@ -103,13 +104,17 @@ export function DiarizationMixin<TBase extends Constructor>(Base: TBase) {
 
         const loadedModel = await withDownloadProgress(config?.onProgress, () =>
           window.SherpaOnnx.SpeakerDiarization!.loadModel({
-            segmentation: `${fetchBase}/segmentation.onnx`,
+            segmentation: segmentationFile,
             embedding: embeddingFile,
             modelDir,
             debug,
           })
-        );
+        ).catch(modelFilesError('diarization', [segmentationFile, embeddingFile]));
 
+        checkModelFiles('diarization', loadedModel.modelDir, {
+          [loadedModel.segmentationPath]: segmentationFile,
+          [loadedModel.embeddingPath]: embeddingFile,
+        });
         try {
           checkCurrent();
           this.diarization?.free();

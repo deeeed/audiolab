@@ -25,6 +25,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
     private var speakerExtractor: SpeakerEmbeddingExtractor? = null
     private var speakerManager: SpeakerEmbeddingManager? = null
     private var stream: OnlineStream? = null
+    private var streamRate = StreamRate()
 
     companion object {
         private const val TAG = "SherpaOnnxSpeakerId"
@@ -67,6 +68,9 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
 
                 Log.i(TAG, "Initializing with config: model=$modelPath")
 
+                // Free the previous engine before the next one takes its memory
+                releaseResources()
+
                 // Initialize speaker embedding extractor
                 speakerExtractor = SpeakerEmbeddingExtractor(null, config)
 
@@ -77,6 +81,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
 
                 // Create initial stream and initialize manager
                 stream = speakerExtractor?.createStream()
+                streamRate = StreamRate()
 
                 // Check stream creation
                 if (stream == null) {
@@ -123,6 +128,15 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
             try {
                 if (speakerExtractor == null || stream == null) {
                     throw Exception("Speaker ID is not initialized")
+                }
+
+                // Unlike the errors below, this one keeps the audio of the stream.
+                val rateError = streamRate.error(sampleRate, audioBuffer.size())
+                if (rateError != null) {
+                    reactContext.runOnUiQueueThread {
+                        promise.reject("ERR_SPEAKER_ID_PROCESS", "Failed to process audio samples: $rateError")
+                    }
+                    return@execute
                 }
 
                 // Convert ReadableArray to FloatArray
@@ -208,6 +222,15 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
         }
     }
 
+    /** The engine ends the app when it searches or verifies an embedding of another length. */
+    private fun checkedEmbedding(embedding: ReadableArray): FloatArray {
+        val dim = speakerExtractor!!.dim()
+        if (embedding.size() != dim) {
+            throw Exception("The embedding has ${embedding.size()} values, but the model needs $dim")
+        }
+        return FloatArray(dim) { embedding.getDouble(it).toFloat() }
+    }
+
     /**
      * Register a speaker with the given name and embedding
      */
@@ -218,11 +241,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
                     throw Exception("Speaker ID is not initialized")
                 }
 
-                // Convert ReadableArray to FloatArray
-                val embeddingArray = FloatArray(embedding.size())
-                for (i in 0 until embedding.size()) {
-                    embeddingArray[i] = embedding.getDouble(i).toFloat()
-                }
+                val embeddingArray = checkedEmbedding(embedding)
 
                 // Add to speaker manager
                 val added = speakerManager!!.add(name, embeddingArray)
@@ -348,11 +367,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
                     throw Exception("Speaker ID is not initialized")
                 }
 
-                // Convert ReadableArray to FloatArray
-                val embeddingArray = FloatArray(embedding.size())
-                for (i in 0 until embedding.size()) {
-                    embeddingArray[i] = embedding.getDouble(i).toFloat()
-                }
+                val embeddingArray = checkedEmbedding(embedding)
 
                 // Search for matching speaker
                 Log.i(TAG, "Searching for matching speaker")
@@ -409,11 +424,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
                     return@execute
                 }
 
-                // Convert ReadableArray to FloatArray
-                val embeddingArray = FloatArray(embedding.size())
-                for (i in 0 until embedding.size()) {
-                    embeddingArray[i] = embedding.getDouble(i).toFloat()
-                }
+                val embeddingArray = checkedEmbedding(embedding)
 
                 // Verify speaker
                 val verified = speakerManager!!.verify(name, embeddingArray, threshold)
@@ -653,6 +664,7 @@ class SpeakerIdHandler(private val reactContext: ReactApplicationContext) {
         try {
             stream?.release()
             stream = speakerExtractor?.createStream()
+            streamRate = StreamRate()
         } catch (e: Exception) {
             Log.e(TAG, "Error resetting speaker ID stream: ${e.message}")
             stream = null

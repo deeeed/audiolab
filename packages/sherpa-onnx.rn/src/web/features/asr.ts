@@ -4,6 +4,7 @@ import {
   toAbsoluteUrl,
 } from '../wasmLoader';
 import { decodeWav } from '../audioUtils';
+import { toEngineAsrConfig } from '../../utils/asrConfig';
 import type {
   OnlineRecognizer,
   OnlineStream,
@@ -17,6 +18,7 @@ import type {
 import type { FileProcessOptions, WaveformInput } from '../../types/api';
 import {
   type Constructor,
+  checkStreamRate,
   withDownloadProgress,
   freeModelFiles,
 } from './mixinUtils';
@@ -47,7 +49,6 @@ const OFFLINE_ONLY_TYPES: ReadonlySet<string> = new Set([
   'telespeech_ctc',
   'wenet_ctc',
   'zipformer2_ctc',
-  'lstm',
   'qwen3',
   'cohere_transcribe',
 ]);
@@ -74,6 +75,17 @@ function ensureDir(dir: string): void {
   } catch {
     // Already exists
   }
+}
+
+const WHISPER_WINDOW_SECONDS = 29;
+
+/** The text of one decode stays as it is; several are joined with a space. */
+function joinTexts(texts: string[]): string {
+  if (texts.length === 1) return texts[0]!;
+  return texts
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .join(' ');
 }
 
 let loadCount = 0;
@@ -200,7 +212,7 @@ export function buildOfflineAsrPlan(
       mc.tdnn = { model: f('model', 'model.onnx') };
       break;
     case 'telespeech_ctc':
-      mc.telespeechCtc = f('model', 'model.onnx');
+      mc.teleSpeechCtc = f('model', 'model.onnx');
       break;
     case 'transducer': case 'zipformer': case 'zipformer2': case 'nemo_transducer':
       mc.transducer = { encoder: f('encoder', 'encoder.onnx'), decoder: f('decoder', 'decoder.onnx'), joiner: f('joiner', 'joiner.onnx') };
@@ -208,7 +220,13 @@ export function buildOfflineAsrPlan(
     case 'paraformer':
       mc.paraformer = { model: f('model', 'model.onnx') };
       break;
-    case 'nemo_ctc': case 'wenet_ctc': case 'zipformer2_ctc':
+    case 'zipformer2_ctc':
+      mc.zipformerCtc = { model: f('model', 'model.onnx') };
+      break;
+    case 'wenet_ctc':
+      mc.wenetCtc = { model: f('model', 'model.onnx') };
+      break;
+    case 'nemo_ctc':
       mc.nemoCtc = { model: f('model', 'model.onnx') };
       break;
     case 'cohere_transcribe': {
@@ -311,13 +329,16 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
     public asrOfflineRecognizer: OfflineRecognizer | null = null;
     public asrWorkers = new WorkerSlot();
     public asrWorkerIsOnline = false;
+    public asrIsWhisper = false;
+    public asrStreamRate: number | null = null;
 
-    async initAsr(config: AsrModelConfig): Promise<AsrInitResult> {
+    async initAsr(publicConfig: AsrModelConfig): Promise<AsrInitResult> {
       const checkCurrent = this.asrWorkers.beginInit('ASR');
       // Where a load on the main thread keeps its files. Each has its own, so
       // two at once cannot mix their models.
       let loadDir = '';
       try {
+        const config = toEngineAsrConfig(publicConfig);
         const debug = config.debug ? 1 : 0;
         const numThreads = 1;
         const sampleRate = 16000;
@@ -409,6 +430,7 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
           checkCurrent();
           this.asrWorkers.useLoaded();
           this.asrWorkerIsOnline = true;
+          this.asrIsWhisper = false;
           return { success: true, sampleRate, modelType: rawType };
         } catch (e) {
           warnWorkerFallback('ASR', e);
@@ -483,6 +505,7 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
           checkCurrent();
           this.asrWorkers.useLoaded();
           this.asrWorkerIsOnline = false;
+          this.asrIsWhisper = rawType === 'whisper';
           console.log(`[ASR] Worker initialized for offline ${rawType}`);
           return { success: true, sampleRate, modelType: rawType };
         } catch (e) {
@@ -550,6 +573,7 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       }
 
       this.asrOfflineRecognizer = recognizer;
+      this.asrIsWhisper = rawType === 'whisper';
       return { success: true, sampleRate, modelType: rawType };
     }
 
@@ -621,14 +645,33 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       options?: FileProcessOptions
     ): Promise<AsrRecognizeResult> {
       try {
-        const result = await this.asrWorkers.current!.process(
-          { op: 'recognize', samples: float32, sampleRate },
-          { ...options, transfer: [float32.buffer] }
-        );
-        return { success: true, text: result.text };
+        // Keep to one worker, also when another model is loaded meanwhile.
+        const worker = this.asrWorkers.current!;
+        const texts: string[] = [];
+        for (const samples of this._offlineWindows(sampleRate, float32)) {
+          const result = await worker.process(
+            { op: 'recognize', samples, sampleRate },
+            { ...options, transfer: [samples.buffer] }
+          );
+          texts.push(result.text);
+        }
+        return { success: true, text: joinTexts(texts) };
       } catch (error) {
         return { success: false, text: '', error: (error as Error).message };
       }
+    }
+
+    /** Whisper drops everything after 30 seconds, so split longer audio. */
+    _offlineWindows(sampleRate: number, samples: Float32Array): Float32Array[] {
+      const size = sampleRate * WHISPER_WINDOW_SECONDS;
+      if (!this.asrIsWhisper || !(size > 0) || samples.length <= size) {
+        return [samples];
+      }
+      const windows: Float32Array[] = [];
+      for (let start = 0; start < samples.length; start += size) {
+        windows.push(samples.slice(start, start + size));
+      }
+      return windows;
     }
 
     _recognizeOffline(
@@ -636,15 +679,17 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       float32: Float32Array
     ): AsrRecognizeResult {
       try {
-        const stream = this.asrOfflineRecognizer!.createStream();
-        try {
-          stream.acceptWaveform(sampleRate, float32);
-          this.asrOfflineRecognizer!.decode(stream);
-          const result = this.asrOfflineRecognizer!.getResult(stream);
-          return { success: true, text: result.text };
-        } finally {
-          stream.free();
-        }
+        const texts = this._offlineWindows(sampleRate, float32).map((samples) => {
+          const stream = this.asrOfflineRecognizer!.createStream();
+          try {
+            stream.acceptWaveform(sampleRate, samples);
+            this.asrOfflineRecognizer!.decode(stream);
+            return this.asrOfflineRecognizer!.getResult(stream).text;
+          } finally {
+            stream.free();
+          }
+        });
+        return { success: true, text: joinTexts(texts) };
       } catch (error) {
         return { success: false, text: '', error: (error as Error).message };
       }
@@ -720,6 +765,7 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async createAsrOnlineStream(): Promise<{ success: boolean }> {
+      this.asrStreamRate = null;
       const worker = this._onlineWorkerOp('createStream');
       if (worker) return worker;
       if (!this.asrOnlineRecognizer) {
@@ -741,6 +787,11 @@ export function AsrMixin<TBase extends Constructor>(Base: TBase) {
       sampleRate,
       samples,
     }: WaveformInput): Promise<{ success: boolean }> {
+      this.asrStreamRate = checkStreamRate(
+        this.asrStreamRate,
+        sampleRate,
+        samples.length
+      );
       const worker = this._onlineWorkerOp('accept', {
         sampleRate,
         samples: new Float32Array(samples),

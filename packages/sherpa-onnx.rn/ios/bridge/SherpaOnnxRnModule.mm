@@ -760,6 +760,7 @@ RCT_EXPORT_METHOD(initSpeakerId:(JS::NativeSherpaOnnxSpec::SpecInitSpeakerIdConf
     NSString *modelDir = config.modelDir();
     NSString *modelFile = config.modelFile();
     NSString *modelType = config.modelType();
+    auto sampleRate = config.sampleRate();
     auto numThreads = config.numThreads();
     NSString *provider = config.provider();
     auto debug = config.debug();
@@ -768,6 +769,7 @@ RCT_EXPORT_METHOD(initSpeakerId:(JS::NativeSherpaOnnxSpec::SpecInitSpeakerIdConf
     if (modelDir) [configDict setObject:modelDir forKey:@"modelDir"];
     if (modelFile) [configDict setObject:modelFile forKey:@"modelFile"];
     if (modelType) [configDict setObject:modelType forKey:@"modelType"];
+    if (sampleRate) [configDict setObject:@(*sampleRate) forKey:@"sampleRate"];
     if (numThreads) [configDict setObject:@(*numThreads) forKey:@"numThreads"];
     if (provider) [configDict setObject:provider forKey:@"provider"];
     if (debug) [configDict setObject:@(*debug) forKey:@"debug"];

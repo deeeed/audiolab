@@ -14,6 +14,12 @@ import net.siteed.sherpaonnx.utils.AssetUtils
 import java.io.File
 import java.util.concurrent.Executors
 
+/** Samples per step. The engine ends the app on a size it does not know. */
+internal fun checkedWindowSize(value: Int): Int {
+    require(value in listOf(512, 1024, 1536)) { "windowSize must be 512, 1024 or 1536, not $value" }
+    return value
+}
+
 class VadHandler(private val reactContext: ReactApplicationContext) {
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -39,7 +45,7 @@ class VadHandler(private val reactContext: ReactApplicationContext) {
                 val threshold = if (modelConfig.hasKey("threshold")) modelConfig.getDouble("threshold").toFloat() else 0.5f
                 val minSilenceDuration = if (modelConfig.hasKey("minSilenceDuration")) modelConfig.getDouble("minSilenceDuration").toFloat() else 0.25f
                 val minSpeechDuration = if (modelConfig.hasKey("minSpeechDuration")) modelConfig.getDouble("minSpeechDuration").toFloat() else 0.25f
-                val windowSize = if (modelConfig.hasKey("windowSize")) modelConfig.getInt("windowSize") else 512
+                val windowSize = if (modelConfig.hasKey("windowSize")) checkedWindowSize(modelConfig.getInt("windowSize")) else 512
                 val maxSpeechDuration = if (modelConfig.hasKey("maxSpeechDuration")) modelConfig.getDouble("maxSpeechDuration").toFloat() else 5.0f
                 val numThreads = if (modelConfig.hasKey("numThreads")) modelConfig.getInt("numThreads") else 1
                 val debug = if (modelConfig.hasKey("debug")) modelConfig.getBoolean("debug") else false
@@ -49,6 +55,7 @@ class VadHandler(private val reactContext: ReactApplicationContext) {
                 if (!File(modelPath).exists()) {
                     throw Exception("VAD model file not found: $modelPath")
                 }
+                OnnxFile.check(modelPath)
 
                 Log.i(TAG, "Model: $modelPath (exists: true)")
                 Log.i(TAG, "threshold=$threshold, minSilence=$minSilenceDuration, minSpeech=$minSpeechDuration")
@@ -107,6 +114,9 @@ class VadHandler(private val reactContext: ReactApplicationContext) {
             try {
                 if (vad == null) {
                     throw Exception("VAD is not initialized")
+                }
+                if (sampleRate != this.sampleRate) {
+                    throw Exception("VAD needs ${this.sampleRate} Hz audio, not $sampleRate Hz")
                 }
 
                 // Convert ReadableArray to FloatArray

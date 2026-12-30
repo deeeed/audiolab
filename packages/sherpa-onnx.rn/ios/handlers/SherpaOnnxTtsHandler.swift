@@ -138,21 +138,6 @@ import CSherpaOnnx
             var phonemeCodepoints = (config["phonemeCodepoints"] as? [[NSNumber]])?.map { $0.map { $0.int32Value } } ?? []
             if kittenText != nil { phonemeCodepoints.removeAll { $0.isEmpty } }
             
-            // Apply custom parameters if provided
-            if config["lengthScale"] as? NSNumber != nil { // Use _ to ignore the value
-                // Note: Unlike Android, we don't have direct access to modify these parameters 
-                // on existing TTS instance. Instead, we'd need to recreate the instance.
-                NSLog("lengthScale parameter provided but cannot be applied to existing instance in iOS")
-            }
-            
-            if config["noiseScale"] as? NSNumber != nil { // Use _ to ignore the value
-                NSLog("noiseScale parameter provided but cannot be applied to existing instance in iOS")
-            }
-            
-            if config["noiseScaleW"] as? NSNumber != nil { // Use _ to ignore the value
-                NSLog("noiseScaleW parameter provided but cannot be applied to existing instance in iOS")
-            }
-            
             if text.isEmpty && phonemeCodepoints.isEmpty {
                 throw NSError(domain: "SherpaOnnx", code: 3, userInfo: [NSLocalizedDescriptionKey: "Text cannot be empty"])
             }
@@ -182,9 +167,9 @@ import CSherpaOnnx
             let cacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
             let filePath = cacheDir.appendingPathComponent("\(fileName).wav")
             
-            let (numSamples, saved): (Int, Bool)
+            let numSamples: Int
             do {
-                (numSamples, saved) = try generate(text, options, to: filePath, request: request)
+                numSamples = try generate(text, options, to: filePath, request: request)
                 if playAudio { try playAudioFile(filePath: filePath.path, request: request) }
             } catch {
                 try? fileManager.removeItem(at: filePath)
@@ -199,7 +184,7 @@ import CSherpaOnnx
                 "sampleRate": sampleRate,
                 "numSamples": numSamples,
                 "samplesLength": numSamples,
-                "saved": saved,
+                "saved": true,
                 "error": NSNull()
             ]
         } catch {
@@ -281,27 +266,13 @@ import CSherpaOnnx
     }
     
     /// Runs the engine, more than once when the input is too long for one Kitten run, and
-    /// writes each part to the WAV file before the next one. Returns the number of samples and,
-    /// for other models, whether the file was saved. With Kitten a file that cannot be saved is an error.
-    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> (numSamples: Int, saved: Bool) {
+    /// writes each part to the WAV file before the next one. Returns the number of samples.
+    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> Int {
         try checkActive(request)
         var numSamples = 0
-        var saved = true
-        func save(_ write: () throws -> Void) throws {
-            do { try write() } catch {
-                if kittenText != nil { throw error }
-                NSLog("Error saving audio file: \(error.localizedDescription)")
-                saved = false
-            }
-        }
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
-        var file: AVAudioFile?
-        try save {
-            if kittenText != nil {
-                try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
-            }
-            file = try AVAudioFile(forWriting: filePath, settings: format.settings)
-        }
+        try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let file = try AVAudioFile(forWriting: filePath, settings: format.settings)
         func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws {
             try checkActive(request)
             let generationConfig = SherpaOnnxGenerationConfigC(options)
@@ -317,7 +288,7 @@ import CSherpaOnnx
             }
             buffer.frameLength = count
             buffer.floatChannelData![0].update(from: samples, count: Int(count))
-            try save { try file?.write(from: buffer) }
+            try file.write(from: buffer)
             numSamples += Int(count)
         }
 
@@ -341,7 +312,7 @@ import CSherpaOnnx
             // model has no lexicon.
             throw NSError(domain: "SherpaOnnx", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to generate speech. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints."])
         }
-        return (numSamples, saved)
+        return numSamples
     }
 
     /// Decodes the voice to clone, or says why it cannot be used.

@@ -89,9 +89,7 @@
             } else {
                 NSLog(@"SherpaOnnxArchiveExtractor: No write permissions in target directory, cannot extract");
                 
-                result.success = YES; // Return success even though we can't extract
-                result.message = @"The archive exists but cannot be extracted due to permissions";
-                result.extractedFiles = dirContents;
+                result.message = @"No write permission in target directory";
                 
                 dispatch_async(dispatch_get_main_queue(), ^{
                     completion(result);
@@ -166,21 +164,9 @@
             [fileManager removeItemAtPath:testFile error:nil];
             NSLog(@"SherpaOnnxArchiveExtractor: Can write to target directory");
         } else {
-            NSLog(@"SherpaOnnxArchiveExtractor: Cannot write to target directory, using existing files");
+            NSLog(@"SherpaOnnxArchiveExtractor: Cannot write to target directory");
             
-            if (dirContents.count > 0) {
-                result.success = YES;
-                result.message = @"Using existing files (no write permission)";
-                result.extractedFiles = dirContents;
-                
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    completion(result);
-                });
-                return;
-            }
-            
-            result.success = NO;
-            result.message = @"No write permission in target directory and no existing files";
+            result.message = @"No write permission in target directory";
             
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(result);
@@ -202,16 +188,8 @@
             NSLog(@"SherpaOnnxArchiveExtractor: Failed to decompress bzip2 data: %@", 
                  bzipError ? bzipError.localizedDescription : @"unknown error");
             
-            if (dirContents.count > 0) {
-                // Return existing files if decompression fails
-                result.success = YES;
-                result.message = @"Using existing files (decompression failed)";
-                result.extractedFiles = dirContents;
-            } else {
-                result.success = NO;
-                result.message = [NSString stringWithFormat:@"bzip2 decompression error: %@", 
-                                 bzipError ? bzipError.localizedDescription : @"unknown error"];
-            }
+            result.message = [NSString stringWithFormat:@"bzip2 decompression error: %@", 
+                             bzipError ? bzipError.localizedDescription : @"unknown error"];
             
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(result);
@@ -226,16 +204,8 @@
             NSLog(@"SherpaOnnxArchiveExtractor: Failed to write tar data to temp file: %@", 
                  bzipError ? bzipError.localizedDescription : @"unknown error");
             
-            if (dirContents.count > 0) {
-                // Return existing files if decompression fails
-                result.success = YES;
-                result.message = @"Using existing files (temp file creation failed)";
-                result.extractedFiles = dirContents;
-            } else {
-                result.success = NO;
-                result.message = [NSString stringWithFormat:@"Failed to write temporary tar file: %@", 
-                                 bzipError ? bzipError.localizedDescription : @"unknown error"];
-            }
+            result.message = [NSString stringWithFormat:@"Failed to write temporary tar file: %@", 
+                             bzipError ? bzipError.localizedDescription : @"unknown error"];
             
             dispatch_async(dispatch_get_main_queue(), ^{
                 completion(result);
@@ -244,31 +214,19 @@
         }
         
         // Now extract the tar file
-        BOOL extractSuccess = [self extractTarFile:tempTarPath toDirectory:blockTargetDir extractedFiles:extractedFiles];
+        NSString *extractError = [self extractTarFile:tempTarPath toDirectory:blockTargetDir extractedFiles:extractedFiles];
         
         // Clean up temp file
         [fileManager removeItemAtPath:tempTarPath error:nil];
         
-        if (extractSuccess) {
+        if (!extractError) {
             NSLog(@"SherpaOnnxArchiveExtractor: Successfully extracted %lu files", (unsigned long)extractedFiles.count);
             result.success = YES;
             result.message = @"Archive extracted successfully";
             result.extractedFiles = extractedFiles;
         } else {
-            // Check if there are any existing files in the directory after failed extraction
-            NSError *finalReadDirError = nil;
-            NSArray *existingFiles = [fileManager contentsOfDirectoryAtPath:blockTargetDir error:&finalReadDirError];
-            
-            if (!finalReadDirError && existingFiles.count > 0) {
-                NSLog(@"SherpaOnnxArchiveExtractor: Extraction failed but found %lu existing files", (unsigned long)existingFiles.count);
-                result.success = YES;
-                result.message = @"Using existing files (extraction failed)";
-                result.extractedFiles = existingFiles;
-            } else {
-                NSLog(@"SherpaOnnxArchiveExtractor: Extraction failed and no existing files found");
-                result.success = NO;
-                result.message = @"Failed to extract tar file";
-            }
+            NSLog(@"SherpaOnnxArchiveExtractor: Extraction failed: %@", extractError);
+            result.message = [NSString stringWithFormat:@"Failed to extract tar file: %@", extractError];
         }
         
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -325,6 +283,17 @@
             return nil;
         }
         
+        // With no input left and nothing decompressed, the end of the data is missing.
+        if (bzError == BZ_OK && stream.avail_in == 0 && stream.avail_out == sizeof(outputBuffer)) {
+            BZ2_bzDecompressEnd(&stream);
+            if (error) {
+                *error = [NSError errorWithDomain:@"SherpaOnnxArchiveExtractor" 
+                                             code:103 
+                                         userInfo:@{NSLocalizedDescriptionKey: @"the archive is cut off"}];
+            }
+            return nil;
+        }
+        
         // Append decompressed data to buffer
         [decompressedData appendBytes:outputBuffer length:sizeof(outputBuffer) - stream.avail_out];
         
@@ -336,13 +305,13 @@
     return decompressedData;
 }
 
-// Extract a TAR file using file-by-file NSFileManager operations
-+ (BOOL)extractTarFile:(NSString *)tarPath toDirectory:(NSString *)directory extractedFiles:(NSMutableArray<NSString *> *)extractedFiles {
+// Extract a TAR file using file-by-file NSFileManager operations. Returns what went wrong, or nil.
++ (NSString *)extractTarFile:(NSString *)tarPath toDirectory:(NSString *)directory extractedFiles:(NSMutableArray<NSString *> *)extractedFiles {
     NSFileManager *fileManager = [NSFileManager defaultManager];
     NSData *tarData = [NSData dataWithContentsOfFile:tarPath];
     
     if (!tarData) {
-        return NO;
+        return @"the temporary tar file is not readable";
     }
     
     // Standard TAR block size
@@ -437,7 +406,7 @@
                                    attributes:nil 
                                         error:&dirError];
             if (dirError) {
-                NSLog(@"Failed to create directory %@: %@", fullPath, dirError.localizedDescription);
+                return [NSString stringWithFormat:@"could not create %@: %@", relativePath, dirError.localizedDescription];
             }
         } 
         // Handle file extraction
@@ -452,23 +421,20 @@
                                         error:&dirError];
             
             if (dirError) {
-                NSLog(@"Failed to create parent directory for %@: %@", fullPath, dirError.localizedDescription);
-                // Skip to next file
-                position += ((fileSize + blockSize - 1) / blockSize) * blockSize;
-                continue;
+                return [NSString stringWithFormat:@"could not create the directory of %@: %@", relativePath, dirError.localizedDescription];
             }
             
             // Extract file
-            if (position + fileSize <= length) {
-                NSData *fileData = [NSData dataWithBytes:bytes + position length:fileSize];
-                NSError *writeError = nil;
-                
-                if ([fileData writeToFile:fullPath options:NSDataWritingAtomic error:&writeError]) {
-                    [extractedFiles addObject:relativePath];
-                } else {
-                    NSLog(@"Failed to write file %@: %@", fullPath, writeError.localizedDescription);
-                }
+            if (fileSize > length - position) {
+                return [NSString stringWithFormat:@"%@ is cut off", relativePath];
             }
+            NSData *fileData = [NSData dataWithBytes:bytes + position length:fileSize];
+            NSError *writeError = nil;
+            
+            if (![fileData writeToFile:fullPath options:NSDataWritingAtomic error:&writeError]) {
+                return [NSString stringWithFormat:@"could not write %@: %@", relativePath, writeError.localizedDescription];
+            }
+            [extractedFiles addObject:relativePath];
             
             // Move position to next block boundary
             position += ((fileSize + blockSize - 1) / blockSize) * blockSize;
@@ -480,7 +446,7 @@
         }
     }
     
-    return extractedFiles.count > 0;
+    return extractedFiles.count > 0 ? nil : @"it has no files";
 }
 
 @end 

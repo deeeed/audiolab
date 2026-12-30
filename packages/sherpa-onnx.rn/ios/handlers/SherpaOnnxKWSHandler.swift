@@ -7,6 +7,7 @@ import CSherpaOnnx
 @objc public class SherpaOnnxKWSHandler: NSObject {
     private var spotter: OpaquePointer?   // const SherpaOnnxKeywordSpotter *
     private var stream: OpaquePointer?    // const SherpaOnnxOnlineStream *
+    private var streamRate = StreamRate()
     private var totalSamplesAccepted: Int64 = 0
 
     private static let TAG = "[SherpaOnnxKWS]"
@@ -72,6 +73,14 @@ import CSherpaOnnx
             return ["success": false, "error": "Keywords file not found: \(keywordsFilePath)"]
         }
 
+        do {
+            if let problem = try KeywordsFile.problem(keywords: keywordsFilePath, tokens: tokensPath) {
+                return ["success": false, "error": problem]
+            }
+        } catch {
+            return ["success": false, "error": "Failed to read the keywords and tokens files: \(error.localizedDescription)"]
+        }
+
         // Clean up previous resources
         cleanupResources()
 
@@ -121,6 +130,7 @@ import CSherpaOnnx
             return ["success": false, "error": "Failed to create KWS stream"]
         }
         stream = streamPtr
+        streamRate = StreamRate()
         totalSamplesAccepted = 0
 
         NSLog("%@ KWS initialized successfully", SherpaOnnxKWSHandler.TAG)
@@ -142,6 +152,10 @@ import CSherpaOnnx
             if let val = samples[i] as? NSNumber {
                 floatSamples.append(val.floatValue)
             }
+        }
+
+        if let error = streamRate.error(sampleRate: sampleRate, sampleCount: floatSamples.count) {
+            return ["success": false, "detected": false, "keyword": "", "error": error]
         }
 
         totalSamplesAccepted += Int64(floatSamples.count)
@@ -196,6 +210,7 @@ import CSherpaOnnx
         }
         SherpaOnnxDestroyOnlineStream(streamPtr)
         stream = newStream
+        streamRate = StreamRate()
         return ["success": true]
     }
 

@@ -2,12 +2,14 @@ import { loadCombinedWasm } from '../wasmLoader';
 import type { KwsSpotter, KwsStream } from '../wasmTypes';
 import type { KWSModelConfig } from '../../types/interfaces';
 import type { WaveformInput } from '../../types/api';
-import { type Constructor, withDownloadProgress } from './mixinUtils';
+import { checkKeywords } from '../keywordsFile';
+import { type Constructor, withDownloadProgress, checkStreamRate } from './mixinUtils';
 
 export function KwsMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
     public kwsSpotter: KwsSpotter | null = null;
     public kwsStream: KwsStream | null = null;
+    public kwsStreamRate: number | null = null;
 
     async initKws(
       config: KWSModelConfig
@@ -67,15 +69,15 @@ export function KwsMixin<TBase extends Constructor>(Base: TBase) {
 
         await withDownloadProgress(config.onProgress, async () => {
           for (const f of files) {
-            try {
-              if (M.FS.analyzePath(f.dest).exists) continue;
-            } catch (_e) {
-              /* not found */
-            }
             const data = await fetchData(f.url);
             M.FS.writeFile(f.dest, data);
           }
         });
+        checkKeywords(
+          M.FS.readFile(`${modelDir}/keywords.txt`) as Uint8Array,
+          M.FS.readFile(`${modelDir}/tokens.txt`) as Uint8Array
+        );
+        await this.releaseKws();
 
         // Build config — all string fields must be set (not undefined/null)
         // to avoid NULL pointer issues in the WASM C struct
@@ -122,6 +124,7 @@ export function KwsMixin<TBase extends Constructor>(Base: TBase) {
         }
 
         this.kwsStream = this.kwsSpotter.createStream();
+        this.kwsStreamRate = null;
         if (!this.kwsStream?.handle) {
           return {
             success: false,
@@ -152,6 +155,7 @@ export function KwsMixin<TBase extends Constructor>(Base: TBase) {
       }
       try {
         const float32 = new Float32Array(samples);
+        this.kwsStreamRate = checkStreamRate(this.kwsStreamRate, sampleRate, float32.length);
 
         this.kwsStream.acceptWaveform(sampleRate, float32);
 
@@ -186,6 +190,7 @@ export function KwsMixin<TBase extends Constructor>(Base: TBase) {
         try {
           this.kwsStream.free();
           this.kwsStream = this.kwsSpotter.createStream();
+          this.kwsStreamRate = null;
         } catch (_) {
           console.error('[KWS] resetKwsStream failed:', _);
         }

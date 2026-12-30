@@ -111,10 +111,13 @@ class DenoisingHandler(private val reactContext: ReactApplicationContext) {
 
                 // Write output WAV to cache dir
                 val outputFile = File(reactContext.cacheDir, "denoised_${System.currentTimeMillis()}.wav")
-                val saved = denoised.save(outputFile.absolutePath)
+                if (!denoised.save(outputFile.absolutePath)) {
+                    outputFile.delete()
+                    throw Exception("Could not write ${outputFile.absolutePath}")
+                }
 
                 val durationMs = System.currentTimeMillis() - startTime
-                Log.d(TAG, "Denoising complete: ${durationMs}ms, output=${outputFile.absolutePath}, saved=$saved")
+                Log.d(TAG, "Denoising complete: ${durationMs}ms, output=${outputFile.absolutePath}")
 
                 val result = Arguments.createMap()
                 result.putBoolean("success", true)

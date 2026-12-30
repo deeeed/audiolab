@@ -277,12 +277,17 @@ public class SherpaOnnxRecognizer {
   var stream: OpaquePointer
   private let lock = NSLock()  // for thread-safe stream replacement
 
-  /// Constructor taking a model config
-  public init(
+  /// Constructor taking a model config. Nil when the engine cannot load the model.
+  public init?(
     config: UnsafePointer<SherpaOnnxOnlineRecognizerConfig>
   ) {
-    self.recognizer = SherpaOnnxCreateOnlineRecognizer(config)
-    self.stream = SherpaOnnxCreateOnlineStream(recognizer)
+    guard let recognizer = SherpaOnnxCreateOnlineRecognizer(config) else { return nil }
+    guard let stream = SherpaOnnxCreateOnlineStream(recognizer) else {
+      SherpaOnnxDestroyOnlineRecognizer(recognizer)
+      return nil
+    }
+    self.recognizer = recognizer
+    self.stream = stream
   }
 
   deinit {
@@ -804,11 +809,12 @@ public class SherpaOnnxOfflineRecognizer {
   /// A pointer to the underlying counterpart in C
   let recognizer: OpaquePointer
 
-  public init(
+  /// Nil when the engine cannot load the model.
+  public init?(
     config: UnsafePointer<SherpaOnnxOfflineRecognizerConfig>
   ) {
     guard let ptr = SherpaOnnxCreateOfflineRecognizer(config) else {
-      fatalError("Failed to create SherpaOnnxOfflineRecognizer")
+      return nil
     }
     self.recognizer = ptr
   }

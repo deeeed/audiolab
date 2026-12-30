@@ -61,9 +61,11 @@ Pod::Spec.new do |s|
         "#{artifact_sha256}"|"#{local_build}"|"#{local_build}"-*) ;;
         *)
           # Xcode does not have the shell's PATH. React Native apps name node in these files.
+          set +eu
           for env_file in "$PODS_ROOT/../.xcode.env" "$PODS_ROOT/../.xcode.env.local"; do
             if [ -f "$env_file" ]; then . "$env_file"; fi
           done
+          set -eu
           export NODE_BINARY="${NODE_BINARY:-node}"
           bash "${PODS_TARGET_SRCROOT}/scripts/ensure-ios-artifacts.sh"
           ;;
@@ -73,15 +75,16 @@ Pod::Spec.new do |s|
       mkdir -p "$(dirname "$LIBRARY")"
       if ! cmp -s "$SELECTED" "$LIBRARY"; then cp "$SELECTED" "$LIBRARY"; fi
     CMD
-    :execution_position => :before_compile,
-    :output_files => ['$(PODS_CONFIGURATION_BUILD_DIR)/TinyAsr/libtinyasr_core.a']
+    :execution_position => :before_compile
   }
   # The selected slice is not a declared input (it may not be downloaded yet), so
   # Xcode would skip this phase once the output exists and keep linking a stale
   # library after an xcframework update. Always run it.
-  # :always_out_of_date is only available in CocoaPods 1.13.0 and later.
+  # :always_out_of_date is only available in CocoaPods 1.13.0 and later. Before
+  # that, a phase without outputs always runs.
   if Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.13.0')
     script_phase[:always_out_of_date] = '1'
+    script_phase[:output_files] = ['$(PODS_CONFIGURATION_BUILD_DIR)/TinyAsr/libtinyasr_core.a']
   end
   s.script_phase = script_phase
 

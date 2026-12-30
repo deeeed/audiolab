@@ -9,6 +9,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.WritableMap
 import com.k2fsa.sherpa.onnx.*
 import net.siteed.sherpaonnx.SherpaOnnxImpl
 import net.siteed.sherpaonnx.utils.AssetUtils
@@ -22,7 +23,6 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
     private var audioTagging: AudioTagging? = null
     // Temporarily comment out since OfflineAudioTagger might not exist
     // private var audioTagger: OfflineAudioTagger? = null
-    private var stream: OfflineStream? = null
     
     companion object {
         private const val TAG = "SherpaOnnxAudioTagging"
@@ -89,20 +89,17 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
                 
                 Log.i(TAG, "Initializing with config: model=$modelPath, labels=$labelsPath, topK=$topK, debug=$debug")
                 
+                OnnxFile.check(modelPath)
+
+                // Free the previous engine before the next one takes its memory
+                releaseResources()
+
                 // Initialize audio tagging
                 audioTagging = AudioTagging(null, config)
                 
                 // Check initialization
                 if (audioTagging == null) {
                     throw Exception("Failed to initialize audio tagging")
-                }
-                
-                // Create initial stream
-                stream = audioTagging?.createStream()
-                
-                // Check stream creation
-                if (stream == null) {
-                    throw Exception("Failed to create audio stream")
                 }
                 
                 // Get sample rate - avoid using direct property access
@@ -137,17 +134,14 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
     }
     
     /**
-     * Process audio samples
+     * Process audio samples and compute their events
      */
     fun processAudioSamples(sampleRate: Int, audioBuffer: ReadableArray, topK: Int = -1, promise: Promise) {
         executor.execute {
             try {
                 Log.d(TAG, "Processing audio samples - sampleRate: $sampleRate, bufferSize: ${audioBuffer.size()}, topK: $topK")
                 
-                if (audioTagging == null || stream == null) {
-                    Log.e(TAG, "Audio tagging or stream not initialized")
-                    throw Exception("Audio tagging is not initialized")
-                }
+                val startTime = System.currentTimeMillis()
                 
                 // Convert ReadableArray to FloatArray
                 val samples = FloatArray(audioBuffer.size())
@@ -157,15 +151,7 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
                 
                 Log.d(TAG, "Converted ${samples.size} samples to FloatArray")
                 
-                // Accept waveform
-                stream?.acceptWaveform(samples, sampleRate)
-                Log.d(TAG, "Successfully accepted waveform")
-                
-                val resultMap = Arguments.createMap()
-                resultMap.putBoolean("success", true)
-                resultMap.putInt("samplesProcessed", samples.size)
-                
-                Log.d(TAG, "Successfully processed ${samples.size} samples")
+                val resultMap = tag(samples, sampleRate, topK, startTime)
                 
                 reactContext.runOnUiQueueThread {
                     promise.resolve(resultMap)
@@ -182,87 +168,40 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
     }
     
     /**
-     * Compute audio tagging results
+     * Compute the events of one clip. Each clip has its own stream, because a stream takes no more
+     * audio after its first.
      */
-    fun computeAudioTagging(topK: Int = -1, promise: Promise) {
-        executor.execute {
-            try {
-                Log.d(TAG, "Computing audio tagging results with topK: $topK")
-                
-                if (audioTagging == null || stream == null) {
-                    Log.e(TAG, "Audio tagging or stream not initialized")
-                    throw Exception("Audio tagging is not initialized")
-                }
-                
-                // Compute audio tagging
-                // Use explicit casting to avoid smart cast issue
-                val currentStream = stream
-                if (currentStream != null) {
-                    Log.d(TAG, "Computing audio events with topK: $topK")
-                    val events = audioTagging?.compute(currentStream, topK)
-                    
-                    // Process events
-                    val eventsArray = Arguments.createArray()
-                    
-                    events?.forEach { event ->
-                        val eventMap = Arguments.createMap()
-                        try {
-                            // Direct property access - no reflection needed
-                            // Map both the original property names and new property names
-                            eventMap.putString("name", event.name)
-                            eventMap.putString("label", event.name) // For backward compatibility
-                            eventMap.putDouble("prob", event.prob.toDouble())
-                            eventMap.putDouble("confidence", event.prob.toDouble()) // For backward compatibility
-                            eventMap.putDouble("probability", event.prob.toDouble()) // Additional alias
-                            
-                            // Add index property if it's valid
-                            if (event.index >= 0) {
-                                eventMap.putInt("index", event.index)
-                            }
-                            
-                            Log.d(TAG, "Processed event: name=${event.name}, prob=${event.prob}, index=${event.index}")
-                        } catch (e: Exception) {
-                            // Fall back to defaults if any access fails
-                            Log.w(TAG, "Could not extract event properties: ${e.message}")
-                            eventMap.putString("name", "unknown")
-                            eventMap.putString("label", "unknown")
-                            eventMap.putDouble("prob", 0.0)
-                            eventMap.putDouble("confidence", 0.0)
-                            eventMap.putDouble("probability", 0.0)
-                        }
-                        eventsArray.pushMap(eventMap)
-                    }
-                    
-                    Log.d(TAG, "Found ${events?.size ?: 0} audio events")
-                    
-                    // Prepare new stream for next recognition
-                    stream?.release()
-                    stream = audioTagging?.createStream()
-                    Log.d(TAG, "Created new stream for next recognition")
-                    
-                    // Return results
-                    val resultMap = Arguments.createMap()
-                    resultMap.putBoolean("success", true)
-                    resultMap.putArray("events", eventsArray)
-                    
-                    Log.d(TAG, "Successfully computed audio tagging results")
-                    
-                    reactContext.runOnUiQueueThread {
-                        promise.resolve(resultMap)
-                    }
-                } else {
-                    Log.e(TAG, "Stream is null during processing")
-                    throw Exception("Stream is null during processing")
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error computing audio tagging: ${e.message}")
-                e.printStackTrace()
-                
-                reactContext.runOnUiQueueThread {
-                    promise.reject("ERR_AUDIO_TAGGING_COMPUTE", "Failed to compute audio tagging: ${e.message}")
-                }
-            }
+    private fun tag(samples: FloatArray, sampleRate: Int, topK: Int, startTime: Long): WritableMap {
+        val tagging = audioTagging ?: throw Exception("Audio tagging is not initialized")
+        if (samples.isEmpty()) throw Exception("The audio is empty")
+        
+        val stream = tagging.createStream()
+        val events = try {
+            stream.acceptWaveform(samples, sampleRate)
+            tagging.compute(stream, topK)
+        } finally {
+            stream.release()
         }
+        
+        val eventsArray = Arguments.createArray()
+        events.forEach { event ->
+            val eventMap = Arguments.createMap()
+            eventMap.putString("name", event.name)
+            eventMap.putString("label", event.name) // For backward compatibility
+            eventMap.putDouble("prob", event.prob.toDouble())
+            eventMap.putDouble("confidence", event.prob.toDouble()) // For backward compatibility
+            eventMap.putDouble("probability", event.prob.toDouble()) // Additional alias
+            if (event.index >= 0) {
+                eventMap.putInt("index", event.index)
+            }
+            eventsArray.pushMap(eventMap)
+        }
+        
+        val resultMap = Arguments.createMap()
+        resultMap.putBoolean("success", true)
+        resultMap.putDouble("durationMs", (System.currentTimeMillis() - startTime).toDouble())
+        resultMap.putArray("events", eventsArray)
+        return resultMap
     }
     
     /**
@@ -280,6 +219,7 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
         executor.execute {
             try {
                 Log.d(TAG, "Processing audio file: $filePath with topK: $topK")
+                val startTime = System.currentTimeMillis()
                 
                 if (audioTagging == null) {
                     Log.e(TAG, "Audio tagging not initialized")
@@ -293,72 +233,9 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
                 // Extract audio from file - fix type mismatch by creating a File object
                 Log.d(TAG, "Extracting audio from file")
                 val audioData = AudioExtractor.extractAudioFromFile(File(cleanedFilePath))
+                    ?: throw Exception("Failed to extract audio from file: $cleanedFilePath")
                 
-                // Create stream
-                val newStream = audioTagging?.createStream()
-                if (newStream == null) {
-                    Log.e(TAG, "Failed to create audio stream")
-                    throw Exception("Failed to create audio stream")
-                }
-                Log.d(TAG, "Created new audio stream")
-                
-                // Process audio - use safe call operator to avoid null-related crashes
-                audioData?.let { data ->
-                    data.samples.let { samples ->
-                        data.sampleRate.let { sampleRate ->
-                            Log.d(TAG, "Processing audio data - samples: ${samples.size}, sampleRate: $sampleRate")
-                            newStream.acceptWaveform(samples, sampleRate)
-                            Log.d(TAG, "Successfully accepted waveform")
-                        }
-                    }
-                }
-                
-                // Compute audio tagging with topK parameter
-                Log.d(TAG, "Computing audio events with topK: $topK")
-                val events = audioTagging?.compute(newStream, topK)
-                
-                // Process events
-                val eventsArray = Arguments.createArray()
-                
-                events?.forEach { event ->
-                    val eventMap = Arguments.createMap()
-                    try {
-                        // Direct property access - no reflection needed
-                        // Map both the original property names and new property names
-                        eventMap.putString("name", event.name)
-                        eventMap.putString("label", event.name) // For backward compatibility
-                        eventMap.putDouble("prob", event.prob.toDouble())
-                        eventMap.putDouble("confidence", event.prob.toDouble()) // For backward compatibility
-                        eventMap.putDouble("probability", event.prob.toDouble()) // Additional alias
-                        
-                        // Add index property if it's valid
-                        if (event.index >= 0) {
-                            eventMap.putInt("index", event.index)
-                        }
-                        
-                        Log.d(TAG, "Processed event: name=${event.name}, prob=${event.prob}, index=${event.index}")
-                    } catch (e: Exception) {
-                        // Fall back to defaults if any access fails
-                        Log.w(TAG, "Could not extract event properties: ${e.message}")
-                        eventMap.putString("name", "unknown")
-                        eventMap.putString("label", "unknown")
-                        eventMap.putDouble("prob", 0.0)
-                        eventMap.putDouble("confidence", 0.0)
-                        eventMap.putDouble("probability", 0.0)
-                    }
-                    eventsArray.pushMap(eventMap)
-                }
-                
-                Log.d(TAG, "Found ${events?.size ?: 0} audio events")
-                
-                // Release stream
-                newStream.release()
-                Log.d(TAG, "Released audio stream")
-                
-                // Return results
-                val resultMap = Arguments.createMap()
-                resultMap.putBoolean("success", true)
-                resultMap.putArray("events", eventsArray)
+                val resultMap = tag(audioData.samples, audioData.sampleRate, topK, startTime)
                 
                 Log.d(TAG, "Successfully processed audio file")
                 
@@ -386,7 +263,7 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
                 releaseResources()
                 
                 val resultMap = Arguments.createMap()
-                resultMap.putBoolean("success", true)
+                resultMap.putBoolean("released", true)
                 
                 Log.d(TAG, "Successfully released resources")
                 
@@ -409,11 +286,6 @@ class AudioTaggingHandler(private val reactContext: ReactApplicationContext) {
      */
     private fun releaseResources() {
         try {
-            Log.d(TAG, "Releasing stream and audio tagging resources")
-            stream?.release()
-            stream = null
-            Log.d(TAG, "Released stream")
-            
             audioTagging?.release()
             audioTagging = null
             Log.d(TAG, "Released audio tagging")
