@@ -70,9 +70,9 @@ class TtsModelFilesTest {
         touch("model.onnx")
         val date = rule("date-zh.fst")
         val number = rule("number-zh.fst")
-        fun rules(value: String?) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).rules("ruleFstsFile", setOf(TtsModelFiles.FST))
+        fun rules(value: String) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).rules("ruleFstsFile", setOf(TtsModelFiles.FST))
         assertEquals("$date,$number", rules("date-zh.fst, $number"))
-        assertEquals("", rules(null))
+        assertEquals("", files("modelFile" to "model.onnx").rules("ruleFstsFile", setOf(TtsModelFiles.FST)))
         // The model in the folder of its archive, one rule file next to that folder.
         File(folder.root, "model.onnx").delete()
         touch("archive/model.onnx")
