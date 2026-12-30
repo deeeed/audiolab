@@ -49,12 +49,13 @@ struct RuleFile {
         end = index - 8
         // A cut file can end in zeros, which look like a count of none.
         try ensure(count > 0 || end == 8)
+        at = 8
         for i in 0..<count {
-            at = Int(data.loadUnaligned(fromByteOffset: index + 8 * i, as: Int64.self))
-            try ensure(at >= 8 && at < end)
+            try ensure(at == Int(data.loadUnaligned(fromByteOffset: index + 8 * i, as: Int64.self)))
             _ = try string()
             try fst()
         }
+        try ensure(at == end)
     }
 
     /// Named FSTs up to an empty name.
@@ -65,6 +66,7 @@ struct RuleFile {
             try fst()
             name = try string()
         }
+        try ensure(at == end)
     }
 
     private mutating func fst() throws {

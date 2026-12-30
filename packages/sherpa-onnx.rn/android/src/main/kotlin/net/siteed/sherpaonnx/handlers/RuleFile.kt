@@ -39,12 +39,13 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         end = index - 8
         // A cut file can end in zeros, which look like a count of none.
         ensure(count > 0 || end == 8L)
+        at = 8
         for (i in 0 until count) {
-            at = data.getLong((index + 8 * i).toInt())
-            ensure(at in 8 until end)
+            ensure(at == data.getLong((index + 8 * i).toInt()))
             string()
             fst()
         }
+        ensure(at == end)
     }
 
     /** Named FSTs up to an empty name. */
@@ -55,6 +56,7 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
             fst()
             name = string()
         }
+        ensure(at == end)
     }
 
     private fun fst() {

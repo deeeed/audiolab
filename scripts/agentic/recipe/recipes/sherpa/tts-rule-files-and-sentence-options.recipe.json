@@ -119,6 +119,45 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
+        "next": "vits-same-start"
+      },
+      "vits-same-start": {
+        "action": "audiolab.query",
+        "intent": "Ask for one sentence per engine run. This is the default, so the speech must be the same.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{config:{maxNumSentences:1}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "vits-same-wait"
+      },
+      "vits-same-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['vits-same']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
         "next": "vits-all-start"
       },
       "vits-all-start": {
@@ -162,8 +201,8 @@
       },
       "sentences": {
         "action": "audiolab.query",
-        "intent": "One run has no gaps between sentences, so the speech is shorter.",
-        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify(Object.assign({ok:c['vits-all']<c['vits-one']*0.99},c));})()",
+        "intent": "Each load starts from the same random seed, so the same option gives exactly the same length. One run for all sentences gives another.",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify(Object.assign({ok:c['vits-same']===c['vits-one']&&c['vits-all']!==c['vits-one']},c));})()",
         "assert": {
           "operator": "not_null",
           "field": "ok"
@@ -181,7 +220,7 @@
         "proves": [
           "max-sentences"
         ],
-        "intent": "One run has no gaps between sentences, so the speech is shorter.",
+        "intent": "Each load starts from the same random seed, so the same option gives exactly the same length. One run for all sentences gives another.",
         "next": "kitten-short-start"
       },
       "kitten-short-start": {

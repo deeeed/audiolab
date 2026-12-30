@@ -114,6 +114,13 @@ class RuleFileTest {
             assertEquals(damaged, problem(FstBytes().vector(states = -1, to = to).toByteArray()))
             assertEquals(damaged, problem(FstBytes().const(aligned = true, to = to).toByteArray()))
         }
+        // Archives that would lose rules: a wrong position, and an empty name before the end.
+        val vector = FstBytes().vector().toByteArray()
+        val table = FstBytes.table(vector, vector)
+        val second = table.size - 16
+        table.copyInto(table, second, second - 8, second)
+        assertEquals(damaged, problem(table))
+        assertEquals(damaged, problem(FstBytes.list() + FstBytes.list(vector).drop(8)))
         // Archives without rules are complete.
         assertEquals(null, problem(FstBytes.table()))
         assertEquals(damaged, problem(FstBytes.table().copyOf(16)))
