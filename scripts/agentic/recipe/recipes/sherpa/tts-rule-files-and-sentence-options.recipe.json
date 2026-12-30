@@ -594,10 +594,21 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
-        "next": "far-list-start",
+        "next": "far-table-check"
+      },
+      "far-table-check": {
+        "action": "assert_output",
+        "source": "far-table-wait",
+        "assert": {
+          "path": "$.status",
+          "operator": "eq",
+          "value": "success"
+        },
         "proves": [
           "whole-archive"
-        ]
+        ],
+        "intent": "The model spoke with the archive loaded.",
+        "next": "far-list-start"
       },
       "far-list-start": {
         "action": "audiolab.query",
@@ -636,10 +647,21 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
-        "next": "far-table-cut-start",
+        "next": "far-list-check"
+      },
+      "far-list-check": {
+        "action": "assert_output",
+        "source": "far-list-wait",
+        "assert": {
+          "path": "$.status",
+          "operator": "eq",
+          "value": "success"
+        },
         "proves": [
           "whole-archive"
-        ]
+        ],
+        "intent": "The model spoke with the archive loaded.",
+        "next": "far-table-cut-start"
       },
       "far-table-cut-start": {
         "action": "audiolab.query",
