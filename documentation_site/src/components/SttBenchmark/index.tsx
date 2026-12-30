@@ -111,7 +111,7 @@ function conditions({ conditions: { before, after, cooldown_s } }: SttReceipt): 
   const parts = [`${cooldown_s} s of rest before each engine`]
   if (before.thermal && after.thermal) parts.push(`thermal state ${before.thermal} before and ${after.thermal} after`)
   if (before.battery.level_percent != null && after.battery.level_percent != null) {
-    parts.push(`battery ${Math.round(before.battery.level_percent)}% before and ${Math.round(after.battery.level_percent)}% after`)
+    parts.push(`battery ${Math.round(before.battery.level_percent)}% before and ${Math.round(after.battery.level_percent)}% after${before.battery.charging ? ', plugged in' : ''}`)
   }
   if (before.battery.celsius != null && after.battery.celsius != null) {
     parts.push(`battery at ${before.battery.celsius} °C before and ${after.battery.celsius} °C after`)
@@ -209,6 +209,10 @@ export function Models(): ReactNode {
   return <Table caption="What each engine ran" columns={DISCLOSURE} rows={rows} />
 }
 
+/** The npm package in the app. A Mac runs the same engine through other bindings, which name themselves. */
+const packageOf = ({ engine }: SttReceipt) =>
+  /^\d/.test(engine.package_version) ? `${engine.package} ${engine.package_version}` : engine.package_version
+
 const PROVENANCE: Column[] = [
   { label: 'Engine', cell: (r) => r.engine.name },
   { label: 'Device', cell: (r) => r.device.name },
@@ -216,6 +220,7 @@ const PROVENANCE: Column[] = [
     label: 'Runtime',
     cell: (r) =>
       [
+        ...(r.engine.package_version === r.engine.runtime ? [] : [packageOf(r)]),
         r.engine.runtime,
         r.engine.accelerator.toUpperCase(),
         r.engine.threads ? `${r.engine.threads} thread${r.engine.threads === 1 ? '' : 's'}` : null,

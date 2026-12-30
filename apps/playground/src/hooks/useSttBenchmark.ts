@@ -41,6 +41,14 @@ async function saveJson(name: string, content: string): Promise<void> {
     await Sharing.shareAsync(path, { mimeType: 'application/json', UTI: 'public.json' })
 }
 
+/** Keeps each finished receipt in the app's documents, so a crash later in a long run loses nothing. */
+async function keepReceipt(receipt: RawReceipt): Promise<void> {
+    if (Platform.OS === 'web') return
+    const folder = `${FileSystem.documentDirectory}stt-benchmark/receipts/`
+    await FileSystem.makeDirectoryAsync(folder, { intermediates: true })
+    await FileSystem.writeAsStringAsync(`${folder}${receipt.engine.id}.raw.json`, JSON.stringify(receipt, null, 1))
+}
+
 export function useSttBenchmark() {
     const engines = useMemo(() => enginesFor(Platform.OS), [])
     const abortRef = useRef<AbortController | null>(null)
@@ -85,9 +93,9 @@ export function useSttBenchmark() {
                     onStatus: setStatus,
                     onSummary: (summary) => {
                         setSummaries((previous) => [...previous, summary])
-                        if (settings.collectUrl && summary.receipt) {
-                            uploads.push(collect(settings.collectUrl, summary.receipt))
-                        }
+                        if (!summary.receipt) return
+                        uploads.push(keepReceipt(summary.receipt))
+                        if (settings.collectUrl) uploads.push(collect(settings.collectUrl, summary.receipt))
                     },
                 })
                 await Promise.all(uploads)
