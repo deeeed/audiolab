@@ -32,9 +32,18 @@ enum TtsModels {
             .rules(key, archive: key == "ruleFarsFile")
     }
 
+    /// Nil when the option is not set. A string or a boolean is an error, as on Android.
+    private static func number(_ config: NSDictionary, _ key: String) throws -> Double? {
+        guard let value = config[key] else { return nil }
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+            throw TtsConfigError("\(key) must be a number")
+        }
+        return number.doubleValue
+    }
+
     /// Sentences per engine run, -1 for all. The engine crashes on a very large number.
     static func maxNumSentences(_ config: NSDictionary) throws -> Int {
-        guard let value = (config["maxNumSentences"] as? NSNumber)?.doubleValue else { return 1 }
+        guard let value = try number(config, "maxNumSentences") else { return 1 }
         guard value == -1 || (value >= 1 && value <= 10_000 && value == value.rounded()) else {
             throw TtsConfigError("maxNumSentences must be -1 or a whole number from 1 to 10000")
         }
@@ -43,7 +52,7 @@ enum TtsModels {
 
     /// How much of each pause is kept, in the range the engine accepts.
     static func silenceScale(_ config: NSDictionary) throws -> Float {
-        guard let value = (config["silenceScale"] as? NSNumber)?.doubleValue else { return 0.2 }
+        guard let value = try number(config, "silenceScale") else { return 0.2 }
         guard value >= 0.01, value <= 10 else { throw TtsConfigError("silenceScale must be from 0.01 to 10") }
         return Float(value)
     }

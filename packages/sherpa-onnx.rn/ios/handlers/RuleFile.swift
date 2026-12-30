@@ -37,16 +37,18 @@ struct RuleFile {
         }
     }
 
-    /// Named FSTs, with their positions and count at the end of the file.
+    /// Named FSTs, then their count, their positions and the count again.
     private mutating func table() throws {
         try ensure(int() == 1)
         at = end - 8
         let count = try long()
-        try ensure(count >= 0 && count <= (end - 16) / 8)
+        try ensure(count >= 0 && count <= (end - 24) / 8)
         let index = end - 8 * (count + 1)
+        at = index - 8
+        try ensure(long() == count)
+        end = index - 8
         // A cut file can end in zeros, which look like a count of none.
-        try ensure(count > 0 || index == 8)
-        end = index
+        try ensure(count > 0 || end == 8)
         for i in 0..<count {
             at = Int(data.loadUnaligned(fromByteOffset: index + 8 * i, as: Int64.self))
             try ensure(at >= 8 && at < end)

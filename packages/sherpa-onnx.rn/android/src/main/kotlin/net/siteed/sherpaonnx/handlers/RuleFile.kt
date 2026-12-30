@@ -27,16 +27,18 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         }
     }
 
-    /** Named FSTs, with their positions and count at the end of the file. */
+    /** Named FSTs, then their count, their positions and the count again. */
     private fun table() {
         ensure(int() == 1)
         at = end - 8
         val count = long()
-        ensure(count >= 0 && count <= (end - 16) / 8)
+        ensure(count >= 0 && count <= (end - 24) / 8)
         val index = end - 8 * (count + 1)
+        at = index - 8
+        ensure(long() == count)
+        end = index - 8
         // A cut file can end in zeros, which look like a count of none.
-        ensure(count > 0 || index == 8L)
-        end = index
+        ensure(count > 0 || end == 8L)
         for (i in 0 until count) {
             at = data.getLong((index + 8 * i).toInt())
             ensure(at in 8 until end)

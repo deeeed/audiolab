@@ -46,6 +46,7 @@ internal class FstBytes {
         fun table(vararg fsts: ByteArray): ByteArray {
             val file = FstBytes().int(RuleFile.TABLE).int(1)
             val positions = fsts.map { fst -> file.size().toLong().also { file.string("rule").bytes(fst) } }
+            file.long(fsts.size.toLong())
             positions.forEach { file.long(it) }
             return file.long(fsts.size.toLong()).toByteArray()
         }
@@ -103,6 +104,7 @@ class RuleFileTest {
         assertEquals(damaged, problem(FstBytes().vector(version = 1).toByteArray()))
         // Archives without rules are complete.
         assertEquals(null, problem(FstBytes.table()))
+        assertEquals(damaged, problem(FstBytes.table().copyOf(16)))
         assertEquals(null, problem(FstBytes.list()))
         // Written to a pipe: the number of states is not known.
         assertEquals(null, problem(FstBytes().vector(states = -1).toByteArray()))
