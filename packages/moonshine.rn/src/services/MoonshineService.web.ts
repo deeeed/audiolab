@@ -116,6 +116,10 @@ const DEFAULT_SAMPLE_RATE = 16000;
 const DEFAULT_UPDATE_INTERVAL_MS = 250;
 // Loudness (RMS), unlike the speech probability in `options.vadThreshold`.
 const SPEECH_RMS_THRESHOLD = 0.008;
+/** A `vadThreshold` of 0 counts all audio as speech, as on Android and iOS. */
+function speechRmsThreshold(options?: { vadThreshold?: number }): number {
+  return options?.vadThreshold === 0 ? 0 : SPEECH_RMS_THRESHOLD;
+}
 const DEFAULT_END_SILENCE_MS = 500;
 const DEFAULT_LOOK_BEHIND_SAMPLES = 1600;
 const DEFAULT_MAX_SEGMENT_DURATION_MS = 15000;
@@ -1827,9 +1831,10 @@ export class MoonshineService {
       1000,
       options?.vadMaxSegmentDurationMs ?? defaultMaxSegmentDurationMs
     );
+    const rmsThreshold = speechRmsThreshold(options);
     const isSpeechChunk =
-      rms >= SPEECH_RMS_THRESHOLD ||
-      (stream.currentLineId != null && rms >= SPEECH_RMS_THRESHOLD * 0.5);
+      rms >= rmsThreshold ||
+      (stream.currentLineId != null && rms >= rmsThreshold * 0.5);
     const previousLookBehind = stream.lookBehindSamples;
 
     if (isSpeechChunk) {
@@ -2054,7 +2059,7 @@ export class MoonshineService {
             });
           }
           stream.lastCompletedAtMs = completedAtMs;
-          this.startNextLine(stream, snapshotSamples.length);
+          this.startNextLine(transcriber, stream, snapshotSamples.length);
         }
       } catch (error) {
         // Releasing the transcriber or the stream ends its running inference.
@@ -2089,12 +2094,14 @@ export class MoonshineService {
 
   /** Audio that came in while the last line was completed belongs to the next. */
   private startNextLine(
+    transcriber: WebTranscriberState,
     stream: WebStreamState,
     completedSampleCount: number
   ): void {
     const rest = stream.segmentSamples.slice(completedSampleCount);
     this.resetCurrentLine(stream);
-    if (rest.length === 0 || computeRms(rest) < SPEECH_RMS_THRESHOLD) return;
+    const rmsThreshold = speechRmsThreshold(transcriber.config.options);
+    if (rest.length === 0 || computeRms(rest) < rmsThreshold) return;
 
     stream.lineCounter += 1;
     stream.currentLineId = `${stream.streamId}:line:${stream.lineCounter}`;

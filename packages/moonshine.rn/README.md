@@ -317,7 +317,7 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
 | Need | Prefer | Notes |
 | --- | --- | --- |
 | Enable word timings | `options.wordTimestamps` | Requires compatible model assets; see [Word timestamps](#word-timestamps). |
-| Tune voice activity detection | `vadThreshold`, `vadHopSize`, `vadWindowDurationMs`, `vadMaxSegmentDurationMs`, `vadLookBehindSampleCount` | Useful when input has long silence, noise, or unusual speech pacing. Web uses only the last two; it detects speech with a fixed loudness gate. |
+| Tune voice activity detection | `vadThreshold`, `vadHopSize`, `vadWindowDurationMs`, `vadMaxSegmentDurationMs`, `vadLookBehindSampleCount` | Useful when input has long silence, noise, or unusual speech pacing. Web uses only the last two; it detects speech with a fixed loudness gate, which `vadThreshold: 0` turns off. |
 | Debug model calls | `logApiCalls`, `logOrtRuns`, `logOutputText`, `saveInputWavPath` | Android and iOS only; web ignores them. Development-only; avoid verbose logging in production builds. |
 | Experimental speaker hints | `identifySpeakers`, `diarizationModelDir` | Not trusted diarization; see [Speaker metadata](#speaker-metadata). |
 | Upstream option not typed yet | `transcriberOptions` | Low-level escape hatch; prefer typed options when available. Web ignores it. |
