@@ -19,7 +19,7 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         when {
             format == FST -> {
                 at = 0
-                fst()
+                fst(archived = false)
             }
             archive && format == TABLE -> table()
             archive && format == LIST -> list()
@@ -42,8 +42,8 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         at = 8
         for (i in 0 until count) {
             ensure(at == data.getLong((index + 8 * i).toInt()))
-            string()
-            fst()
+            name()
+            fst(archived = true)
         }
         ensure(at == end)
     }
@@ -51,15 +51,13 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
     /** Named FSTs up to an empty name. */
     private fun list() {
         ensure(int() == 1)
-        var name = string()
-        while (name.isNotEmpty()) {
-            fst()
-            name = string()
+        while (name() > 0) {
+            fst(archived = true)
         }
         ensure(at == end)
     }
 
-    private fun fst() {
+    private fun fst(archived: Boolean) {
         ensure(int() == FST)
         val type = string()
         val arc = string()
@@ -92,8 +90,8 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
             if (aligned) align()
             last = maxOf(last, arcs(arcs))
         } else {
-            // A file written to a pipe has -1 states and goes on to its end.
-            ensure(states >= -1)
+            // A file written to a pipe has -1 states and goes on to its end, so an archive cannot hold one.
+            ensure(states >= if (archived) 0 else -1)
             var state = 0L
             while (if (states < 0) at < end else state < states) {
                 skip(1, 4)
@@ -120,10 +118,10 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
 
     private fun symbols() {
         skip(1, 4)
-        string()
+        name()
         skip(1, 8)
         for (i in 0 until long()) {
-            string()
+            name()
             skip(1, 8)
         }
     }
@@ -148,10 +146,18 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         return data.getLong((at - 8).toInt())
     }
 
-    private fun string(): String {
+    /** Skips a text and returns its length. */
+    private fun name(): Int {
         val length = maxOf(int(), 0)
-        val from = at.toInt()
         skip(length.toLong(), 1)
+        return length
+    }
+
+    /** Reads a type. Those are short, and a damaged length could fill the memory. */
+    private fun string(): String {
+        val length = name()
+        ensure(length <= 100)
+        val from = at.toInt() - length
         return String(ByteArray(length) { data.get(from + it) })
     }
 

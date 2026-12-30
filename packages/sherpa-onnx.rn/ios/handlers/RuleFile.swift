@@ -30,7 +30,7 @@ struct RuleFile {
         switch end < 4 ? 0 : try int() {
         case Self.fst:
             at = 0
-            try fst()
+            try fst(archived: false)
         case Self.table where archive: try table()
         case Self.list where archive: try list()
         default: throw TtsConfigError("is not a rule file the engine can read")
@@ -52,8 +52,8 @@ struct RuleFile {
         at = 8
         for i in 0..<count {
             try ensure(at == Int(data.loadUnaligned(fromByteOffset: index + 8 * i, as: Int64.self)))
-            _ = try string()
-            try fst()
+            _ = try name()
+            try fst(archived: true)
         }
         try ensure(at == end)
     }
@@ -61,15 +61,13 @@ struct RuleFile {
     /// Named FSTs up to an empty name.
     private mutating func list() throws {
         try ensure(int() == 1)
-        var name = try string()
-        while !name.isEmpty {
-            try fst()
-            name = try string()
+        while try name() > 0 {
+            try fst(archived: true)
         }
         try ensure(at == end)
     }
 
-    private mutating func fst() throws {
+    private mutating func fst(archived: Bool) throws {
         try ensure(int() == Self.fst)
         let type = try string(), arc = try string()
         let version = try int(), flags = try int()
@@ -98,8 +96,8 @@ struct RuleFile {
             if aligned { try align() }
             last = max(last, try self.arcs(arcs))
         } else {
-            // A file written to a pipe has -1 states and goes on to its end.
-            try ensure(states >= -1)
+            // A file written to a pipe has -1 states and goes on to its end, so an archive cannot hold one.
+            try ensure(states >= (archived ? 0 : -1))
             var state = 0
             while states < 0 ? at < end : state < states {
                 try skip(1, 4)
@@ -126,11 +124,11 @@ struct RuleFile {
 
     private mutating func symbols() throws {
         try skip(1, 4)
-        _ = try string()
+        _ = try name()
         try skip(1, 8)
         var left = try long()
         while left > 0 {
-            _ = try string()
+            _ = try name()
             try skip(1, 8)
             left -= 1
         }
@@ -156,9 +154,17 @@ struct RuleFile {
         return Int(data.loadUnaligned(fromByteOffset: at - 8, as: Int64.self))
     }
 
-    private mutating func string() throws -> String {
+    /// Skips a text and returns its length.
+    private mutating func name() throws -> Int {
         let length = max(Int(try int()), 0)
         try skip(length, 1)
+        return length
+    }
+
+    /// Reads a type. Those are short, and a damaged length could fill the memory.
+    private mutating func string() throws -> String {
+        let length = try name()
+        try ensure(length <= 100)
         return String(decoding: data[(at - length)..<at], as: UTF8.self)
     }
 

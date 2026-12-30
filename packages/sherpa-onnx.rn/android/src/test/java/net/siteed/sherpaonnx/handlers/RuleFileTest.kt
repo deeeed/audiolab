@@ -121,6 +121,9 @@ class RuleFileTest {
         table.copyInto(table, second, second - 8, second)
         assertEquals(damaged, problem(table))
         assertEquals(damaged, problem(FstBytes.list() + FstBytes.list(vector).drop(8)))
+        val open = FstBytes().vector(states = -1).toByteArray()
+        for (archive in listOf(FstBytes.table(open), FstBytes.list(open))) assertEquals(damaged, problem(archive))
+        assertEquals(damaged, problem(FstBytes().vector(type = "v".repeat(101)).toByteArray()))
         // Archives without rules are complete.
         assertEquals(null, problem(FstBytes.table()))
         assertEquals(damaged, problem(FstBytes.table().copyOf(16)))
