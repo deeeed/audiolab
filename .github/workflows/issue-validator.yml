@@ -19,10 +19,8 @@ jobs:
     # maintainer's engineering write-up, which uses "## Summary" and has no
     # "expo-audio-studio version:" line because it is not a version-specific report.
     #
-    # This matters because the trigger includes `edited`: with the workflow closing
-    # issues, editing any of the repo's own open issues would close it. That was not
-    # visible before, because the workflow lacked write permission and every run failed
-    # (fixed in #470). #436 was auto-closed the first time it was edited afterwards.
+    # The trigger includes `edited`, so without this an edit of the repo's own issues would
+    # ask for template sections too.
     if: >-
       github.event.issue.author_association != 'OWNER' &&
       github.event.issue.author_association != 'MEMBER' &&
@@ -40,16 +38,16 @@ jobs:
             const title = issue.title;
             const body = issue.body || '';
             
-            let shouldClose = false;
-            let closeReason = '';
+            let needsInfo = false;
+            let reason = '';
             
             // Check title format and length
             if (!title.startsWith('[BUG]')) {
-              shouldClose = true;
-              closeReason = 'Issue title must start with [BUG]';
+              needsInfo = true;
+              reason = 'Issue title must start with [BUG]';
             } else if (title.replace('[BUG]', '').trim().length < 10) {
-              shouldClose = true;
-              closeReason = 'Issue title is too short. Please provide a descriptive title that clearly explains the issue.';
+              needsInfo = true;
+              reason = 'Issue title is too short. Please provide a descriptive title that clearly explains the issue.';
             }
             
             // Required sections
@@ -63,14 +61,14 @@ jobs:
             // Check for required sections
             for (const section of requiredSections) {
               if (!body.includes(section.pattern)) {
-                shouldClose = true;
-                closeReason = section.message;
+                needsInfo = true;
+                reason = section.message;
                 break;
               }
             }
             
             // Check that placeholders are replaced
-            if (!shouldClose) {
+            if (!needsInfo) {
               const placeholders = [
                 { pattern: 'expo-audio-studio version: <!-- e.g., 1.2.0 -->', message: 'Please specify your expo-audio-studio version' },
                 { pattern: 'Platform & OS version: <!-- e.g., iOS 16.5, Android 13, Web Chrome 115 -->', message: 'Please specify your Platform & OS version' }
@@ -78,8 +76,8 @@ jobs:
               
               for (const placeholder of placeholders) {
                 if (body.includes(placeholder.pattern)) {
-                  shouldClose = true;
-                  closeReason = placeholder.message;
+                  needsInfo = true;
+                  reason = placeholder.message;
                   break;
                 }
               }
@@ -87,26 +85,23 @@ jobs:
               // Check if description is too short
               const descriptionMatch = body.match(/## Description\s+(.*?)(?=\s*##|$)/s);
               if (descriptionMatch && descriptionMatch[1].trim().length < 20) {
-                shouldClose = true;
-                closeReason = 'Description is too short. Please provide a detailed description of the issue.';
+                needsInfo = true;
+                reason = 'Description is too short. Please provide a detailed description of the issue.';
               }
             }
             
-            // Auto-close if validation fails
-            if (shouldClose) {
-              await github.rest.issues.createComment({
-                issue_number: issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: `Thank you for submitting an issue. However, it has been automatically closed because: **${closeReason}**.\n\nPlease update your issue with complete information following the template and reopen it.\n\nMinimum requirements:\n- Descriptive title that starts with [BUG]\n- Environment details (expo-audio-studio version, Platform & OS)\n- Clear description of the issue`
-              });
-              
-              await github.rest.issues.update({
-                issue_number: issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                state: 'closed'
-              });
+            // Ask for what is missing. The issue stays open: a report in another format can be right.
+            if (needsInfo) {
+              // Edits run this again, so ask only once.
+              const asked = issue.labels.some((label) => label.name === 'incomplete');
+              if (!asked) {
+                await github.rest.issues.createComment({
+                  issue_number: issue.number,
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  body: `Thanks for the report. Something from the template is missing: **${reason}**.\n\nYou can add it by editing the issue. It helps us reproduce the problem:\n- Package and version\n- Platform and OS version\n- What happens, and what you expected`
+                });
+              }
               
               // Add an 'incomplete' label
               await github.rest.issues.addLabels({
@@ -116,6 +111,14 @@ jobs:
                 labels: ['incomplete']
               });
             } else {
+              if (issue.labels.some((label) => label.name === 'incomplete')) {
+                await github.rest.issues.removeLabel({
+                  issue_number: issue.number,
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: 'incomplete'
+                });
+              }
               // Add a 'triage' label for valid issues that need review
               await github.rest.issues.addLabels({
                 issue_number: issue.number,
