@@ -451,6 +451,22 @@ export const MoreScreen = () => {
             )}
             <ListItem
                 contentContainerStyle={styles.listItemContainer}
+                label="TinyASR"
+                subLabel="Live and file transcription with a 33 MB model"
+                onPress={() => {
+                    router.navigate('/tinyasr')
+                }}
+            />
+            <ListItem
+                contentContainerStyle={styles.listItemContainer}
+                label="Speech-to-Text Benchmark"
+                subLabel="Compare engines on this device and export the results"
+                onPress={() => {
+                    router.navigate('/stt-benchmark')
+                }}
+            />
+            <ListItem
+                contentContainerStyle={styles.listItemContainer}
                 label="Trim"
                 subLabel="Trim audio"
                 onPress={() => {

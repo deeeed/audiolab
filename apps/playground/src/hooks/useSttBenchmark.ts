@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
+import * as FileSystem from 'expo-file-system/legacy'
+import * as Sharing from 'expo-sharing'
+import { Platform } from 'react-native'
+
+import { runBenchmark, type EngineSummary, type RawReceipt } from '../sttBenchmark/runner'
+import { enginesFor } from '../sttBenchmark/suite'
+
+const KEEP_AWAKE_TAG = 'stt-benchmark'
+
+export interface RunSettings {
+    engineIds: string[]
+    clipCount: number
+    live: boolean
+    cooldownS: number
+    clipsUrl?: string
+    /** Address of `stt.py serve`, which stores each receipt as it is finished. */
+    collectUrl?: string
+}
+
+/** Receipts only go to a computer on the same desk, never to an address from a stranger's link. */
+export function isLocalUrl(url: string): boolean {
+    const host = /^http:\/\/([^/:]+)(?::\d+)?(?:\/|$)/.exec(url)?.[1]
+    return !!host && /^(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})$/.test(host)
+}
+
+async function saveJson(name: string, content: string): Promise<void> {
+    if (Platform.OS === 'web') {
+        const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
+        const link = document.createElement('a')
+        link.href = url
+        link.download = name
+        link.click()
+        URL.revokeObjectURL(url)
+        return
+    }
+    const path = `${FileSystem.cacheDirectory}${name}`
+    await FileSystem.writeAsStringAsync(path, content)
+    await Sharing.shareAsync(path, { mimeType: 'application/json', UTI: 'public.json' })
+}
+
+/** Keeps each finished receipt in the app's documents, so a crash later in a long run loses nothing. */
+async function keepReceipt(receipt: RawReceipt): Promise<void> {
+    if (Platform.OS === 'web') return
+    const folder = `${FileSystem.documentDirectory}stt-benchmark/receipts/`
+    await FileSystem.makeDirectoryAsync(folder, { intermediates: true })
+    await FileSystem.writeAsStringAsync(`${folder}${receipt.engine.id}.raw.json`, JSON.stringify(receipt, null, 1))
+}
+
+export function useSttBenchmark() {
+    const engines = useMemo(() => enginesFor(Platform.OS), [])
+    const abortRef = useRef<AbortController | null>(null)
+    const [running, setRunning] = useState(false)
+    const [status, setStatus] = useState<string | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [summaries, setSummaries] = useState<EngineSummary[]>([])
+    const [finishedRuns, setFinishedRuns] = useState(0)
+
+    const cancel = useCallback(() => abortRef.current?.abort(), [])
+    useEffect(() => cancel, [cancel])
+
+    const run = useCallback(
+        async (settings: RunSettings) => {
+            if (abortRef.current) return
+            const abort = new AbortController()
+            abortRef.current = abort
+            setRunning(true)
+            setError(null)
+            setSummaries([])
+            const uploads: Promise<void>[] = []
+            const collect = async (url: string, receipt: RawReceipt) => {
+                const response = await fetch(`${url.replace(/\/$/, '')}/receipts`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(receipt),
+                })
+                if (!response.ok) throw new Error(`The collector answered ${response.status}`)
+            }
+            try {
+                for (const url of [settings.clipsUrl, settings.collectUrl]) {
+                    if (url && !isLocalUrl(url)) throw new Error('clipsUrl and collect must be local addresses')
+                }
+                await activateKeepAwakeAsync(KEEP_AWAKE_TAG)
+                await runBenchmark({
+                    engines: engines.filter((engine) => settings.engineIds.includes(engine.id)),
+                    clipCount: settings.clipCount,
+                    live: settings.live,
+                    cooldownS: settings.cooldownS,
+                    clipsUrl: settings.clipsUrl,
+                    signal: abort.signal,
+                    onStatus: setStatus,
+                    onSummary: (summary) => {
+                        setSummaries((previous) => [...previous, summary])
+                        if (!summary.receipt) return
+                        uploads.push(keepReceipt(summary.receipt))
+                        if (settings.collectUrl) uploads.push(collect(settings.collectUrl, summary.receipt))
+                    },
+                })
+                await Promise.all(uploads)
+            } catch (runError) {
+                if (!abort.signal.aborted) setError(runError instanceof Error ? runError.message : String(runError))
+            } finally {
+                await Promise.allSettled(uploads)
+                await deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined)
+                abortRef.current = null
+                setStatus(null)
+                setRunning(false)
+                setFinishedRuns((count) => count + 1)
+            }
+        },
+        [engines],
+    )
+
+    const exportReceipts = useCallback(async () => {
+        const receipts = summaries.flatMap((summary) => (summary.receipt ? [summary.receipt] : []))
+        try {
+            const stamp = new Date().toISOString().slice(0, 19).replace(/[^0-9]/g, '')
+            await saveJson(`stt-benchmark-${stamp}.json`, JSON.stringify(receipts, null, 1))
+        } catch (exportError) {
+            setError(exportError instanceof Error ? exportError.message : String(exportError))
+        }
+    }, [summaries])
+
+    return { cancel, engines, error, exportReceipts, finishedRuns, run, running, status, summaries }
+}

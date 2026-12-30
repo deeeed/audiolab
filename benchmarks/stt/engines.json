@@ -1,0 +1,991 @@
+{
+ "schema_version": "stt-engines-v1",
+ "manifest_sha256": "6ff487f04232910b00d519bdf60f9ab9a965892707c6a18c64e1640226abb972",
+ "engines": [
+  {
+   "id": "tinyasr-int4",
+   "name": "TinyASR",
+   "family": "TinyASR",
+   "package": "@siteed/tinyasr.rn",
+   "streaming": true,
+   "segmentation": "built-in VAD",
+   "platforms": [
+    "ios",
+    "android",
+    "web",
+    "macos"
+   ],
+   "model": {
+    "name": "en-ru-uk",
+    "quantization": "INT4",
+    "languages": [
+     "en",
+     "ru",
+     "uk"
+    ],
+    "directory": "tinyasr",
+    "entry": "en-ru-uk.tzf",
+    "files": [
+     {
+      "name": "en-ru-uk.tzf",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/en-ru-uk.tzf.gz",
+      "bytes": 38257705,
+      "sha256": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69",
+      "md5": "064ebe23dada612c6144681cb3c5b3ba",
+      "packed_bytes": 33400935,
+      "packed_sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+      "packed_md5": "33957aa4682531e6a8e307143a3111c2"
+     },
+     {
+      "name": "silero_vad.onnx",
+      "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz",
+      "bytes": 2204103,
+      "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "md5": "647c5c577b7a545ff5edc661ae361ae8",
+      "packed_bytes": 1936861,
+      "packed_sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+      "packed_md5": "ddf6cdd2283a6813243d11fa8f48caa4"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 4.87,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. TinyASR publishes no LibriSpeech figure",
+    "url": "https://github.com/deeeed/audiolab/pull/585"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "Trained mainly on YODAS v3. The full list is not published"
+   }
+  },
+  {
+   "id": "moonshine-small-streaming-en",
+   "name": "Moonshine small, default VAD",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": true,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "small-streaming-en",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "small-streaming-en",
+    "files": [
+     {
+      "name": "adapter.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/adapter.ort",
+      "bytes": 2867424,
+      "sha256": "d8493e0ac76a198b309a8be6f74b3101e235f773ffe5d6b378278cd7e4177992",
+      "md5": "3bd0a8dda28d779ba92faed6ca33da81"
+     },
+     {
+      "name": "cross_kv.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/cross_kv.ort",
+      "bytes": 5298736,
+      "sha256": "6e57d1361717e00d73336a0c3beafedae784b1e537905ad253dee33db4007466",
+      "md5": "6afd15b369fc66fd5a05b88286cdfd92"
+     },
+     {
+      "name": "decoder_kv.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/decoder_kv.ort",
+      "bytes": 81435904,
+      "sha256": "d5adfcfaa6e582144791f1568bd0f683852c7bfbb8c79acad97499da05e4ffcf",
+      "md5": "c9f2ccc64a46b56ff5ff74f2765b09e7"
+     },
+     {
+      "name": "decoder_kv_with_attention.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/decoder_kv_with_attention.ort",
+      "bytes": 81380336,
+      "sha256": "2ac12d0b1ab1459ae2572b0d8f0a359a79ac83ad0a5de0b40bdb33c9357048ee",
+      "md5": "a8028f0c430470fb6d3e081dbedd05aa"
+     },
+     {
+      "name": "encoder.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/encoder.ort",
+      "bytes": 43853224,
+      "sha256": "3b21d02eff6aa5651524ada4271d37c1d7bba4eb3d256415074f2cfdbaeb526a",
+      "md5": "87b50cdeaadbc080ec984d0dcb21aaee"
+     },
+     {
+      "name": "frontend.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/frontend.ort",
+      "bytes": 30984200,
+      "sha256": "e086451043c1c8652a9614e4a4a81d5807221b611584a3cf31f73779d5900003",
+      "md5": "98a71c79496460f485a59b6a2e57d369"
+     },
+     {
+      "name": "streaming_config.json",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/streaming_config.json",
+      "bytes": 512,
+      "sha256": "26f02b6afb22d60871a5efd85c3d38e569cc0ddb6c5eb6e93d3260152ae8a47a",
+      "md5": "c987419d7fbd825ace3a36e76c413c4c"
+     },
+     {
+      "name": "tokenizer.bin",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/tokenizer.bin",
+      "bytes": 249974,
+      "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d",
+      "md5": "1373d5894cf6669c03c31e8ed141f969"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.99,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-small-streaming-en-whole",
+   "name": "Moonshine small, whole clip",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "small-streaming-en",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "small-streaming-en",
+    "files": [
+     {
+      "name": "adapter.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/adapter.ort",
+      "bytes": 2867424,
+      "sha256": "d8493e0ac76a198b309a8be6f74b3101e235f773ffe5d6b378278cd7e4177992",
+      "md5": "3bd0a8dda28d779ba92faed6ca33da81"
+     },
+     {
+      "name": "cross_kv.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/cross_kv.ort",
+      "bytes": 5298736,
+      "sha256": "6e57d1361717e00d73336a0c3beafedae784b1e537905ad253dee33db4007466",
+      "md5": "6afd15b369fc66fd5a05b88286cdfd92"
+     },
+     {
+      "name": "decoder_kv.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/decoder_kv.ort",
+      "bytes": 81435904,
+      "sha256": "d5adfcfaa6e582144791f1568bd0f683852c7bfbb8c79acad97499da05e4ffcf",
+      "md5": "c9f2ccc64a46b56ff5ff74f2765b09e7"
+     },
+     {
+      "name": "decoder_kv_with_attention.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/decoder_kv_with_attention.ort",
+      "bytes": 81380336,
+      "sha256": "2ac12d0b1ab1459ae2572b0d8f0a359a79ac83ad0a5de0b40bdb33c9357048ee",
+      "md5": "a8028f0c430470fb6d3e081dbedd05aa"
+     },
+     {
+      "name": "encoder.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/encoder.ort",
+      "bytes": 43853224,
+      "sha256": "3b21d02eff6aa5651524ada4271d37c1d7bba4eb3d256415074f2cfdbaeb526a",
+      "md5": "87b50cdeaadbc080ec984d0dcb21aaee"
+     },
+     {
+      "name": "frontend.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/frontend.ort",
+      "bytes": 30984200,
+      "sha256": "e086451043c1c8652a9614e4a4a81d5807221b611584a3cf31f73779d5900003",
+      "md5": "98a71c79496460f485a59b6a2e57d369"
+     },
+     {
+      "name": "streaming_config.json",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/streaming_config.json",
+      "bytes": 512,
+      "sha256": "26f02b6afb22d60871a5efd85c3d38e569cc0ddb6c5eb6e93d3260152ae8a47a",
+      "md5": "c987419d7fbd825ace3a36e76c413c4c"
+     },
+     {
+      "name": "tokenizer.bin",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/tokenizer.bin",
+      "bytes": 249974,
+      "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d",
+      "md5": "1373d5894cf6669c03c31e8ed141f969"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 2.49,
+    "kind": "published",
+    "source": "Moonshine v2 paper, full test-clean",
+    "url": "https://arxiv.org/abs/2602.12241"
+   },
+   "known_empty": [
+    {
+     "clip": "672-122797-0049",
+     "text": "SQUEAK SQUEAK",
+     "note": "The model returns nothing for this 2 s clip when it gets the clip whole. Both words count as errors. With the default VAD it hears them"
+    }
+   ],
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-medium-streaming-en",
+   "name": "Moonshine medium, default VAD",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": true,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "medium-streaming-en",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "medium-streaming-en",
+    "files": [
+     {
+      "name": "adapter.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/adapter.ort",
+      "bytes": 3647712,
+      "sha256": "16307442b7f4229f2f1511fc51b545cec9616e55872c588f3a297bbc6f4762ea",
+      "md5": "e29f98489d2e5ef7ba2176465f9dd1ef"
+     },
+     {
+      "name": "cross_kv.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/cross_kv.ort",
+      "bytes": 11544952,
+      "sha256": "354b9a955caeb768b528f447f0a36ce4b850ca7b4531900165df304d97904fba",
+      "md5": "12d1db122cc89ce030307f0e2ba13fd4"
+     },
+     {
+      "name": "decoder_kv.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/decoder_kv.ort",
+      "bytes": 146216448,
+      "sha256": "fa67aa87521247f5bf44d3e44d4e4978e58c1f114249c3c6909c882624056715",
+      "md5": "0507a7314c8f55aa20df26cc7808fa4b"
+     },
+     {
+      "name": "decoder_kv_with_attention.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/decoder_kv_with_attention.ort",
+      "bytes": 146138304,
+      "sha256": "40919de95d08690da3a8ff6df14cf55b3220046f3b767b4a4b769e7b32aaf2d2",
+      "md5": "b83a283db34887ee7690b3cf7cec42c0"
+     },
+     {
+      "name": "encoder.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/encoder.ort",
+      "bytes": 94202872,
+      "sha256": "a5f11167a62eef61787fe8410453257d6ddb8eba90af461a9604e5f2e93d5322",
+      "md5": "fc18dd69350a85138bc4fe2f897c060e"
+     },
+     {
+      "name": "frontend.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/frontend.ort",
+      "bytes": 47467256,
+      "sha256": "378fe8a5d7090a1b9ab88bbb1fc95bde010cdd64ec23419350d2d23c675636e9",
+      "md5": "fbfc3bbac1ca78bf5883ba8dc69797a1"
+     },
+     {
+      "name": "streaming_config.json",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/streaming_config.json",
+      "bytes": 513,
+      "sha256": "28e83b7a28e91472692a035e0dae3116422ae43aeb2bef5ed822c44ce89b88af",
+      "md5": "ec6a3ae3ee48ded4a41df5b8cd8240b4"
+     },
+     {
+      "name": "tokenizer.bin",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/tokenizer.bin",
+      "bytes": 249974,
+      "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d",
+      "md5": "1373d5894cf6669c03c31e8ed141f969"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.27,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-medium-streaming-en-whole",
+   "name": "Moonshine medium, whole clip",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "medium-streaming-en",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "medium-streaming-en",
+    "files": [
+     {
+      "name": "adapter.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/adapter.ort",
+      "bytes": 3647712,
+      "sha256": "16307442b7f4229f2f1511fc51b545cec9616e55872c588f3a297bbc6f4762ea",
+      "md5": "e29f98489d2e5ef7ba2176465f9dd1ef"
+     },
+     {
+      "name": "cross_kv.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/cross_kv.ort",
+      "bytes": 11544952,
+      "sha256": "354b9a955caeb768b528f447f0a36ce4b850ca7b4531900165df304d97904fba",
+      "md5": "12d1db122cc89ce030307f0e2ba13fd4"
+     },
+     {
+      "name": "decoder_kv.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/decoder_kv.ort",
+      "bytes": 146216448,
+      "sha256": "fa67aa87521247f5bf44d3e44d4e4978e58c1f114249c3c6909c882624056715",
+      "md5": "0507a7314c8f55aa20df26cc7808fa4b"
+     },
+     {
+      "name": "decoder_kv_with_attention.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/decoder_kv_with_attention.ort",
+      "bytes": 146138304,
+      "sha256": "40919de95d08690da3a8ff6df14cf55b3220046f3b767b4a4b769e7b32aaf2d2",
+      "md5": "b83a283db34887ee7690b3cf7cec42c0"
+     },
+     {
+      "name": "encoder.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/encoder.ort",
+      "bytes": 94202872,
+      "sha256": "a5f11167a62eef61787fe8410453257d6ddb8eba90af461a9604e5f2e93d5322",
+      "md5": "fc18dd69350a85138bc4fe2f897c060e"
+     },
+     {
+      "name": "frontend.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/frontend.ort",
+      "bytes": 47467256,
+      "sha256": "378fe8a5d7090a1b9ab88bbb1fc95bde010cdd64ec23419350d2d23c675636e9",
+      "md5": "fbfc3bbac1ca78bf5883ba8dc69797a1"
+     },
+     {
+      "name": "streaming_config.json",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/streaming_config.json",
+      "bytes": 513,
+      "sha256": "28e83b7a28e91472692a035e0dae3116422ae43aeb2bef5ed822c44ce89b88af",
+      "md5": "ec6a3ae3ee48ded4a41df5b8cd8240b4"
+     },
+     {
+      "name": "tokenizer.bin",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/tokenizer.bin",
+      "bytes": 249974,
+      "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d",
+      "md5": "1373d5894cf6669c03c31e8ed141f969"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 2.08,
+    "kind": "published",
+    "source": "Moonshine v2 paper, full test-clean",
+    "url": "https://arxiv.org/abs/2602.12241"
+   },
+   "known_empty": [
+    {
+     "clip": "672-122797-0049",
+     "text": "SQUEAK SQUEAK",
+     "note": "The model returns nothing for this 2 s clip when it gets the clip whole. Both words count as errors. With the default VAD it hears them"
+    }
+   ],
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "whisper-tiny.en",
+   "name": "Whisper tiny.en",
+   "family": "Whisper",
+   "package": "whisper.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "ggml-tiny.en",
+    "quantization": "FP16",
+    "languages": [
+     "en"
+    ],
+    "directory": "whisper",
+    "entry": "ggml-tiny.en.bin",
+    "files": [
+     {
+      "name": "ggml-tiny.en.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en.bin",
+      "bytes": 77704715,
+      "sha256": "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+      "md5": "5c5223266e7bdb9b7554205e739ed174"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 5.6,
+    "kind": "published",
+    "source": "Whisper paper, table 8, greedy, full test-clean",
+    "url": "https://arxiv.org/abs/2212.04356"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not published"
+   }
+  },
+  {
+   "id": "whisper-base.en",
+   "name": "Whisper base.en",
+   "family": "Whisper",
+   "package": "whisper.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "ggml-base.en",
+    "quantization": "FP16",
+    "languages": [
+     "en"
+    ],
+    "directory": "whisper",
+    "entry": "ggml-base.en.bin",
+    "files": [
+     {
+      "name": "ggml-base.en.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin",
+      "bytes": 147964211,
+      "sha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+      "md5": "4279db3d7b18d9f6e4d5817a16af4f09"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 4.2,
+    "kind": "published",
+    "source": "Whisper paper, table 8, greedy, full test-clean",
+    "url": "https://arxiv.org/abs/2212.04356"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not published"
+   }
+  },
+  {
+   "id": "sherpa-zipformer-en-int8",
+   "name": "Sherpa-ONNX Zipformer",
+   "family": "Sherpa-ONNX",
+   "package": "@siteed/sherpa-onnx.rn",
+   "streaming": true,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "streaming-zipformer-en-2023-06-26, 320 ms chunks",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "zipformer2",
+    "files": [
+     {
+      "name": "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "bytes": 71083163,
+      "sha256": "563fde436d16cf7607cf408cd6b30909819d03162652ef389c2450ced3f45ac1",
+      "md5": "7c8a89dfa09a615d993b4f425d542118"
+     },
+     {
+      "name": "decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "bytes": 1307236,
+      "sha256": "98da299f471e38bb4e1a8df579b8cc9122d6039576a77e357b3c60f17dd83b02",
+      "md5": "ea24cd3e6e18ab891ef530bcda6368a2"
+     },
+     {
+      "name": "joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "bytes": 259335,
+      "sha256": "d944208d660d67c8d72cd2acaeac971fa5ceb8c80e76c1968148846fedd6e297",
+      "md5": "e45ac562d8867d9ac7b430de4e12f3fe"
+     },
+     {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/tokens.txt",
+      "bytes": 5048,
+      "sha256": "49e3c2646595fd907228b3c6787069658f67b17377c60aeb8619c4551b2316fb",
+      "md5": "1f0910eef8d4c3cd919da96e75bf940c"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.06,
+    "kind": "published",
+    "source": "icefall results, greedy search, 320 ms chunks, full test-clean",
+    "url": "https://github.com/k2-fsa/icefall/blob/master/egs/librispeech/ASR/RESULTS.md"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Trained on the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "parakeet-tdt-110m-int8",
+   "name": "Parakeet TDT 110M",
+   "family": "Sherpa-ONNX",
+   "package": "@siteed/sherpa-onnx.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "web",
+    "macos"
+   ],
+   "model": {
+    "name": "parakeet_tdt_transducer_110m-en-36000",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-tdt-110m",
+    "type": "nemo_transducer",
+    "files": [
+     {
+      "name": "encoder.int8.onnx",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx",
+      "bytes": 131113202,
+      "sha256": "0f35509ddeb9b39002fb077d979a9fe74f06eb0bc4dd5c34f512f82e5111d657",
+      "md5": "fc6c01a51d62220e5faf2c0f1a939e91"
+     },
+     {
+      "name": "decoder.int8.onnx",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/decoder.int8.onnx",
+      "bytes": 3955863,
+      "sha256": "f7c331c5504c2e593c76ed22b728e3f554af6c4a383dde862e719ced08b1da19",
+      "md5": "e52c20e7ed60717e27a1e9e7e564257a"
+     },
+     {
+      "name": "joiner.int8.onnx",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/joiner.int8.onnx",
+      "bytes": 1411403,
+      "sha256": "bf7dff69e9f2cdbe9943d70da358f38b361c115ba0105bae7e908e0d6ec782f6",
+      "md5": "9c8eced57c1e0ffb16c80bfddfe15c1f"
+     },
+     {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/tokens.txt",
+      "bytes": 9953,
+      "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
+      "md5": "70f6281bcdfad8e9a7a63737f72573f0"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 2.4,
+    "kind": "published",
+    "source": "NVIDIA model card, TDT decoder, greedy, full test-clean",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt_ctc-110m"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "parakeet-ctc-110m-int8",
+   "name": "Parakeet CTC 110M",
+   "family": "Sherpa-ONNX",
+   "package": "@siteed/sherpa-onnx.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "web",
+    "macos"
+   ],
+   "model": {
+    "name": "parakeet_tdt_ctc_110m-en-36000, CTC decoder",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-ctc-110m",
+    "type": "nemo_ctc",
+    "files": [
+     {
+      "name": "model.int8.onnx",
+      "url": "https://huggingface.co/VocaHQ/sherpa-onnx-nemo-parakeet-tdt-ctc-110m-en-int8/resolve/43869f73831659dd8b0ccee617ee42474b7aa974/model.int8.onnx",
+      "bytes": 131652171,
+      "sha256": "9177a9146cf32ee0cc8152276ef95116f312018d316be37ccf57f7efea81fc1a",
+      "md5": "298e6dbd1c191ded0cf1a06a5b2ace0f"
+     },
+     {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/VocaHQ/sherpa-onnx-nemo-parakeet-tdt-ctc-110m-en-int8/resolve/43869f73831659dd8b0ccee617ee42474b7aa974/tokens.txt",
+      "bytes": 9953,
+      "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
+      "md5": "70f6281bcdfad8e9a7a63737f72573f0"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 2.4,
+    "kind": "published",
+    "source": "NVIDIA model card, full test-clean. The card gives the TDT decoder only; this is the CTC decoder of the same model",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt_ctc-110m"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "parakeet-tdt-0.6b-v2-int8",
+   "name": "Parakeet TDT 0.6B v2",
+   "family": "Sherpa-ONNX",
+   "package": "@siteed/sherpa-onnx.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "parakeet-tdt-0.6b-v2",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-tdt-0.6b-v2",
+    "type": "nemo_transducer",
+    "files": [
+     {
+      "name": "encoder.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/encoder.int8.onnx",
+      "bytes": 652282309,
+      "sha256": "928beda4b0aeebed5f577a60d7047a798228073fc3d32782ed3e7526f5760353",
+      "md5": "b2a6bd2a03a2a9fd11b48c208c5449ea"
+     },
+     {
+      "name": "decoder.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/decoder.int8.onnx",
+      "bytes": 7257753,
+      "sha256": "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41",
+      "md5": "f3751d47c54fe4286b6d1b7669e81b75"
+     },
+     {
+      "name": "joiner.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/joiner.int8.onnx",
+      "bytes": 1739080,
+      "sha256": "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428",
+      "md5": "f1d9cdbd6e88286366a0601a2bf26480"
+     },
+     {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/tokens.txt",
+      "bytes": 9384,
+      "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d",
+      "md5": "46cdc350180f6b26462255364a9a299f"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 1.69,
+    "kind": "published",
+    "source": "NVIDIA model card, greedy, full test-clean",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "parakeet-tdt-0.6b-v2-mlx",
+   "name": "Parakeet TDT 0.6B v2, MLX",
+   "family": "Parakeet MLX",
+   "package": "parakeet-mlx",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "platforms": [
+    "macos"
+   ],
+   "model": {
+    "name": "mlx-community/parakeet-tdt-0.6b-v2",
+    "quantization": "FP32, run as BF16",
+    "languages": [
+     "en"
+    ],
+    "directory": "parakeet-tdt-0.6b-v2-mlx",
+    "files": [
+     {
+      "name": "config.json",
+      "url": "https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v2/resolve/8ae155301e23d820d82aa60d24817c900e69e487/config.json",
+      "bytes": 36176,
+      "sha256": "9bd323e60afe2615c983a5d9fc3a2c0470df2a03edf90c0f861bd59509d07264",
+      "md5": "857d6096fd93edd1821682c49ea60aed"
+     },
+     {
+      "name": "model.safetensors",
+      "url": "https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v2/resolve/8ae155301e23d820d82aa60d24817c900e69e487/model.safetensors",
+      "bytes": 2471559904,
+      "sha256": "b958c37a6baa6874a279108755c8f2818e27bf647d72d54800a234a421341dfe",
+      "md5": "d3a8e30d1d596a7eb1e7cee7d5a96924"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 1.69,
+    "kind": "published",
+    "source": "NVIDIA model card, greedy, full test-clean",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2"
+   },
+   "training_overlap": {
+    "status": "same_corpus",
+    "evidence": "Its training data includes the LibriSpeech training split, so it knows this kind of audio. Expect a higher error rate elsewhere"
+   }
+  },
+  {
+   "id": "moonshine-tiny-web",
+   "name": "Moonshine tiny, default VAD",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "web"
+   ],
+   "model": {
+    "name": "tiny-en, first generation",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "tiny",
+    "files": [
+     {
+      "name": "encoder_model.onnx",
+      "url": "https://download.moonshine.ai/model/tiny/quantized/encoder_model.onnx",
+      "bytes": 7937661,
+      "sha256": "c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a",
+      "md5": "cdbcf3f564bf74f587b6e8739ad0c5bf"
+     },
+     {
+      "name": "decoder_model_merged.onnx",
+      "url": "https://download.moonshine.ai/model/tiny/quantized/decoder_model_merged.onnx",
+      "bytes": 20243286,
+      "sha256": "eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367",
+      "md5": "0e4f766b4b3f15855e0a0e9ae3fe42c5"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 5.13,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-tiny-web-whole",
+   "name": "Moonshine tiny, whole clip",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
+   "platforms": [
+    "web"
+   ],
+   "model": {
+    "name": "tiny-en, first generation",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "tiny",
+    "files": [
+     {
+      "name": "encoder_model.onnx",
+      "url": "https://download.moonshine.ai/model/tiny/quantized/encoder_model.onnx",
+      "bytes": 7937661,
+      "sha256": "c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a",
+      "md5": "cdbcf3f564bf74f587b6e8739ad0c5bf"
+     },
+     {
+      "name": "decoder_model_merged.onnx",
+      "url": "https://download.moonshine.ai/model/tiny/quantized/decoder_model_merged.onnx",
+      "bytes": 20243286,
+      "sha256": "eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367",
+      "md5": "0e4f766b4b3f15855e0a0e9ae3fe42c5"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 4.52,
+    "kind": "published",
+    "source": "Moonshine paper, tables 2 and 3, full test-clean",
+    "url": "https://arxiv.org/abs/2410.15608"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-base-web",
+   "name": "Moonshine base, default VAD",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "web"
+   ],
+   "model": {
+    "name": "base-en, first generation",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "base",
+    "files": [
+     {
+      "name": "encoder_model.onnx",
+      "url": "https://download.moonshine.ai/model/base/quantized/encoder_model.onnx",
+      "bytes": 20513063,
+      "sha256": "1dd9ab0a7f987113d30affcba5a068d11c8f90fa0223caa3e491ade431ad9751",
+      "md5": "a5b6957277cfa6e989df8efd46e67e02"
+     },
+     {
+      "name": "decoder_model_merged.onnx",
+      "url": "https://download.moonshine.ai/model/base/quantized/decoder_model_merged.onnx",
+      "bytes": 42498870,
+      "sha256": "cc9f3cd6698a369c6008b41aa60aa3fb3322e7f03c9bdf19d8e6b7200afca4f3",
+      "md5": "d45ae8985f5f6cac1cd256e35907773e"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.64,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-base-web-whole",
+   "name": "Moonshine base, whole clip",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
+   "platforms": [
+    "web"
+   ],
+   "model": {
+    "name": "base-en, first generation",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "base",
+    "files": [
+     {
+      "name": "encoder_model.onnx",
+      "url": "https://download.moonshine.ai/model/base/quantized/encoder_model.onnx",
+      "bytes": 20513063,
+      "sha256": "1dd9ab0a7f987113d30affcba5a068d11c8f90fa0223caa3e491ade431ad9751",
+      "md5": "a5b6957277cfa6e989df8efd46e67e02"
+     },
+     {
+      "name": "decoder_model_merged.onnx",
+      "url": "https://download.moonshine.ai/model/base/quantized/decoder_model_merged.onnx",
+      "bytes": 42498870,
+      "sha256": "cc9f3cd6698a369c6008b41aa60aa3fb3322e7f03c9bdf19d8e6b7200afca4f3",
+      "md5": "d45ae8985f5f6cac1cd256e35907773e"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.23,
+    "kind": "published",
+    "source": "Moonshine paper, tables 2 and 3, full test-clean",
+    "url": "https://arxiv.org/abs/2410.15608"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  }
+ ]
+}

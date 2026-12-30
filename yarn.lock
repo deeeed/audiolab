@@ -9132,7 +9132,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@siteed/tinyasr.rn@workspace:packages/tinyasr.rn":
+"@siteed/tinyasr.rn@workspace:^, @siteed/tinyasr.rn@workspace:packages/tinyasr.rn":
   version: 0.0.0-use.local
   resolution: "@siteed/tinyasr.rn@workspace:packages/tinyasr.rn"
   dependencies:
@@ -13262,6 +13262,7 @@ __metadata:
     "@siteed/react-native-essentia": "workspace:^"
     "@siteed/react-native-logger": "npm:^0.11.0"
     "@siteed/sherpa-onnx.rn": "workspace:*"
+    "@siteed/tinyasr.rn": "workspace:^"
     "@storybook/addon-links": "npm:^9.0.9"
     "@storybook/addon-ondevice-actions": "npm:^9.0.6"
     "@storybook/addon-ondevice-controls": "npm:^9.0.6"
@@ -13316,6 +13317,7 @@ __metadata:
     expo-document-picker: "npm:~58.0.4"
     expo-file-system: "npm:~58.0.13"
     expo-font: "npm:~58.0.11"
+    expo-keep-awake: "npm:~58.0.3"
     expo-linking: "npm:~58.0.15"
     expo-localization: "npm:~58.0.5"
     expo-router: "npm:~58.0.28"

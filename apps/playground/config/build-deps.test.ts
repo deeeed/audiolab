@@ -29,7 +29,7 @@ function buildDepsSteps() {
 
 // The web bundle imports these packages' lib/ output. Yarn 4 skips workspace
 // prepare scripts on install, so build:deps is the only thing that rebuilds it.
-for (const name of ['sherpa-onnx.rn', 'moonshine.rn']) {
+for (const name of ['sherpa-onnx.rn', 'moonshine.rn', 'tinyasr.rn']) {
     test(`build:deps rebuilds the ${name} lib/ the playground imports`, () => {
         const dir = path.resolve(appRoot, '../../packages', name)
         const manifest = readJson(path.join(dir, 'package.json'))

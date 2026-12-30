@@ -1,0 +1,160 @@
+.table {
+  display: table;
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.table caption {
+  padding: 0.5rem 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table tbody th {
+  overflow-wrap: normal;
+}
+
+.table small {
+  color: var(--ifm-color-emphasis-700);
+  white-space: nowrap;
+}
+
+.figure {
+  margin-bottom: 0.25rem;
+  line-height: 1.35;
+}
+
+.figureName {
+  color: var(--ifm-color-emphasis-700);
+}
+
+.table .figure small {
+  white-space: normal;
+}
+
+.table .block {
+  display: block;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.note {
+  font-size: 0.85rem;
+}
+
+.chart {
+  margin: 0 0 2rem;
+}
+
+.chart figcaption {
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.engine {
+  margin-bottom: 0.75rem;
+}
+
+.engineName {
+  font-size: 0.9rem;
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: 13rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.15rem 0;
+}
+
+.barRow:hover {
+  background: var(--ifm-hover-overlay);
+}
+
+.version {
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.8rem;
+}
+
+/* The space on the right is for the value of the longest bar. */
+.track {
+  display: flex;
+  align-items: center;
+  padding-right: 4rem;
+  border-left: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.bar {
+  flex: none;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: #257de0;
+}
+
+[data-theme='dark'] .bar {
+  background: #338ced;
+}
+
+.value {
+  flex: none;
+  width: 4rem;
+  margin-right: -4rem;
+  padding-left: 0.4rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 996px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table caption {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem;
+    border: 1px solid var(--ifm-table-border-color);
+    border-radius: var(--ifm-global-radius);
+  }
+
+  .table tbody th,
+  .table td {
+    display: block;
+    border: 0;
+    padding: 0.2rem 0.25rem;
+  }
+
+  .table td {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: 0.5rem;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    color: var(--ifm-color-emphasis-700);
+  }
+
+  .barRow {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}

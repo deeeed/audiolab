@@ -1,0 +1,1389 @@
+{
+ "schema_version": "stt-receipt-v1",
+ "stage": "scored",
+ "created_at": "2026-12-30T13:27:47.844Z",
+ "suite": {
+  "manifest_id": "librispeech-test-clean-200-v1",
+  "manifest_sha256": "6ff487f04232910b00d519bdf60f9ab9a965892707c6a18c64e1640226abb972"
+ },
+ "engine": {
+  "id": "moonshine-tiny-web",
+  "package_version": "0.5.2",
+  "runtime": "onnxruntime-web 1.22.0",
+  "accelerator": "cpu",
+  "threads": null,
+  "fresh_instance_per_clip": false,
+  "segmentation": "default-VAD",
+  "options": null,
+  "name": "Moonshine tiny, default VAD",
+  "family": "Moonshine",
+  "package": "@siteed/moonshine.rn",
+  "streaming": false
+ },
+ "binary": null,
+ "device": {
+  "tier": "browser",
+  "slug": "chrome-159-apple-m5-max",
+  "name": "Chrome 159, Apple M5 Max",
+  "model": null,
+  "soc": "Apple M5 Max",
+  "os": "Chrome 159 on Mac OS X",
+  "os_version": "159"
+ },
+ "build": {
+  "commit": "f4b49eec8731aeeca953f58eead31d3ebddcde5e",
+  "dirty": false,
+  "release": true
+ },
+ "conditions": {
+  "cooldown_s": 45,
+  "load_avg_1m": 4.2,
+  "cpu_count": 18,
+  "before": {
+   "thermal": null,
+   "battery": {
+    "level_percent": null,
+    "charging": null,
+    "celsius": null
+   }
+  },
+  "after": {
+   "thermal": null,
+   "battery": {
+    "level_percent": null,
+    "charging": null,
+    "celsius": null
+   }
+  },
+  "other_cores": 1.77
+ },
+ "cold_load_ms": 766,
+ "memory": {
+  "metric": null,
+  "baseline_mib": null,
+  "file_peak_mib": null,
+  "live_peak_mib": null
+ },
+ "file": {
+  "clips": [
+   {
+    "id": "1089-134686-0001",
+    "wav_sha256": "6b0b24796a1017a65007d392b9f8d6e64e030cdafbf82d8ffa4235fe4b371443",
+    "text": "Stuff it into you, his belly counseled him.",
+    "wall_ms": 235.8
+   },
+   {
+    "id": "1089-134686-0020",
+    "wav_sha256": "a786e0e7cb3d0e4d0b85c4c399ed267177023571445acb4fe6fab7a6f557f618",
+    "text": "If a man had stolen a pound in his youth, and had used that pound to a mass a huge fortune, how much was he obliged to give back the pound he had stolen only, or the pound together with the compound interest accruing upon it, or?\nAll his huge fortune.",
+    "wall_ms": 1288.3
+   },
+   {
+    "id": "1089-134686-0031",
+    "wav_sha256": "7639e8368a8fb6f7c05d86f3f97eee68f60e6ea8025de1bc9ea200d30afda31d",
+    "text": "Stephen's heart began slowly to fold and fade with fear like a withering flower.",
+    "wall_ms": 455.8
+   },
+   {
+    "id": "1089-134691-0005",
+    "wav_sha256": "c7d983c1bb54bc01465773eed080be967dcb6b4f42ecb5ded79aa0eab1713a7c",
+    "text": "Whose feet are as the feet of hearts and underneath the everlasting arms?",
+    "wall_ms": 400.9
+   },
+   {
+    "id": "1089-134691-0008",
+    "wav_sha256": "778baf03478f6331b71e0cdd1336ec041cbaa2bc754f364a50349c79f413f60c",
+    "text": "The uncouth faces passed him two by two, stained yellow or red or livid by the sea, and as he strove to look at them with ease and indifference, a faint stain of personal shame and commiseration rose to his own face.",
+    "wall_ms": 1185.7
+   },
+   {
+    "id": "1188-133604-0000",
+    "wav_sha256": "7103ea9b2746ea371e053c5e44aa65e3d69fdc84194e4af12722cd72a721c822",
+    "text": "You will find me continually speaking of four men.\nTisha.\nHold line, turner and tintorette.\nIn almost the same terms.",
+    "wall_ms": 492.2
+   },
+   {
+    "id": "1188-133604-0010",
+    "wav_sha256": "f0ba1d597a718a89e2906bd2173cf77d968efe5deee9248bd7cd71debafc3194",
+    "text": "But in this vignette copied from Turner, you have the two principles brought out perfectly.",
+    "wall_ms": 350.2
+   },
+   {
+    "id": "1188-133604-0016",
+    "wav_sha256": "83d22d0c84da5395f97a7330eb25c8c1869d8cac2e7f4c18f78f5db1065e02b0",
+    "text": "This at once compels you to understand that the work is to be imaginative and decorative.\nThat it represents beautiful things in the clearest way, but not under existing conditions, and that in fact, you are producing jewellers work rather than pictures.",
+    "wall_ms": 1168
+   },
+   {
+    "id": "1188-133604-0024",
+    "wav_sha256": "5336f5c14764c0277198d612f1800a832cd3c0a81f17eaeacfaa02fe6e46dfc2",
+    "text": "Nothing will be more precious to you, I think, in the practical study of art than the conviction.\nWhich will force itself on you more and more every hour.\nOf the way all things are bound together, little and great, in spirit and in matter.",
+    "wall_ms": 1043
+   },
+   {
+    "id": "1188-133604-0044",
+    "wav_sha256": "dde9d0d6f4dc67da75e27de1334f41abd26b9bc9d915d2ae940a6a1d38975e59",
+    "text": "It will be well for you if you join not with those who instead of kites fly falcons.\nWhenceead of obeying the last words of the great cloud shepherd.\nTo feed his sheep,\nLive the lives.\nHow much less than vanity?\nOf the war-wolf in the gear-e",
+    "wall_ms": 985.6
+   },
+   {
+    "id": "121-127105-0000",
+    "wav_sha256": "a1ed7d241c2661ed6ce79ab6c791bdcefc9ea6b67236652efd1080fe48cb229e",
+    "text": "It was this observation that drew from Douglas.\nNot immediately but later in the evening, a reply that had the interesting consequence to which I call attention.",
+    "wall_ms": 704.8
+   },
+   {
+    "id": "121-127105-0006",
+    "wav_sha256": "4533f1e3b60790faeb7d44a386b6e110ab4e3da318e0fa5af2056c586af46104",
+    "text": "The others resented postponement, but it was just his scruples that charmed me.",
+    "wall_ms": 289.1
+   },
+   {
+    "id": "121-127105-0007",
+    "wav_sha256": "9800970a65f0e7fa56a78acaf0ef975e996a0c126d14e451312b517dc4027f7e",
+    "text": "To this his answer was prompt. Oh, thank God, no, and is the record yours?",
+    "wall_ms": 473.9
+   },
+   {
+    "id": "121-127105-0010",
+    "wav_sha256": "832bc2437dc7b7bdb417afbb1786ac1ba939301a8998bb91356e777b4a694256",
+    "text": "She sent me the pages in question before she died.",
+    "wall_ms": 135.4
+   },
+   {
+    "id": "121-127105-0019",
+    "wav_sha256": "094a31946d6a1040e7585889329958348defc5a998bd54ae3cb851bafa8b12d8",
+    "text": "Mrs. Griffin, however, expressed the need for a little more light.",
+    "wall_ms": 255.3
+   },
+   {
+    "id": "1221-135766-0001",
+    "wav_sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+    "text": "God, as a direct consequence of the sin which man thus punished, had given her a lovely child, whose place was on that same dishonoured bosom, to connect her parent, for ever with the race and descent of mortals, and to be finally a blessed.\nTo soul in heaven.",
+    "wall_ms": 1224.3
+   },
+   {
+    "id": "1221-135766-0003",
+    "wav_sha256": "4c6b7d55eef72c98e7e5408ed4b3f72598156dc4d928c310898ca0e85e39e41d",
+    "text": "The child had a native grace, which does not invariably coexist with faultless beauty. It's a tire, however simple, always impressed the beholder as if it were the very garb that precisely became it best.",
+    "wall_ms": 1185.8
+   },
+   {
+    "id": "1221-135766-0011",
+    "wav_sha256": "58702a399e289edbf0fc6a1cfbfc8ea153bfb2c051851c52ae24ed633321f4ca",
+    "text": "Beholding it, Hester was constrained to rush towards the child, to pursue the little elf in the flight which she invariably began to snatch her to her bosom with a close pressure and earnest kisses, not so much from overflow.\nLoving love as to assure herself that Pearl was flesh and blood and not utterly delusive.",
+    "wall_ms": 2286.9
+   },
+   {
+    "id": "1221-135767-0010",
+    "wav_sha256": "c6bc4201a1a60b7e38f3ff295f9705baab34aa2d7c00278a002b71c4f4dbb4b8",
+    "text": "She screamed and shouted, too, with a terrific volume of sound, which doubtless caused the hearts of the fugitives to quake within them.",
+    "wall_ms": 887.7
+   },
+   {
+    "id": "1221-135767-0023",
+    "wav_sha256": "d14d23e64ea812de8a0af895d345c3091059e273b68eb36393dfac527d1c6bae",
+    "text": "There were a few rose bushes, however, and a number of apple trees, probably the descendants of those planted by the Rev. Mr. Blackstone, the first settler of the Peninsula, that half mythological personage who rides through our early annals, seated on the back.",
+    "wall_ms": 1478
+   },
+   {
+    "id": "1284-1180-0008",
+    "wav_sha256": "bec13dddc1a5284c8bb6b7b5d181dc34a663644969cb0cca7abb3eb13a337bfc",
+    "text": "All the morning they trudged up the mountain path, and at noon, Unk and Ojo sat on a fallen tree-trunk and ate the last of the bread which the old Munchkin had placed in his pocket.",
+    "wall_ms": 1063.9
+   },
+   {
+    "id": "1284-1181-0001",
+    "wav_sha256": "eb961e66a0505226c2c7002336c48c72ee6569e20ed0fbfac17eafeeb121bb0a",
+    "text": "Margotot had first made the girls form from the patchwork quilt, and then she had dressed it with a patchwork skirt, and an apron with pockets in it, using the same gay material throughout.",
+    "wall_ms": 1174
+   },
+   {
+    "id": "1284-1181-0010",
+    "wav_sha256": "6b766ca7edaffd4d11c126fd6924203e84a79cb01a80563622fff12ed4598556",
+    "text": "Their contents had all boiled away, leaving in the bottom of each kettle a few grains of fine white powder.",
+    "wall_ms": 480.4
+   },
+   {
+    "id": "1284-1181-0015",
+    "wav_sha256": "7e62dd5fabf2fa365b64e1445efab7ce01d0eac4025e7ebe45e88b5415c9d603",
+    "text": "Most people talk too much, so it is a relief to find one who talks too little.",
+    "wall_ms": 415.8
+   },
+   {
+    "id": "1284-134647-0007",
+    "wav_sha256": "8402f1ea59b839617d880499bb260ad4640005c09570cc0b8cfa74296808ed35",
+    "text": "Prescribed by the civil and ecclesiastical powers of the Empire, the donitists still maintained in some provinces, particularly in Nmitia, their superior numbers, and four hundred bishops acknowledged the jurisdiction of their primate.",
+    "wall_ms": 1213
+   },
+   {
+    "id": "1320-122612-0006",
+    "wav_sha256": "5b5e8863192ff59dcfb7d012a62036550174b9da804e45c185af892aa5577a05",
+    "text": "Let us retrace our steps and examine as we go with keener eyes.",
+    "wall_ms": 318.8
+   },
+   {
+    "id": "1320-122612-0008",
+    "wav_sha256": "73ce7d38af92ad909ea5fc10502fe4fb28a7aa0d743c9847f849e3a511127208",
+    "text": "The eyes of the whole party followed the unexpected movement and read their success in the air of triumph that the youth assumed.",
+    "wall_ms": 653.1
+   },
+   {
+    "id": "1320-122612-0011",
+    "wav_sha256": "6ccd9e862cf10a22d00a469c90e6865480f38fedb01fde8d7c8acc920ce63e8e",
+    "text": "If a rock or rivulet or a bit of earth harder than common, severed the links of the clue they followed, the true eye of the scout recovered them at a distance, and seldom rendered the delay of a single moment necessary.",
+    "wall_ms": 1186.9
+   },
+   {
+    "id": "1320-122617-0009",
+    "wav_sha256": "eb7b1b3a04ef76be743b9c816fbe4b864722fb60aac43a78f3cac73868a38f89",
+    "text": "I greatly mourn that one so well disposed should die in his ignorance, and I have sought a goodly him. Can you lead me to him?",
+    "wall_ms": 499.4
+   },
+   {
+    "id": "1320-122617-0036",
+    "wav_sha256": "0b12785631f1519e4fa601803b25dabc4200377cc50b50b03551b02f037320ce",
+    "text": "God bless you, friend. I do believe your scent is not greatly wrong. When the matter is duly considered, and keeping eternity before the eyes, though much depends on the natural gifts and the force of temptation.",
+    "wall_ms": 1061.4
+   },
+   {
+    "id": "1580-141083-0043",
+    "wav_sha256": "491d90996660e4b347f7307074f9362b2b79fa48328c29b2542bde987e517c5b",
+    "text": "The top floor belongs to Miles McLaren.",
+    "wall_ms": 165.5
+   },
+   {
+    "id": "1580-141084-0025",
+    "wav_sha256": "b9044cf9499c33a39ca6986a958b606f887c89c86ee4056e632bca6a965d2c89",
+    "text": "You know him, I think so.",
+    "wall_ms": 115.1
+   },
+   {
+    "id": "1580-141084-0027",
+    "wav_sha256": "a14c931098b064e969da2087c287f0111a867a7a8a44a1e87dd59339c408e5b2",
+    "text": "No, sir, certainly not.",
+    "wall_ms": 194.5
+   },
+   {
+    "id": "1580-141084-0028",
+    "wav_sha256": "143f2b92b4ae99ec6c3a659f0f2627b6c2dc1dd2abf76a4ea2fd1faeac50353a",
+    "text": "There was no man, sir.",
+    "wall_ms": 143.2
+   },
+   {
+    "id": "1580-141084-0032",
+    "wav_sha256": "95091902b75968a5ae28ab135ab7dd39cacb2cd546b7fedc796cbfceb3a0a272",
+    "text": "For a moment Gilchrist with upraised hands tried to control his writhing features.",
+    "wall_ms": 344.9
+   },
+   {
+    "id": "1995-1826-0010",
+    "wav_sha256": "53196d2b3b50539abd177ce2ac89a4d26260fa02de9561acbaf1278537f04050",
+    "text": "At any rate, I say go.",
+    "wall_ms": 120.5
+   },
+   {
+    "id": "1995-1836-0011",
+    "wav_sha256": "8e536c3b1cca33c30ee98aa476e76ad361d8505c32d74ca8c00dfd40d70747c2",
+    "text": "Positively heroic, added Cresswell, avoiding his sister's eyes.",
+    "wall_ms": 381.4
+   },
+   {
+    "id": "1995-1837-0016",
+    "wav_sha256": "70f9188f754a3c86dac6cef99411bc6095eaf771eb260d118c0e3d1991ab8b3f",
+    "text": "A one-long moment he paused, stupid, a gate with utter amazement, then leaned dizzily against a tree.",
+    "wall_ms": 543.8
+   },
+   {
+    "id": "1995-1837-0017",
+    "wav_sha256": "6381a9feaba828c0e6d06a81ffcffeb6d4c89bd52476a4c30889690f63ae2493",
+    "text": "He gazed about, who, plex'd, astonished.",
+    "wall_ms": 256.7
+   },
+   {
+    "id": "1995-1837-0028",
+    "wav_sha256": "f67e35dd1f59f0b74205cdc40aef043582ea12f573a8e38f2ac2dd4748778e65",
+    "text": "The chair was empty, but he knew.",
+    "wall_ms": 133.9
+   },
+   {
+    "id": "2094-142345-0003",
+    "wav_sha256": "072c57ffc091580d5cea91aabf0b9eebeebc148bed423f5fa8ae7bc74a2080a3",
+    "text": "A large open fireplace with rusty dogs in it, and a bare-boarded floor at the far end, fleeces of wool stacked up in the middle of the floor, some empty corn bags.",
+    "wall_ms": 1136.1
+   },
+   {
+    "id": "2094-142345-0011",
+    "wav_sha256": "dda920293cd802c398c047548f0f7f05f68334056337dbf637584437656c0305",
+    "text": "Do not suppose, however, that Mrs. Poiser was elderly or shrewish in her appearance. She was a good-looking woman, not more than eight and thirty, a fair complexion and sandy hair, well-shapen light.\nBut for it.",
+    "wall_ms": 1584
+   },
+   {
+    "id": "2094-142345-0016",
+    "wav_sha256": "8b6c3bb0a1a1f0b641bbef77d5bdab1cea6f2d0131957fb3722cf7b2fe192960",
+    "text": "Spinning indeed.",
+    "wall_ms": 134.6
+   },
+   {
+    "id": "2094-142345-0030",
+    "wav_sha256": "8fbc9907fd23c10fe117916829448e22119c4731dfe5768546f4121bc006a2b4",
+    "text": "Taughty, however, had descended from her chair with great swiftness, and was already in retreat towards the dairy with a sort of waddling run, and an amount of fat on the nape of her neck, which made her look like the metamorphosis of a white.\nAclean pig.",
+    "wall_ms": 1393.8
+   },
+   {
+    "id": "2094-142345-0056",
+    "wav_sha256": "b96802639b318f2e82781b10d067dc60fab89da6cfe8d380d65dd4b1a921bf01",
+    "text": "I think I should be doing you a service to turn you out of such a place.",
+    "wall_ms": 248.5
+   },
+   {
+    "id": "2300-131720-0004",
+    "wav_sha256": "4b8ce347726633e06d2d276266a671eeff36d8910b32ac2822615b4575d7d0bf",
+    "text": "Owing to his insistence on low pressure, direct current for use in densely populated districts as the only safe and truly universal profitable way of delivering electrical energy to the consumers.\nEdison has been frequently spoken of as an opponent of the alternating current.",
+    "wall_ms": 1482.6
+   },
+   {
+    "id": "2300-131720-0007",
+    "wav_sha256": "04c4c907569a6ea35b1cc13d64c4f15a79504ad7bf1f9ebe2f24afef667c83ae",
+    "text": "Broad as the prairies and free and thought as the winds that swept them, he is idiosyncratically opposed to loose and wasteful methods to plans of empire that neglect the poor at the gate.",
+    "wall_ms": 1048.5
+   },
+   {
+    "id": "2300-131720-0014",
+    "wav_sha256": "7cf0b059946d66d3644af061770a75af9332f5a0660394fc03b5540db1bf8e18",
+    "text": "Mr. Addison was a leader far ahead of the time.",
+    "wall_ms": 186.4
+   },
+   {
+    "id": "2300-131720-0018",
+    "wav_sha256": "fa1469f4dea27f41923165907bc85a5b2290e0611f51d1cf6f9bbb5821df65f8",
+    "text": "He soon foresaw that still greater economy would be necessary for commercial success, not alone for the larger territory opening, but for the compact district of large cities.",
+    "wall_ms": 1082.3
+   },
+   {
+    "id": "2300-131720-0020",
+    "wav_sha256": "34bf6964e8642075ecee6de895d747e28a0ab323cdd7a6c21b99804839b346bc",
+    "text": "It was specially suited for a trial plant also in the early days when a yield of six or eight lamps to the horsepower was considered subject for congratulation.",
+    "wall_ms": 779.5
+   },
+   {
+    "id": "237-126133-0011",
+    "wav_sha256": "d101735814b125359f6a97511bafbe2664fcab712410ee1feee8d0a9f1219096",
+    "text": "Isn't he splendid? cried Jasper, in intense pride, swelling up. Father knew how to do it.",
+    "wall_ms": 544.9
+   },
+   {
+    "id": "237-126133-0016",
+    "wav_sha256": "76e725decce5269ac786718edd2c668b7b19e9073e1edb3369232b3822539132",
+    "text": "Oh, no, chapter. I must go by my very own self.",
+    "wall_ms": 227.8
+   },
+   {
+    "id": "237-134500-0014",
+    "wav_sha256": "334e80e14f64e94cf4f5c4426e92cbccdb0ea70970c0496958ef243f0a191b63",
+    "text": "And Amule mode his way slowly down toward the cherry-trees",
+    "wall_ms": 261.9
+   },
+   {
+    "id": "237-134500-0027",
+    "wav_sha256": "5a800f9a04177109e7818a05dbfb0ff5f832aa9e0be1ea2200b65a0aca877b77",
+    "text": "Marie's face fell under his brooding gaze.",
+    "wall_ms": 177.3
+   },
+   {
+    "id": "237-134500-0029",
+    "wav_sha256": "39c0a89b2a89e7bf5e8b9de1dc4ccec157674f99670e0c7992c36cffa8556100",
+    "text": "I don't want to stand around them,",
+    "wall_ms": 122.4
+   },
+   {
+    "id": "260-123286-0008",
+    "wav_sha256": "2524afe4160575e76bbe9e2ae106fbbb17d2c4e953e45c38cca34824b5f3c219",
+    "text": "Therefore, don't talk to me about views and prospects.",
+    "wall_ms": 226.6
+   },
+   {
+    "id": "260-123286-0012",
+    "wav_sha256": "d3092089e017841db15eabb390d2967fd60d306069605e7eae82c66f21cff501",
+    "text": "But there seemed no reason of fear.",
+    "wall_ms": 151
+   },
+   {
+    "id": "260-123286-0029",
+    "wav_sha256": "f0cff150610418501122fbe96244bc07cc2fcf67d730e79b8a9dc56d37a47b62",
+    "text": "Those huge creatures attack each other with a greatest animosity.",
+    "wall_ms": 281.6
+   },
+   {
+    "id": "260-123286-0030",
+    "wav_sha256": "66b39faf666b48d57e11b28e1cf59d314148d18861bba43e78a2ac42fba8575d",
+    "text": "Suddenly, the ichthyosaurus and the plesiestosaurus disappear below, leaving a warpole eddying in the water.",
+    "wall_ms": 609.3
+   },
+   {
+    "id": "260-123288-0027",
+    "wav_sha256": "e649e337bb055027a807c8b352ce0dc588c1e1323df2eb38ae80649535606bff",
+    "text": "A suffocating smell of nitrogen fills the air. It enters the throat. It fills the lungs.",
+    "wall_ms": 385.9
+   },
+   {
+    "id": "2830-3979-0009",
+    "wav_sha256": "0c496d367498f6b7d6e9cfcc978972081cf9f65c1296c1323c5236d4ca7015ee",
+    "text": "It presents like no other of Luther's writings, the central thought of Christianity, the justification of the sinner for the sake of Christ's merits alone.",
+    "wall_ms": 731.5
+   },
+   {
+    "id": "2830-3980-0006",
+    "wav_sha256": "a7b5521eb9dde7038a4a3889b816a4dad5c55b4ea6fa19e726e685a230e4f28d",
+    "text": "Against these boasting false apostles, Paul boldly defends his apostolic authority and ministry.",
+    "wall_ms": 519.4
+   },
+   {
+    "id": "2830-3980-0008",
+    "wav_sha256": "55f60adaa19a957c4c719e5ed4fcda7fdcc8d50f691717240f1faa4d549a48e3",
+    "text": "Paul takes pride in his ministry, not to his own praise, but to the praise of God.",
+    "wall_ms": 330.9
+   },
+   {
+    "id": "2830-3980-0052",
+    "wav_sha256": "141a36896122e41077ff5779d611f64a6debba1982fe8cb323f73ac67a4bd473",
+    "text": "We are to hear Christ who has been appointed by the Father as our divine teacher.",
+    "wall_ms": 334.7
+   },
+   {
+    "id": "2830-3980-0063",
+    "wav_sha256": "e328df683838a54e3a2ca3b0ff96b8cd52be86e56b33618efc7dc2df356f75cb",
+    "text": "Underscore these words, for they are full of comfort for sore consciences.",
+    "wall_ms": 405.3
+   },
+   {
+    "id": "2961-960-0000",
+    "wav_sha256": "e6f9675ba6cb79ab0fd3e558c6289cd22c50c1517485d58593917d399d2da813",
+    "text": "He passes abruptly from persons to ideas and numbers, and from ideas and numbers to persons.\nFrom the heavens to man, from astronomy to physiology, he confuses, or rather, this, not the sting which subject an object, first and final causes, and is dreaming of geometrical.\nFingers lost in a flux of sense.",
+    "wall_ms": 2211.1
+   },
+   {
+    "id": "2961-960-0014",
+    "wav_sha256": "e4025eafe0ffbbb142579933dca36731998cf79eb8a8d0fdb9ddc04acdb77e25",
+    "text": "The ideas also remain, but they have become types in nature, forms of men, animals, birds, fishes.",
+    "wall_ms": 599.2
+   },
+   {
+    "id": "2961-960-0021",
+    "wav_sha256": "9b3b3e50b6896f59e59b50d8897dc2433665bd9b7643e2acf242e077ccee6184",
+    "text": "There is a want of flow and often a defect of rhythm.\nThe meaning is sometimes obscure, and there is a greater use of acquisition and more of repetition than occurs in Plato's earlier writings.",
+    "wall_ms": 1330
+   },
+   {
+    "id": "2961-961-0016",
+    "wav_sha256": "7bd5bc14c378fe47663a6c33bde69bcee80058b787aed6dee261c3115d8dffd9",
+    "text": "I will briefly describe them to you, and you shall read the account of them at your leisure in the sacred registers.",
+    "wall_ms": 500.9
+   },
+   {
+    "id": "2961-961-0019",
+    "wav_sha256": "bd29ea01a4641a1e7a2f2142ecf12b448fa63e8147129dc9da00badee75d289c",
+    "text": "For at the peril of her own existence, and when the other halines had deserted her, she repelled the invader, and of her own accord, gave liberty to all the nations within the pillars.",
+    "wall_ms": 948.5
+   },
+   {
+    "id": "3570-5694-0005",
+    "wav_sha256": "12487e4d8acd129ad094182f59d867e3d13827d8606f26a81eee2332eb76525c",
+    "text": "Under the taboo certain victuals and more particularly certain beverages are strictly reserved for the use of the superior class.",
+    "wall_ms": 560
+   },
+   {
+    "id": "3570-5695-0002",
+    "wav_sha256": "9114791b1b58d03834e6eb77395629dd3b7c863cbf6f82842e4fc16868afad13",
+    "text": "But as we descend the social scale, the point is presently reached, where the duties of vicarice leisure and consumption devolve upon the wife alone.",
+    "wall_ms": 617.5
+   },
+   {
+    "id": "3570-5695-0007",
+    "wav_sha256": "25a86ffc04f8d6d05fe54f57b9655a482fff8c1f7a13c516d011a927d9fb684a",
+    "text": "There is no class and no country that has yielded so objectively before the pressure of physical want as to deny themselves all gratification of this higher or spiritual need.",
+    "wall_ms": 723.4
+   },
+   {
+    "id": "3570-5696-0007",
+    "wav_sha256": "1358728df5dcdcac399ba473c5898b459f97f9cc059f4786a52f4e52847d9be6",
+    "text": "The use of the word waste as a technical term therefore implies no deprecation of the motives or of the ends sought by the consumer under this canon of conspicuous waste.",
+    "wall_ms": 782.5
+   },
+   {
+    "id": "3570-5696-0008",
+    "wav_sha256": "3ea9e5c43e475bd31b2af7f462fc30e11194ad9c7be6c37598d3f9f255d2df20",
+    "text": "But it is another grounds worth noting that the term waste in the language of everyday life implies deprecation of what is characterised as wasteful.",
+    "wall_ms": 503
+   },
+   {
+    "id": "3575-170457-0004",
+    "wav_sha256": "3d94c49b751fac03c85fa3156411d74942c6834a9bd78b39abb1578ac96bc559",
+    "text": "We used to dispute about politics and religion.",
+    "wall_ms": 161.4
+   },
+   {
+    "id": "3575-170457-0031",
+    "wav_sha256": "a2d080d4cfc09dfcdf0ce82a244b1a78f4a1999e4552c9e2fa89b6a61af1f8bb",
+    "text": "On August twenty seventh, eighteen thirty seven, she writes.",
+    "wall_ms": 224.1
+   },
+   {
+    "id": "3575-170457-0043",
+    "wav_sha256": "da4d969bf3e4767b490b51b5782bf423b7adb424d44b921c40e167d3e4514004",
+    "text": "However, remembering what you told me.\nNamely that you had commended the matter to a higher decision than ours.\nAnd that you are resolved to submit with resignation to that decision, whatever it might be.\nI hold it my duty to yield also and to be silent, and may be all for the best.",
+    "wall_ms": 1216.7
+   },
+   {
+    "id": "3575-170457-0046",
+    "wav_sha256": "a45a955c2e71d462d336522f53e59dd9c6755e138d30cd22e2062920c0ab2828",
+    "text": "A good neighbor of the Bronte's, a clever, intelligent Yorkshire woman who keeps a drug as shop in Hawworth, from her occupation, her experience in excellent sense holds the position of village, doctors and nurse, and as such has.\nBeen a friend in many a time of trial and sickness and death in the household's round.\nTold me a characteristic little incident connected with Tabby's fractured leg.",
+    "wall_ms": 2205.9
+   },
+   {
+    "id": "3575-170457-0054",
+    "wav_sha256": "34666ed09aeb60aa9ace926201622c4d3779bedfd289f2ddd07c140f69285bf0",
+    "text": "Stung by anxiety for this little sister, she upbraided Miss W for her fancied indifference to Anne's state of health.",
+    "wall_ms": 556.8
+   },
+   {
+    "id": "3729-6852-0006",
+    "wav_sha256": "c4a412292f7affe7b15877debca533e49a287b668206e818f96ce21aa155ba5b",
+    "text": "Sylvia did not think that her good conduct was a merit, for she knew that she was virtuous only because her self-love compelled her to be so.\nAnd she never exhibited any pride, or assumed any superiority towards her theatrical sisters.\nAlthough satisfied to shine by their talent or their beauty, they cared little about rendering themselves conspicuous by their virtue.",
+    "wall_ms": 1992.9
+   },
+   {
+    "id": "3729-6852-0017",
+    "wav_sha256": "feb2e598230fd6d14b9434bf590d22262b6179bf0ef08b61a5c47638f58c89cb",
+    "text": "I see a quantity of chairs for hire at the rate of one soup.\nMen reading the newspaper under the shade of the trees, girls and men breakfasting either alone or in company, waiters who were rapidly going up and down a narrow staircase hidden under the foliage.",
+    "wall_ms": 1692.3
+   },
+   {
+    "id": "3729-6852-0020",
+    "wav_sha256": "1a57fe254f8870c4ba10e2e3ba5ddb73f1d4a8c79de7218493155a651b708b2f",
+    "text": "Then turning towards me, he says that I look like a foreigner, and when I say that I am an Italian, he begins to speak to me of the court, the city of the theatres, and at last he offers to accompany me everywhere.",
+    "wall_ms": 1389.3
+   },
+   {
+    "id": "3729-6852-0044",
+    "wav_sha256": "000ba1a46c304dade44257210bbd7c64995c6a789a88f98ecf4139ba841390b9",
+    "text": "I will make you translate them into French, and you need not be afraid of my finding you insatiable.",
+    "wall_ms": 741.4
+   },
+   {
+    "id": "3729-6852-0045",
+    "wav_sha256": "6dbc532a159453884a5ae32da3bcfab450e31cd440d4b3616d4585beb7c7884d",
+    "text": "He had a good appetite, could tell a good story without laughing, was celebrated for his witty repartees and his sociable manners, but he spent his life at home.\nSeldom going out and seeing hardly anyone, because he always had a pipe in his mouth and was surrounded by at least twenty cats with which he would amuse himself all day.",
+    "wall_ms": 2546.1
+   },
+   {
+    "id": "4077-13751-0017",
+    "wav_sha256": "ec6e524c5a6c5d13ffdb4a9416284844407513cf60aa506fb6798c64df7a9370",
+    "text": "Oh, what a record to read. What a picture to gaze upon. How awful the fact.",
+    "wall_ms": 430.9
+   },
+   {
+    "id": "4077-13754-0005",
+    "wav_sha256": "c0a331818c236c7c4d94c7d08c3cfc01a9ee2ad915f74a05e58e88a7216426a3",
+    "text": "They knew no north, no south, no east, no west. They stood positively by the constitution, and would have nothing to do in the bloody strife between brothers, unless indeed they were summoned by the authority to which they had already once loyally responded to.\nFurnish men and arms for the country's need.",
+    "wall_ms": 2059.1
+   },
+   {
+    "id": "4077-13754-0006",
+    "wav_sha256": "dfc7b31e15e2aac5180f84a5fd8bda0dfc109d126575ea42a8c180abb04a89f9",
+    "text": "What the latter day Saints call Celestial marriage is characteristic of the Church and is in very general practice.\nBut of celestial marriage, plurality of wives was an incident, never an essential.",
+    "wall_ms": 1357.4
+   },
+   {
+    "id": "4077-13754-0012",
+    "wav_sha256": "94c05f11d226e3e8f1ccb4194294883b236b985cd11ae31a7cd5d03a8a398e84",
+    "text": "This meant that for an alleged misdemeanor, for which Congress prescribed a maximum penalty of six months imprisonment and a fine of three hundred dollars.\nA man might be in prison for life, I, for many terms of a man's natural life, did the court's power to enforce its sentences extend so far, and might be find millions of dollars.",
+    "wall_ms": 2455.8
+   },
+   {
+    "id": "4077-13754-0015",
+    "wav_sha256": "8619edfb26b97e58aa97f32894d813e85ca523c9e4f8f005f4ea308566af8b4e",
+    "text": "Then the church was disincorporated, and its property both real and personal, confiscated and eschewated to the government of the United States, and although the personal property was soon restored, real estate of great value long lay in the.\nThe chords are a receiver.\nAnd the Mormon Church had to pay the national government high rental on its own property.",
+    "wall_ms": 2320.9
+   },
+   {
+    "id": "4446-2271-0010",
+    "wav_sha256": "2484ad685868c33f9df23e048a6240ccbd4abb20f85e3f59f7a2f77830d68f86",
+    "text": "\"'He's another who's awfully keen about her. Let me introduce",
+    "wall_ms": 203.9
+   },
+   {
+    "id": "4446-2271-0014",
+    "wav_sha256": "a1488fd5cc623a3ed1dfa6c818cedaf6dd634473da13a25bf9cb947b94b46a4a",
+    "text": "Westmere and I were back after the first act, and we thought she seemed quite uncertain of herself.",
+    "wall_ms": 366.6
+   },
+   {
+    "id": "4446-2273-0008",
+    "wav_sha256": "553608a221e07a51e214914f3931ae2762264b5e3b2eee43e6d71e527c274a78",
+    "text": "I've managed to save something every year, and that with helping my three sisters now and then, and tidying poor cousin Michael of bad seasons.",
+    "wall_ms": 914.5
+   },
+   {
+    "id": "4446-2273-0014",
+    "wav_sha256": "1cf3cb03759bb8f161393901189a5217ecab63cecd8a96ef0c5d571f1f05f9df",
+    "text": "There are a few changes in the old quarter.",
+    "wall_ms": 195.3
+   },
+   {
+    "id": "4446-2275-0034",
+    "wav_sha256": "98ced9f181248f36666c27ab7ee66b0739a5a7dfa03d4e01dcbb14e75ac53fba",
+    "text": "Keep away if you wish, whenever I ever followed you.",
+    "wall_ms": 262.4
+   },
+   {
+    "id": "4507-16021-0005",
+    "wav_sha256": "f1bc9568ac1b2cf2fef80c781360bfe3f153685c312d627de096cd23e4534c51",
+    "text": "We have never understood this sort of objections.",
+    "wall_ms": 339.2
+   },
+   {
+    "id": "4507-16021-0006",
+    "wav_sha256": "02a2f31b5292db55f6190638039af33cbdcb6c74a42df5b6b442c2f886a51f0f",
+    "text": "Slang is odious.",
+    "wall_ms": 101.7
+   },
+   {
+    "id": "4507-16021-0025",
+    "wav_sha256": "0c0461cbf8c77299a9443fba3260386fe9b5fd915c9feb165b831f00e0181d69",
+    "text": "To meet the needs of this conflict, wretchedness has invented a language of combat, which is.\nSling.",
+    "wall_ms": 658.9
+   },
+   {
+    "id": "4507-16021-0031",
+    "wav_sha256": "3f794b651483159740c53310415ffe0030a0f1403c788cf7424190774d882199",
+    "text": "And then we insist upon it the study of social deformities and infirmities, and the task of pointing them out with the view to remedy is not a business in which choices permitted.",
+    "wall_ms": 1288
+   },
+   {
+    "id": "4507-16021-0033",
+    "wav_sha256": "95242d5933a7e9d4272b21008310cc888769f73e05a120bf771582a36540449a",
+    "text": "Do we really know the mountain well when we are not acquainted with the cavern?",
+    "wall_ms": 307.5
+   },
+   {
+    "id": "4970-29093-0017",
+    "wav_sha256": "90079d2e6e7c22cb5e7801e414bf56feac217123446acd05166c995e9064a802",
+    "text": "I've been ready to go anywhere for six months.",
+    "wall_ms": 179.8
+   },
+   {
+    "id": "4970-29095-0000",
+    "wav_sha256": "402ca05245946e45a239b50825f1b1fb72674101fec645591cbeccb90194ece1",
+    "text": "She was tired of other things.",
+    "wall_ms": 152.2
+   },
+   {
+    "id": "4970-29095-0002",
+    "wav_sha256": "17c9101120d4f9bdbd6560cc8d10a2c9d8137263c89909719de0e97874660d9e",
+    "text": "Well, mother, said the young student, looking at with a shade of impatience.",
+    "wall_ms": 306.8
+   },
+   {
+    "id": "4970-29095-0023",
+    "wav_sha256": "57ce0e9f2e101ed6f4a4198cbecdc51631fdaf1e63f3740241df4dab6dff21aa",
+    "text": "I have nothing to wear, replied that demure person.",
+    "wall_ms": 275.4
+   },
+   {
+    "id": "4970-29095-0036",
+    "wav_sha256": "6d5d0f64f02aa48aa8b5636d4a7889109c280f91f5dc3937f95a5fb9ff793293",
+    "text": "Has the insulted thy mother about a career? I suppose it is a career of these wants.",
+    "wall_ms": 282.9
+   },
+   {
+    "id": "4992-23283-0003",
+    "wav_sha256": "abdd5bf81c6b0c41148260e333cbf5d302dcf78654b3d966639f1e6205d6b319",
+    "text": "So there is to me, added Samford with a sarcastic sneer.",
+    "wall_ms": 299.9
+   },
+   {
+    "id": "4992-23283-0007",
+    "wav_sha256": "bd2a99efe94b41709ffe4cf7f51431e246387dfc107c71c7f34029966c8fa7fe",
+    "text": "To ask any more questions of you, I believe would be unfair.",
+    "wall_ms": 302.9
+   },
+   {
+    "id": "4992-41797-0008",
+    "wav_sha256": "74673046a6976f0aef7d166f2eebaee58c4551de3cab5586d1efd325c2b179a6",
+    "text": "Mr. Popham exaggerated nothing, but on the contrary left much unsaid in his narrative of the family at the House of Lords.",
+    "wall_ms": 564.4
+   },
+   {
+    "id": "4992-41797-0020",
+    "wav_sha256": "94c779c4b323fc0064f532c3ccbee1da73a8cf7199ab9295acb866238788efcb",
+    "text": "Nancy's curly chestnut crock shone in the sun, and all of thick black plates looked blacker by contrast.",
+    "wall_ms": 622.8
+   },
+   {
+    "id": "4992-41806-0011",
+    "wav_sha256": "3c3c2239190d80a9ba98839a18e4200f799731b54cb628e57ff78fe43ae54699",
+    "text": "Mother Carrie poured coffee, Nancy chocolate, and the others helped serve the sandwiches and cake, donuts and tarts.",
+    "wall_ms": 449.3
+   },
+   {
+    "id": "5105-28240-0000",
+    "wav_sha256": "9d5feb78d35e83a0a7f48578f3d46dea5245173478f6c4c29659705c2771c366",
+    "text": "Fast as his legs could carry him, Servedac had made his way to the top of the cliff.",
+    "wall_ms": 316
+   },
+   {
+    "id": "5105-28240-0009",
+    "wav_sha256": "19550af325500d2109ed5e7be1f28629de4eee84f3d1c3197e38227b4398c73b",
+    "text": "Slightly changing her course, she first struck her mainsail, and in order to facilitate the movements of her helmsman, soon carried nothing but her two top-sails brigantine and jib.",
+    "wall_ms": 1079.5
+   },
+   {
+    "id": "5105-28240-0010",
+    "wav_sha256": "fb63a0524fb0a337d8532f46094c36b81604075c85440ca0bab90fc562d4a825",
+    "text": "Captain Servedac hastened toward him.",
+    "wall_ms": 164.4
+   },
+   {
+    "id": "5105-28240-0021",
+    "wav_sha256": "27c28b35910e600c1d34cfce2c48777faa522675da1c4af6f50e659a36d5ff8d",
+    "text": "Before starting, it was indispensable that the engine of the debrenas should be repaired to sail under Canvas, only wood in contrary winds and rough seas, be both tedious and difficult.",
+    "wall_ms": 1055.1
+   },
+   {
+    "id": "5105-28241-0003",
+    "wav_sha256": "2bbcbe9985a37bfcb5cd8c07b563d73d864b94a2cddcc4c25f85a77cbc4e4343",
+    "text": "Steam up and canvas spread the schooner started eastwards.",
+    "wall_ms": 218.5
+   },
+   {
+    "id": "5142-33396-0014",
+    "wav_sha256": "9a1aa3446571bf43b4762dfbc6ce1bea9f67f79161ac11da4f8bb4090e329243",
+    "text": "Thirty men, one after another, raced their horns and said,",
+    "wall_ms": 237
+   },
+   {
+    "id": "5142-33396-0053",
+    "wav_sha256": "7adcdbc980d84b9e6b2443eaf9fe6a69c0dc4165bb09c3f6a9ab1b09f069a29f",
+    "text": "I took five great bracelets of gold from our treasure chest and gave them to him.",
+    "wall_ms": 352.4
+   },
+   {
+    "id": "5142-33396-0064",
+    "wav_sha256": "19d2cbce685375749bec774657ae6282997f5b2dc3a4c653806e0c5e71cd064a",
+    "text": "Your father thought a moment and looked at your mother and smiled.",
+    "wall_ms": 250.6
+   },
+   {
+    "id": "5142-33396-0067",
+    "wav_sha256": "c5692bf0dd9bc78c6ea27dd7fcbf58809cc29aeafc2d69704da5a02320e157b9",
+    "text": "But young Sharp tongue, now that we've caught you, we will put you into a trap that you cannot get out of.",
+    "wall_ms": 548.6
+   },
+   {
+    "id": "5142-36377-0018",
+    "wav_sha256": "2679f1eac09f6e72ffa4b5bc0b562ba96a89787feba3eed8d4f04791947e2d4a",
+    "text": "He looked up at Naomi, doubtingly from his plate, and looked down again slowly with a frown.",
+    "wall_ms": 469.6
+   },
+   {
+    "id": "5639-40744-0010",
+    "wav_sha256": "bdd7c17a2eef65933c314da20b50d2a4569870d8290dd8258a64efbe256b6dfe",
+    "text": "It is the only amends I ask of you for the wrong you have done me.",
+    "wall_ms": 390.1
+   },
+   {
+    "id": "5639-40744-0022",
+    "wav_sha256": "8d499b488f58e42bf402d41a45c1b198469c77e6764e1f4766557453934f73dc",
+    "text": "Time rolled on, the hour of her delivery arrived, it took place in the utmost secrecy.\nHer mother taking upon her the office of midwife.\nAs she gave birth to a son, one of the most beautiful ever seen.",
+    "wall_ms": 982.6
+   },
+   {
+    "id": "5639-40744-0023",
+    "wav_sha256": "f15726455fc7d1fd37fe87d671048bbb439d69af6ecea409ca0592a524ab4bdb",
+    "text": "And the boy walked to the streets, blessings were showered upon him by all who saw him, blessing upon his beauty, upon the mother that bore him upon the father that begot him, upon those who brought him up so well.",
+    "wall_ms": 1140.2
+   },
+   {
+    "id": "5639-40744-0026",
+    "wav_sha256": "2fec8dab3eafc26da2d2f6aad5fce1bfa39976778a660f5f3296d6684e3c87a6",
+    "text": "Lewis was out of danger in a fortnight.\nIn a month he rose from his bed, and during all that time he was visited daily by his mother and grandmother, and treated by the master and mistress of the house, as if he was their own child.",
+    "wall_ms": 1109.8
+   },
+   {
+    "id": "5639-40744-0032",
+    "wav_sha256": "238a8dd7f6d7bbf88804846d6702cea36fd667115989ce1635a5e9e33d2d2887",
+    "text": "For God's sake, my Lady Mother, give me a wife who would be an agreeable companion. Not one who will disgust me, so that we may both bear evenly and with mutual goodwill, the yoke imposed on us by heaven, instead of pulling this way and that way.\nAnd fretting each other to death.",
+    "wall_ms": 1442.4
+   },
+   {
+    "id": "5683-32865-0000",
+    "wav_sha256": "6579c1211d0fb48fd6058a88019e546ebe974f3937e3c0b26377f5c939e1f726",
+    "text": "You know Captain Lake.",
+    "wall_ms": 80.1
+   },
+   {
+    "id": "5683-32865-0005",
+    "wav_sha256": "b4fa047a19986b6f79fb7f12c0d291a4a66d948807d507fbca1fc2697860dc80",
+    "text": "But her greeting to Captain Leake was more than usually haughty and frozen, and her features I fancied particularly proud and pale.",
+    "wall_ms": 891.2
+   },
+   {
+    "id": "5683-32865-0012",
+    "wav_sha256": "46bf5fdbef5f56975cb6ac042efe3a559250dae206ce37840824ceeb5c2a7618",
+    "text": "And while they're left, too more suddenly and noisily than the humor of the joke seemed quite to call for, and glanced a grim look from the corners of his eyes on Lake.\nBut the gallant captain did not seem to perceive it, and after a few seconds more, he handed it very innocently back to Mrs. Darthy, only remarking.",
+    "wall_ms": 1396.6
+   },
+   {
+    "id": "5683-32879-0002",
+    "wav_sha256": "2e06cf60152fef05e33f42efe7c00941f7cdb5b50f1fce3d804c6636e0889c47",
+    "text": "So there came a step and a little rustling of feminine draperies. The small door opened and Rachel entered with her hand extended and a pale smile of Vulcum.",
+    "wall_ms": 919.4
+   },
+   {
+    "id": "5683-32879-0020",
+    "wav_sha256": "1e94037d06d232f70ecc93b42627ed21e355cac04f5f394cd642ccc931857ba1",
+    "text": "And she threw her arms round her cousin's neck, and breathed Rachel at last burst into tears.",
+    "wall_ms": 406.5
+   },
+   {
+    "id": "61-70968-0001",
+    "wav_sha256": "df55c8a1e89386975f650a98f1e513d8d6e0c12cc5cb2d92ad00501e21a1d8e4",
+    "text": "Kiev, not so earnest a mind to these memories, child,",
+    "wall_ms": 220.3
+   },
+   {
+    "id": "61-70968-0010",
+    "wav_sha256": "1e7dadf546cc01ce15394a155ba2f2fadd17c9dfba4a951fd24b366d1b7009d5",
+    "text": "Fourth, with all ran to the opening of the tent to see what might be amiss, but Master Will, who peeped out first, needed no more than one glance.",
+    "wall_ms": 753
+   },
+   {
+    "id": "61-70968-0039",
+    "wav_sha256": "81825272e79ee9e1d42eba1c7a51d8cd6cb8ecdd227d366ba211ca18cf1128da",
+    "text": "And mine is will, steutley, shall we become, rats?",
+    "wall_ms": 204
+   },
+   {
+    "id": "61-70968-0053",
+    "wav_sha256": "6cf6c59d1589886118cffa1ed2eca8665e728019c4d3a7f21f81db5e402ba8f9",
+    "text": "He is my esquire excellency, returned Robin with dignity.",
+    "wall_ms": 292.6
+   },
+   {
+    "id": "61-70968-0054",
+    "wav_sha256": "234f107f134babc6c1b0fdd041187ea14dc8518cd6a1e237e7da31474b41e157",
+    "text": "Mistress Fitzuth had been carried off by the sheriff's daughter in her maids as soon as they had entered the house, so that Robin alone had the care of Montfichet.",
+    "wall_ms": 606.7
+   },
+   {
+    "id": "672-122797-0006",
+    "wav_sha256": "a9340331a302009860a667c4bba2316045d955a969b57ed7b9c3bf5f21bab0fe",
+    "text": "To grow and grow, to get older and be tall, thought the tree.\nThat, after all, is the most delightful thing in the world.",
+    "wall_ms": 995.7
+   },
+   {
+    "id": "672-122797-0012",
+    "wav_sha256": "e2d5d4b8bfaf1a319da936dc4162cc6f6eb5d848724ddeb096bb6ef0f3c11a3d",
+    "text": "I would fain know if I am destined for so glorious a career, cried the tree rejoicing.",
+    "wall_ms": 453.6
+   },
+   {
+    "id": "672-122797-0021",
+    "wav_sha256": "b944bc6bc8050c2bd0cf2d1a897e0c53782f0bf9abcd0eed5305681d95a77c91",
+    "text": "And towards Christmas, he was one of the first that was cut down.",
+    "wall_ms": 202.1
+   },
+   {
+    "id": "672-122797-0049",
+    "wav_sha256": "1ab67ef882a671b2b164f43aaa37b181009160b3d6284d71fb2f3a99f2db3344",
+    "text": "Squeak, squeak,",
+    "wall_ms": 91.1
+   },
+   {
+    "id": "672-122797-0065",
+    "wav_sha256": "044b80c5a1d32be77dcbcc524d587fe58fb132137f7a7cfa9c785787e0f129fa",
+    "text": "Now that two is over.",
+    "wall_ms": 137
+   },
+   {
+    "id": "6829-68769-0006",
+    "wav_sha256": "d5aa334531519473a3e61ec7b4be9c60694144f849bfa8a031615d7b733b0d46",
+    "text": "If the prosecution were withdrawn, and the case settled with the victim of the forged check, then the young man would be allowed as freedom.",
+    "wall_ms": 475.5
+   },
+   {
+    "id": "6829-68769-0026",
+    "wav_sha256": "97590f9678af22691e70fc7cea613a5604bc7e0c3ba23e963324eef406f88d3d",
+    "text": "He spoke simply, but paced up and down the narrow cell in front of them.",
+    "wall_ms": 377
+   },
+   {
+    "id": "6829-68769-0028",
+    "wav_sha256": "be4ed61c2192fef73142c9934440d20fc01499e110294803623b2227951210ba",
+    "text": "He is supposed to sign all the checks of the concert.",
+    "wall_ms": 180.7
+   },
+   {
+    "id": "6829-68771-0015",
+    "wav_sha256": "fd067f830c18dc90dbae50d27865f646a4b6fe059c1cae6b4929dcb73f226838",
+    "text": "Won't you run into the house and see if Martha can't spare one or two more maids?",
+    "wall_ms": 284.3
+   },
+   {
+    "id": "6829-68771-0028",
+    "wav_sha256": "535e07fc9327b0daed992ca24352381b8e86ccb258b97c39e0d7b9d01cd7746f",
+    "text": "She even seemed mildly amused at the attention she attracted.",
+    "wall_ms": 253.6
+   },
+   {
+    "id": "6930-76324-0007",
+    "wav_sha256": "ac2c769ff5e206b4e5095de59e2e108bc63ed8ea36fce80da0cf3669c8dc0d65",
+    "text": "Now, what have you to say? sent the Esbrg?",
+    "wall_ms": 220.6
+   },
+   {
+    "id": "6930-76324-0018",
+    "wav_sha256": "c3556f2442b557de57431a568ee7fded61847dcf98da0971587a44eed8062524",
+    "text": "He makes it sort of cozier,",
+    "wall_ms": 120.7
+   },
+   {
+    "id": "6930-76324-0028",
+    "wav_sha256": "5708af271397a2f0c42f5c58dd6dbb142e505050a48f12a58cbefa8c4513a4f8",
+    "text": "Well, and convinced that the boarded-up house mystery happened not earlier than April sixteenth, eighteen, sixty one, and probably not much later.",
+    "wall_ms": 721.3
+   },
+   {
+    "id": "6930-81414-0008",
+    "wav_sha256": "061eca471f4b6edd240aada8fc0bafd9ed0bb1849772eb96d29b33b5893d7d75",
+    "text": "It did not beckon, or indeed, move it all. It was as still as the hand of death.",
+    "wall_ms": 438.8
+   },
+   {
+    "id": "6930-81414-0019",
+    "wav_sha256": "4168af81556ed78ddabf6dde8b8e683a900f2e2468ed5729f00aa3a9a072d702",
+    "text": "Wiltshire picked up something from the ground and looked at it,",
+    "wall_ms": 231.2
+   },
+   {
+    "id": "7021-79740-0005",
+    "wav_sha256": "2705426a37f9960cefd7ee67f29af824808b6c2e0515f04526446b5bea05ca30",
+    "text": "I am very glad.",
+    "wall_ms": 97.2
+   },
+   {
+    "id": "7021-79759-0005",
+    "wav_sha256": "fb88a1141b9e28e58b1498ae4c203186a309c11fc067cd5a44be2c2caa3bb1bf",
+    "text": "The pain produced by an act of hasty and angry violence, to which a father subjects his son may soon pass away, but the memory of it does not pass away with the pain.",
+    "wall_ms": 998.5
+   },
+   {
+    "id": "7021-85628-0005",
+    "wav_sha256": "ba83958c71b8a28cabcb9fd804a8e4a92f0b41014ccc17a70e2b08262cbefca7",
+    "text": "Seeing that I am so fine, I may as well go and visit the King.",
+    "wall_ms": 392.2
+   },
+   {
+    "id": "7021-85628-0022",
+    "wav_sha256": "40c37687fed78e2b3bb6c22bd857807238a073a5c30c729de00076d4c894b3e2",
+    "text": "And all his brothers and sisters stood round and listened with their mouths open.",
+    "wall_ms": 338.8
+   },
+   {
+    "id": "7021-85628-0023",
+    "wav_sha256": "2e0aeeb22538f04e3c5c89317fc9b7392c62ffda494d54f6e507f654f284a1bf",
+    "text": "But when his big brother heard that he had refused to give his cap for a king's golden crown, he said that Anders was a stupid.",
+    "wall_ms": 643.7
+   },
+   {
+    "id": "7127-75946-0013",
+    "wav_sha256": "a4c6ac12b25825b239f8a01d09de28301e1a2689ab7fa5a6568dbb50e52865ea",
+    "text": "The king had completed his toilet by nine o'clock.\nHe appeared in an open carriage decorated with branches of trees and flowers.",
+    "wall_ms": 539.1
+   },
+   {
+    "id": "7127-75946-0016",
+    "wav_sha256": "d93d6c5771e1bf6621a5f47d8c0681cc2ca9c564a18793288c13ff09b3444a32",
+    "text": "The seasons, allies of spring followed him closely to form a quadrille, which, after many words of more or less flattering import, was the commencement of the dance.",
+    "wall_ms": 1052.1
+   },
+   {
+    "id": "7127-75946-0025",
+    "wav_sha256": "1db2d63f572e28f641408f92a648e087838912ca6137fd9622a8fb37df5f577d",
+    "text": "The ballet began, The effect was more than beautiful.",
+    "wall_ms": 200.2
+   },
+   {
+    "id": "7127-75947-0017",
+    "wav_sha256": "ed8bbab57091a74ef4bdfee8de8c0f5faaf1b07eba03df80ef3d306016471413",
+    "text": "What already here? they said to her.",
+    "wall_ms": 158.9
+   },
+   {
+    "id": "7127-75947-0038",
+    "wav_sha256": "d3aa8810e36a5887383e22354812f9890938c4081737f449af4acd780ae3ba06",
+    "text": "Let us run, then, said all three, and gracefully lifting up the long skirts of their silk dresses, they lightly ran across the open space between the lake and the thickest covert of the park.",
+    "wall_ms": 831.2
+   },
+   {
+    "id": "7176-88083-0001",
+    "wav_sha256": "e35b2d3b26fbb51a38350c5890b2a142f94914aa1f8c584fdc7dce9095c9421e",
+    "text": "The regancer had a crested head of ear-descent green black, a broad collar of lustrous white, black back, black and white wings, white belly, sides finely pencilled and black and white, and a breast of rich chestnut red.\nStreet with black.",
+    "wall_ms": 1436.2
+   },
+   {
+    "id": "7176-88083-0006",
+    "wav_sha256": "2c380a48a283d946d328d73c0b5e990950c24ec258829eda69f7f06698b76ec8",
+    "text": "In mind of seemed that a trout of this size was a fairly substantial meal.",
+    "wall_ms": 345.2
+   },
+   {
+    "id": "7176-92135-0013",
+    "wav_sha256": "be2ae5cde106e356631ea9ac36952ee7a2ea611ede1ecc962f27e5f9012c93b2",
+    "text": "We moderns, however, see the absurdity of it.",
+    "wall_ms": 210.4
+   },
+   {
+    "id": "7176-92135-0026",
+    "wav_sha256": "0363bfcbe68a2624f3143c8b4bcbc112166a09923e0d6f9c5a0d7d8baa340855",
+    "text": "Enter Hamlet with his favorite boar-hound",
+    "wall_ms": 253.6
+   },
+   {
+    "id": "7176-92135-0040",
+    "wav_sha256": "f1fff62e43bb53bf1e77fb9a9143124c32aa039057c00028ecf951a9fc8f0c60",
+    "text": "Hostess replaces lump and inclines empty teapot over tray for a moment, then hands them a cup, painted brown inside, thus deceiving the gentleman with a telescope in the upper circle.",
+    "wall_ms": 800.9
+   },
+   {
+    "id": "7729-102255-0003",
+    "wav_sha256": "148f7303b43862f7c1de3989055042d7feab3ae73c8040503338777f3ad9f454",
+    "text": "For general service, therefore requiring no special effort, the numerical strength of the factions was about equal. One on extraordinary occasions, the two thousand border, Ruffian reserve, lying a little farther back for.\nThe state line could at any time easily turn the scale.",
+    "wall_ms": 1673.4
+   },
+   {
+    "id": "7729-102255-0009",
+    "wav_sha256": "5fdd3cda336b786be3bf47eb8d195a9bbd690493bafc5d4f0d98e20b9f468a49",
+    "text": "All descent, all noncompliance, all hesitation, all mere silence, even were in their stronghold towns like Leavenworth, branded as abolitionism, declared to be hostility to the public welfare, and punished with proscription.\nPersonal violence, expulsion, and frequently death.",
+    "wall_ms": 1626.7
+   },
+   {
+    "id": "7729-102255-0010",
+    "wav_sha256": "ccb2b6890f8291e7d19dd31f86518656fd3b6e04b7a95e39014fa1330016f003",
+    "text": "Of the lynchings, the mobs, and the murders, it would be impossible, except in a very extended work to note the frequent and atrocious details.",
+    "wall_ms": 547
+   },
+   {
+    "id": "7729-102255-0017",
+    "wav_sha256": "f95383b397e02a63386f0f80aa85492b0d04dedd3d3a83a21db5cada65878000",
+    "text": "Sheriff Jones had his pockets always full of writs issued in the spirit of persecution, but was often baffled by the sharp wits and ready resources of the free state people, and sometimes defied outright.",
+    "wall_ms": 1373.3
+   },
+   {
+    "id": "7729-102255-0018",
+    "wav_sha256": "6b038fa0bbffcfc9e76e7d113da5fe01b1b7c275eb78ce8a1e90aa86af7e0424",
+    "text": "Little by little, however, the latter became hemmed and bound in the meshes of the various devices and proceedings which the territorial officials evolved from the bogus laws.",
+    "wall_ms": 1010.9
+   },
+   {
+    "id": "8224-274381-0009",
+    "wav_sha256": "1862dab2a4e3c44f4ef50e3124d891bb3a05cb7500c10372c33ab4c51bbbcfd4",
+    "text": "This severity by which Montrose sullied his victories was the result of private animosity against the chieftain, as much as of zeal for the public cause, a guile collecting three thousand.\nAnd men marched in quest of the enemy, who had retired with their plunder, and he lay at inner locky, supposing himself still at a considerable distance from them.",
+    "wall_ms": 2081.2
+   },
+   {
+    "id": "8224-274381-0010",
+    "wav_sha256": "f347a866636497a144c443d892e577e50589757fb28cdcb1335dd181a6ddb761",
+    "text": "I acquit and unexpected march, Montrose hastened to in a locky, and presented himself in order of battle before the surprised, but not affrightened cover-nanters",
+    "wall_ms": 1056.7
+   },
+   {
+    "id": "8224-274384-0005",
+    "wav_sha256": "715cbcee684e265fe7252feadd4b285dd3ec8d486ab4ea00d202c9fc515bbfa1",
+    "text": "Another preacher, after reproaching him to his face with his misgovernment.\nOrdered this psalm to be some.",
+    "wall_ms": 594.1
+   },
+   {
+    "id": "8224-274384-0011",
+    "wav_sha256": "d2ff365f881b536e2ca43ba63e870e035034b1b32da4ae342acffc6d78135c5a",
+    "text": "The English, it is evident, had they not been previously assured of receiving the king.\nWould never have parted with so considerable a sum.\nAnd while they weaken themselves by the same measure, have strengthened the people with whom they must afterwards have so material an interest to discuss.",
+    "wall_ms": 1660.2
+   },
+   {
+    "id": "8224-274384-0013",
+    "wav_sha256": "f20a807d88f2d4d89706e8e55692f9f49b08c0de719fa1609cf6928a794c04a0",
+    "text": "His death in this conjuncture was a public misfortune.",
+    "wall_ms": 377.9
+   },
+   {
+    "id": "8230-279154-0002",
+    "wav_sha256": "e54157241fe0df6d9d36b054dcfc7e2ba02671ebb2a1295f535a2183659bfc11",
+    "text": "Whether or not this principle is liable to exceptions, everyone would agree that it has a broad measure of truth, though the word exactly might seem an overstatement, and it might seem more correct to say that I does approximately represent.\nAnd impressions.",
+    "wall_ms": 1166.7
+   },
+   {
+    "id": "8230-279154-0005",
+    "wav_sha256": "380f1f7d03011bfaa71399b30d15931daaf01d50bf4289daff1cf55b9976f88d",
+    "text": "All that I'm doing is to use its logical tinnability as a help in the analysis of what occurs when we remember.",
+    "wall_ms": 584.3
+   },
+   {
+    "id": "8230-279154-0019",
+    "wav_sha256": "f93eaa48a6eff28cee1fb5364754735cb1cdf383d6b1f578b8e794e33271ae05",
+    "text": "It would seem that only rather recent events can be placed at all accurately by means of feelings giving their temporal relation to the present, but it is clear that such feelings must play an essential part in the process.\nOf dating remembered events.",
+    "wall_ms": 1528
+   },
+   {
+    "id": "8230-279154-0027",
+    "wav_sha256": "b720ca31458e6a0f9bbe8512c3554a5a20e98b460863bc28f64eb0ba27d98a59",
+    "text": "A gramophone, by the help of suitable records, might relate to us the incidents of its past, and people are not so different from gramophones as they like to believe.",
+    "wall_ms": 879.7
+   },
+   {
+    "id": "8230-279154-0041",
+    "wav_sha256": "2fddf813e7d9d6146edb757f17e85ecb756ab7b57608de1b008067e5cc896061",
+    "text": "The definition of my experience is difficult.\nBroadly speaking, it is everything that is connected with what I am experiencing now by certain links, of which the various forms of memory are among the most important.",
+    "wall_ms": 1175
+   },
+   {
+    "id": "8455-210777-0028",
+    "wav_sha256": "9f4ec23f805b2f9f67671a780864c8ea4d40d678da2edd65f8f24e799c085641",
+    "text": "Jack would become Eva's happy husband.\nAnd would remain amidst the hurried duties of the eager world.",
+    "wall_ms": 461.3
+   },
+   {
+    "id": "8455-210777-0036",
+    "wav_sha256": "40d1e48b991d2728effc6501f407bb76931ff201cf22dff72635f5f3f4f999fe",
+    "text": "I can afford to smile because I am absolutely perilous before you.\nBut I do not the less feel that in a manner of which the progress of the world is concerned, I, or rather we, have been put down by brute force.",
+    "wall_ms": 1119.9
+   },
+   {
+    "id": "8455-210777-0037",
+    "wav_sha256": "3d98c3bbd4c4e37ada0b9feeae0e4d20a9e581d884ef5dbe50d56d4354a421d9",
+    "text": "You have come to us threatening us.\nWith absolute destruction.",
+    "wall_ms": 246.4
+   },
+   {
+    "id": "8455-210777-0044",
+    "wav_sha256": "c077eda852138e0782150a5f13b6e0bc52bc4b5c82e3f3960d3ba4c54468555c",
+    "text": "I was to be taken away and carried to England, or elsewhere, or drowned upon the voyage, and mattered not which.",
+    "wall_ms": 576.3
+   },
+   {
+    "id": "8455-210777-0055",
+    "wav_sha256": "6573956a1a3f20cc8d3aca43307faa7e141f2b0b0ea32c1c0f051be0152bda79",
+    "text": "I have it in command to inform your excellency that you have been appointed governor of the Crown County, which is called Britain, Nula.",
+    "wall_ms": 588.4
+   },
+   {
+    "id": "8463-287645-0011",
+    "wav_sha256": "ed0826ba4def7c3d2c39cf986d153a2e88cf7e9bf14ca55518028b8f0850975f",
+    "text": "She was a large, homely woman. They were common white people, with no reputation in the community.",
+    "wall_ms": 383.7
+   },
+   {
+    "id": "8463-294828-0008",
+    "wav_sha256": "0d9440e8207265c0f68513d2c5201d40362adb538db8eb1bb047179a80051d6f",
+    "text": "And yet would have found gallant land.",
+    "wall_ms": 127.4
+   },
+   {
+    "id": "8463-294828-0012",
+    "wav_sha256": "c67947490500f4f4b8f122bfc7cebcde83e35b6fd041835f96ffa3168d6c19e3",
+    "text": "Please forgive me for this underhanded way of admitting that I had turned forty.",
+    "wall_ms": 336
+   },
+   {
+    "id": "8463-294828-0013",
+    "wav_sha256": "728ebb308ad14aa2f830fbec0a6cd2d6b45aa8b9414cb75cd8461d8991f5ad94",
+    "text": "He was a fanatic on formality, and he only addressed me in the third person to the point where it got highersome.",
+    "wall_ms": 582.1
+   },
+   {
+    "id": "8463-294828-0030",
+    "wav_sha256": "317640117416a0ddcc6cd8e732a38179db7a74b856879af5fe59c6eedb1847db",
+    "text": "I asked her commander, Fergus.",
+    "wall_ms": 124.3
+   },
+   {
+    "id": "8555-284447-0011",
+    "wav_sha256": "8532e1bb06d6973ade600f851ab3da3db437419f3e3b236d30e27fb16ebe109d",
+    "text": "Suppose it's a brand.",
+    "wall_ms": 88.2
+   },
+   {
+    "id": "8555-284447-0023",
+    "wav_sha256": "cb8a3bd4df9d69d644dc618608fb60f18f5835a15fb94db61ab30ee62412bdba",
+    "text": "I couldn't sugar much being bound so tight, but when I lose, I mean to have just swung good sugar to relieve my feelings.",
+    "wall_ms": 578
+   },
+   {
+    "id": "8555-284449-0017",
+    "wav_sha256": "510dd63ae246f1160ec973e4f59fa13cbf5df38dc4a011d8c981780cff9782f5",
+    "text": "When first they entered the throne room, they tried to be as haughty and scornful as ever, but the blues who were assembled there all laughed at them, and jeered them, for there was not a single person in all the blue country who loved the princesses, the least little bit.",
+    "wall_ms": 1371.1
+   },
+   {
+    "id": "8555-292519-0002",
+    "wav_sha256": "5f1817b354385cef61656ace1ec8ced7052c15b22d6a07517b0bac7bad695f88",
+    "text": "Venice.",
+    "wall_ms": 67.3
+   },
+   {
+    "id": "8555-292519-0011",
+    "wav_sha256": "e0f19677c3db1e7e02b51ad77dc0619acb6812d5736fca0f4081f4827ffaf26d",
+    "text": "He had got into her courtyard.",
+    "wall_ms": 153.4
+   },
+   {
+    "id": "908-157963-0010",
+    "wav_sha256": "8fcdc7c4a94dd5403ee56b74ad305d5f2946cb1a7cc91103729d16151238182e",
+    "text": "She ceased and smiled in tears, then sat down in her silver shrine.",
+    "wall_ms": 550.6
+   },
+   {
+    "id": "908-157963-0014",
+    "wav_sha256": "bf5cd3176f07c494e4f392d0663ee6da5d42154574519403b562aeb067c35d30",
+    "text": "Decend a little cloud and hover before the eyes of fell.",
+    "wall_ms": 272.8
+   },
+   {
+    "id": "908-157963-0025",
+    "wav_sha256": "133c9384c8d84540ec129369a035b2a72763b9ae340ee3c76e6ff1561e9df951",
+    "text": "I see they lay helpless and naked, weeping and none to answer, none to cherish thee with mother's smiles.",
+    "wall_ms": 681
+   },
+   {
+    "id": "908-31957-0014",
+    "wav_sha256": "75317141198232e71049cc81e5b68a3ad44f89d0e70720a1ff06efd8bce97e6d",
+    "text": "A ring of amethyst, I could not wear here, plainer to my sight.\nThen that first kiss.",
+    "wall_ms": 475
+   },
+   {
+    "id": "908-31957-0025",
+    "wav_sha256": "91d1af1f892ec06572c93ea0352c4d279621a51e63e26748d78cc70c120d9f65",
+    "text": "I love thee with a love I seemed to lose with my lost saints.\nI love thee with the breath.\nSmiles\nTears of all my life.\nAnd if God choose,\nI show but love thee better after death.",
+    "wall_ms": 1142.3
+   }
+  ]
+ },
+ "live": null,
+ "model": {
+  "name": "tiny-en, first generation",
+  "quantization": "INT8",
+  "languages": [
+   "en"
+  ],
+  "files": [
+   {
+    "name": "encoder_model.onnx",
+    "url": "https://download.moonshine.ai/model/tiny/quantized/encoder_model.onnx",
+    "bytes": 7937661,
+    "sha256": "c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a",
+    "md5": "cdbcf3f564bf74f587b6e8739ad0c5bf"
+   },
+   {
+    "name": "decoder_model_merged.onnx",
+    "url": "https://download.moonshine.ai/model/tiny/quantized/decoder_model_merged.onnx",
+    "bytes": 20243286,
+    "sha256": "eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367",
+    "md5": "0e4f766b4b3f15855e0a0e9ae3fe42c5"
+   }
+  ],
+  "bytes": 28180947
+ },
+ "reference": {
+  "wer_percent": 5.13,
+  "kind": "audiolab-baseline",
+  "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+  "url": "https://github.com/deeeed/audiolab/pull/588"
+ },
+ "training_overlap": {
+  "status": "unknown",
+  "evidence": "The training data is not fully published"
+ },
+ "known_empty": [],
+ "scores": {
+  "scorer": "whisper-normalizer 1.0.1, jiwer 4.0.0",
+  "file": {
+   "clip_count": 200,
+   "reference_words": 4559,
+   "wer_percent": 5.133,
+   "wer_ci95_percent": [
+    4.27,
+    6.09
+   ],
+   "cer_percent": 2.152,
+   "raw_wer_percent": 13.049,
+   "punctuated_clip_count": 187,
+   "punctuation_f1": 0.7328,
+   "empty_clips": 0,
+   "leading_insertions": {
+    "4th": 1
+   }
+  },
+  "live": null
+ },
+ "speed": {
+  "publishable": true,
+  "file": {
+   "audio_s": 1734.39,
+   "wall_s": 135.85,
+   "rtfx": 12.77,
+   "median_first_text_ms": null
+  },
+  "live": null
+ },
+ "gate": {
+  "passed": true,
+  "checks": [
+   {
+    "check": "manifest matches",
+    "passed": true,
+    "detail": "librispeech-test-clean-200-v1"
+   },
+   {
+    "check": "every clip ran on the pinned audio",
+    "passed": true,
+    "detail": "200 of 200 clips"
+   },
+   {
+    "check": "real device",
+    "passed": true,
+    "detail": "browser"
+   },
+   {
+    "check": "release build",
+    "passed": true,
+    "detail": "debug builds are several times slower"
+   },
+   {
+    "check": "built from a clean commit",
+    "passed": true,
+    "detail": "f4b49eec8731aeeca953f58eead31d3ebddcde5e"
+   },
+   {
+    "check": "file: WER near the reference",
+    "passed": true,
+    "detail": "5.13% against 5.13% (+0.00 points, limit 1.5)"
+   },
+   {
+    "check": "file: no repeated phantom prefix",
+    "passed": true,
+    "detail": "most common: '4th' in 1 clips"
+   },
+   {
+    "check": "file: few invented first words",
+    "passed": true,
+    "detail": "1 of 200 clips"
+   },
+   {
+    "check": "file: no unexpected empty transcripts",
+    "passed": true,
+    "detail": "0 empty"
+   }
+  ]
+ },
+ "receipt_sha256": "bb226c3814343f0aa8005208999e7cd5046128c1928b652772544d254d29ed3f"
+}

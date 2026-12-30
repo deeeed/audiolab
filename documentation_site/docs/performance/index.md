@@ -33,6 +33,9 @@ Understand how different recording configurations affect file sizes with real-wo
 ### [Speaker diarization benchmark](./speaker-diarization.md)
 Compare FluidAudio and Sherpa ONNX on recorded meetings.
 
+### [Speech-to-text benchmark](./speech-to-text.mdx)
+Compare the accuracy, speed and size of TinyASR, Moonshine, Whisper and Sherpa ONNX.
+
 ### Configuration Guide
 Choose the optimal settings for your specific use case:
 

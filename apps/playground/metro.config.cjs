@@ -21,6 +21,7 @@ const essentiaRoot = path.resolve(monorepoRoot, 'packages/react-native-essentia'
 const sherpaRoot = path.resolve(monorepoRoot, 'packages/sherpa-onnx.rn')
 const agenticDevRoot = path.resolve(monorepoRoot, 'packages/agentic-dev')
 const moonshineRoot = path.resolve(monorepoRoot, 'packages/moonshine.rn')
+const tinyAsrRoot = path.resolve(monorepoRoot, 'packages/tinyasr.rn')
 
 const modules = [
     'react-native-paper',
@@ -42,7 +43,7 @@ const extraNodeModules = modules.reduce((acc, name) => {
 }, {})
 
 // Prevent metro from resolving duplicate packages in all workspace packages
-const packageRoots = [uiRoot, libRoot, playgroundApiRoot, essentiaRoot, sherpaRoot, agenticDevRoot, moonshineRoot]
+const packageRoots = [uiRoot, libRoot, playgroundApiRoot, essentiaRoot, sherpaRoot, agenticDevRoot, moonshineRoot, tinyAsrRoot]
 const duplicatePackageBlocks = packageRoots.flatMap((pkgRoot) =>
     modules.map(
         (m) =>
