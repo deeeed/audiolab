@@ -7,8 +7,10 @@ import {
     ASR_BENCHMARK_MODELS,
     ASR_BENCHMARK_SAMPLES,
     ASR_MOBILE_RECOMMENDATION_MODEL_IDS,
+    getAsrBenchmarkModels,
     type AsrBenchmarkEngine,
     type AsrBenchmarkMode,
+    type AsrBenchmarkModel,
     type AsrBenchmarkSample,
 } from '../utils/asrBenchmarkModels'
 import {
@@ -64,6 +66,13 @@ function nowMs(): number {
     return Date.now()
 }
 
+/** Moonshine streams on phones. Its web models are offline models. */
+function getFileRuntime(model: AsrBenchmarkModel): 'streaming' | 'offline' {
+    return model.engine === 'moonshine' && Platform.OS !== 'web'
+        ? 'streaming'
+        : 'offline'
+}
+
 async function loadBenchmarkSamples(): Promise<(AsrBenchmarkSample & { localUri: string })[]> {
     const loadedSamples: (AsrBenchmarkSample & { localUri: string })[] = []
 
@@ -85,7 +94,7 @@ export function useAsrBenchmark() {
     const [mode, setMode] = useState<AsrBenchmarkMode>('sample')
     const [samples, setSamples] = useState<(AsrBenchmarkSample & { localUri: string })[]>([])
     const [selectedModelId, setSelectedModelId] = useState<string>(
-        ASR_BENCHMARK_MODELS[0]?.id ?? '',
+        getAsrBenchmarkModels(Platform.OS)[0]?.id ?? '',
     )
     const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null)
     const [results, setResults] = useState<AsrBenchmarkResult[]>([])
@@ -99,13 +108,7 @@ export function useAsrBenchmark() {
     const [simulatedInterimText, setSimulatedInterimText] = useState('')
     const [simulatedCommittedText, setSimulatedCommittedText] = useState('')
 
-    const benchmarkModels = useMemo(
-        () =>
-            Platform.OS === 'web'
-                ? ASR_BENCHMARK_MODELS.filter((model) => model.engine === 'moonshine')
-                : ASR_BENCHMARK_MODELS,
-        [],
-    )
+    const benchmarkModels = useMemo(() => getAsrBenchmarkModels(Platform.OS), [])
 
     const selectedModel = useMemo(
         () => benchmarkModels.find((model) => model.id === selectedModelId) ?? null,
@@ -249,7 +252,7 @@ export function useAsrBenchmark() {
                 modelId: selectedModel.id,
                 modelName: selectedModel.name,
                 recognizeMs: result.recognizeMs,
-                runtime: selectedModel.engine === 'moonshine' ? 'streaming' : 'offline',
+                runtime: getFileRuntime(selectedModel),
                 sampleName: selectedSample.name,
                 segmentCount: result.segmentCount,
                 sessionMs: nowMs() - startedAt,
@@ -266,7 +269,7 @@ export function useAsrBenchmark() {
                 mode: 'sample',
                 modelId: selectedModel.id,
                 modelName: selectedModel.name,
-                runtime: selectedModel.engine === 'moonshine' ? 'streaming' : 'offline',
+                runtime: getFileRuntime(selectedModel),
                 sampleName: selectedSample.name,
                 transcript: '',
                 validationKind: 'benchmark',
@@ -316,7 +319,7 @@ export function useAsrBenchmark() {
                         modelId: model.id,
                         modelName: model.name,
                         recognizeMs: result.recognizeMs,
-                        runtime: model.engine === 'moonshine' ? 'streaming' : 'offline',
+                        runtime: getFileRuntime(model),
                         sampleName: selectedSample.name,
                         segmentCount: result.segmentCount,
                         sessionMs: nowMs() - startedAt,
@@ -330,7 +333,7 @@ export function useAsrBenchmark() {
                         mode: 'sample',
                         modelId: model.id,
                         modelName: model.name,
-                        runtime: model.engine === 'moonshine' ? 'streaming' : 'offline',
+                        runtime: getFileRuntime(model),
                         sampleName: selectedSample.name,
                         transcript: '',
                         validationKind: 'benchmark',
@@ -413,7 +416,8 @@ export function useAsrBenchmark() {
                 modelName: selectedModel.name,
                 runtime:
                     selectedModel.sherpa?.rollingWindowMs != null ||
-                    selectedModel.engine === 'whisper'
+                    selectedModel.engine === 'whisper' ||
+                    Platform.OS === 'web'
                         ? 'rolling-offline'
                         : 'streaming',
                 sampleName: selectedSample.name,

@@ -17,7 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web: speech recognition and diarization run in the background, show progress and can be cancelled.
 - The TTS screen no longer offers a CPU/GPU choice, which had no effect, and hides Speaking Rate for Pocket, which ignores it.
 
+### Removed
+- The Streaming Zipformer (Mobile) model. It drops the first second of speech after every start: 20.7% word errors on 200 LibriSpeech clips. Streaming Zipformer (General) replaces it as the default for live transcription with speaker labels, at 2.7%. It is a larger download, 296 MB instead of 103 MB.
+
 ### Fixed
+- Web: the model list shows the speech model that web really uses.
+- Streaming Zipformer CTC (Small) shows its real download size, 176 MB instead of 64 MB.
 - Web: diarization uses the current English speaker model. The earlier export confused speakers far more often.
 - English voices downloaded with 1.1.4 or earlier lack the lexicon that 1.2.0 needs, so speech generation failed after the update. These voices now show as not downloaded and can be downloaded again.
 - The English CAM++ speaker model downloaded before 19 November 2026 often mixes up speakers. The two other CAM++ models have the same defect with a smaller effect. Old copies now show as not downloaded and can be downloaded again.

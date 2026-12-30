@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - The web app shows the `@siteed/audio-studio` version and the build commit in a footer.
 
 ### Fixed
+- Web: the ASR benchmark names the Moonshine models that run in the browser, tiny and base. It listed them as small and medium streaming, so web results looked like phone results.
 - `yarn build:deps` now also builds `@siteed/sherpa-onnx.rn` and `@siteed/moonshine.rn`. Yarn 4 skips workspace `prepare` scripts, so the playground bundled stale `lib/` output for both, and web runs missed source fixes.
 - EAS cloud Android production builds no longer run out of memory ("Gradle build daemon disappeared"). The build runs at most 2 CMake tasks at once with one compile job each, and compiles the app's Kotlin in the Gradle process.
 

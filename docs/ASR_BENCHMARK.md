@@ -15,7 +15,7 @@ The practical matrix intentionally keeps useful Moonshine/Qwen3/Whisper tradeoff
 
 This section is historical `apps/sherpa-voice` model-selection context, not active Audio Playground product guidance. The current practical/default workflow excludes the Zipformer rows below.
 
-- `streaming-zipformer-en-20m-mobile`
+- `streaming-zipformer-en-20m-mobile` (removed from the app)
   Historical purpose: compact live mobile baseline
 - `streaming-zipformer-en-general`
   Historical purpose: previously tested Sherpa-only live baseline
@@ -42,6 +42,10 @@ This section is historical `apps/sherpa-voice` model-selection context, not acti
   Runs the same local sample audio through the selected model. `Run Practical File Matrix` runs the current Moonshine/Qwen3/Whisper recommendation set on that file-quality path.
 - `Simulated Live`
   Feeds the same PCM waveform into live-capable runtimes in deterministic chunks and records init time, first partial latency, first commit latency, update counts, wall/processing RTF, max backlog, and final transcript. Live microphone replay is intentionally not part of this page because speaker-to-room-to-mic acoustics make engine comparisons noisy.
+
+## Models on web
+
+Moonshine has no small or medium model on web. Asked for those, `@siteed/moonshine.rn` runs first-generation tiny or base. The page therefore lists `moonshine-tiny-web` and `moonshine-base-web` in a browser, and `moonshine-small-streaming-en` and `moonshine-medium-streaming-en` on phones. Compare results by model id. Web results exported before this change carry the phone ids but come from tiny and base.
 
 ## Results
 
@@ -82,7 +86,7 @@ Offline reference ranking:
 
 Rejected or blocked candidates:
 
-- `streaming-zipformer-en-20m-mobile`: far too inaccurate for the target
+- `streaming-zipformer-en-20m-mobile`: far too inaccurate for the target. The model file drops the first words after every start, see [ASR_ZIPFORMER_INVESTIGATION.md](./ASR_ZIPFORMER_INVESTIGATION.md#why-the-20m-model-fails)
 - `streaming-zipformer-en-kroko-2025-08-06`: unstable on the RN Android path
 - `zipformer-en-general`: packaging/path resolution bug previously blocked init
 - `nemo-canary-180m-flash-en-es-de-fr`: still unsupported end to end on Android in the current RN path

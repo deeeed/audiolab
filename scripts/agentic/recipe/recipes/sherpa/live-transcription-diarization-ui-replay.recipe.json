@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa Voice live transcription + speaker-turn UI replay validation",
-  "description": "Android development-app UI smoke test: drives the Speaker Diarization screen to replay a device-local 16 kHz mono WAV through streaming ASR, VAD, and Speaker ID, then waits for the live result panel. Metric assertions remain in live-transcription-diarization-replay.json; this recipe proves the UI wiring and result rendering. Requires streaming-zipformer-en-20m-mobile, silero-vad-v5, speaker-id-en-voxceleb, and files/validation/private_meeting_5m_16k_mono.wav.",
+  "description": "Android development-app UI smoke test: drives the Speaker Diarization screen to replay a device-local 16 kHz mono WAV through streaming ASR, VAD, and Speaker ID, then waits for the live result panel. Metric assertions remain in live-transcription-diarization-replay.json; this recipe proves the UI wiring and result rendering. Requires streaming-zipformer-en-general, silero-vad-v5, speaker-id-en-voxceleb, and files/validation/private_meeting_5m_16k_mono.wav.",
   "workflow": {
     "entry": "prepare-ready-0",
     "nodes": {

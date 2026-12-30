@@ -80,6 +80,10 @@ class ContractTest(unittest.TestCase):
             with self.assertRaises(bench.RunError):
                 bench.check_run(run, self.manifest)
 
+    def test_a_run_that_names_no_model_is_rejected(self):
+        with self.assertRaisesRegex(bench.RunError, "nothing is scored"):
+            bench.check_run(self.run_file(model={"asr_id": None, "diar_id": None}), self.manifest)
+
     def test_phones_cannot_report_energy(self):
         run = self.run_file(host={"device_class": "android-phone"}, metrics={"power": {"joules_per_audio_min": 3}})
         with self.assertRaises(bench.RunError):

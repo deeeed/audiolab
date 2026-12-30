@@ -286,6 +286,10 @@ def check_run(run: dict[str, Any], manifest: dict[str, Any]) -> dict[str, Any]:
     for key in ("run_id", "host", "model", "dataset"):
         require(bool(run.get(key)), f"{key} is required")
     require(
+        bool(run["model"].get("asr_id") or run["model"].get("diar_id")),
+        "model needs asr_id, diar_id or both, otherwise nothing is scored",
+    )
+    require(
         run["dataset"].get("manifest_sha256") == sha256(MANIFEST_PATH),
         "dataset.manifest_sha256 does not match dataset_manifest.json",
     )

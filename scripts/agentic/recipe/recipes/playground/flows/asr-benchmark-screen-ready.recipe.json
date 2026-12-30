@@ -25,9 +25,9 @@
       },
       "wait-model-button": {
         "action": "audiolab.query",
-        "intent": "Wait model button.",
+        "intent": "Wait for the first Moonshine model: small on phones, tiny on web.",
         "next": "wait-run-button",
-        "expression": "JSON.stringify({visible: !!globalThis.__AGENTIC__?.findFiberByTestId?.(\"asr-benchmark-model-moonshine-small-streaming-en\")})",
+        "expression": "JSON.stringify({visible: [\"moonshine-small-streaming-en\", \"moonshine-tiny-web\"].some(id => !!globalThis.__AGENTIC__?.findFiberByTestId?.(\"asr-benchmark-model-\" + id))})",
         "assert": {
           "operator": "eq",
           "field": "visible",

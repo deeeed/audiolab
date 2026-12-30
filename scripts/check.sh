@@ -43,6 +43,7 @@ run_check "lint (at most $MAX_WARNINGS warnings)" \
 
 run_check "JavaScript tests" yarn workspace @siteed/audio-studio test
 run_check "playground config tests" yarn workspace audio-playground test:config
+run_check "playground ASR model names" yarn workspace audio-playground test:asr-models
 run_check "Moonshine TypeScript" yarn workspace @siteed/moonshine.rn typecheck
 run_check "Moonshine JavaScript tests" yarn workspace @siteed/moonshine.rn test --runInBand
 run_check "TinyASR TypeScript" yarn workspace @siteed/tinyasr.rn typecheck

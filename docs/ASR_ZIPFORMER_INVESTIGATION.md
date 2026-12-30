@@ -30,6 +30,29 @@ Official Python results:
 
 This means the tested Zipformer quality issue is not primarily an RN bridge/config bug. The official runtime produces the same JFK failure modes for both Zipformer rows, and the longer recorder fixture is also rough.
 
+## Why the 20M model fails
+
+Measured on 30 December 2026 with the official Python `sherpa-onnx==2.0.4`, 100 ms chunks, greedy search, on the 200 LibriSpeech test-clean clips in `benchmarks/audio-bench/dataset_manifest.json`, scored with `score_audio_bench.py`:
+
+| Model | Files | Word errors | Wrong first word |
+| --- | --- | ---: | ---: |
+| `en-20M-2023-02-17-mobile` | INT8, as the app shipped it | 20.66% | 197 of 200 |
+| `en-20M-2023-02-17` | FP32 | 20.25% | 197 of 200 |
+| `en-2023-06-26` (`streaming-zipformer-en-general`) | INT8, as the app ships it | **2.74%** | 6 of 200 |
+| `ctc-small-2024-03-18` | INT8 | 4.17% | 11 of 200 |
+| `en-kroko-2025-08-06` | as published | 5.51% | 13 of 200 |
+
+The 20M model's published figure is 3.94%. Most of its errors are deletions at the start of the clip (`IF A MAN HAD STOLEN A POUND` becomes `N A POUND`). The stream has to hear speech before it transcribes any:
+
+- FP32 fails the same way, so quantization is not the cause.
+- The official runtime with the published files fails the same way, so the app's config is not the cause.
+- Up to 1 s of silence before the clip does not fix it (5 clips).
+- Playing the clip twice in one stream gives a correct start on the second pass (4 of 4 clips), so the weights and tokens are intact and the state at the start of a stream is what goes wrong.
+
+We did not run the original PyTorch checkpoint, so we cannot say whether the ONNX export or the checkpoint is at fault. The app no longer offers this model.
+
+A low LibriSpeech score does not make a model good elsewhere: `en-2023-06-26` was trained on LibriSpeech and still reads the JFK clip as `AND SAW MY FELLOW AMERICANS`. The advice above on live captions stands.
+
 ## Remaining uncertainty
 
 Beam-search / hotword / punctuation experiments may still improve specific outputs, but the current greedy-search model artifacts should stay default-off until those experiments produce real-audio WER/CER gains without breaking latency.

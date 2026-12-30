@@ -328,7 +328,7 @@ function LiveValidationSection({
   useEffect(() => {
     if (!selectedAsrModelId && streamingAsrModels.length > 0) {
       const preferred = streamingAsrModels.find(
-        (model) => model.metadata.id === 'streaming-zipformer-en-20m-mobile'
+        (model) => model.metadata.id === 'streaming-zipformer-en-general'
       );
       setSelectedAsrModelId((preferred ?? streamingAsrModels[0]).metadata.id);
     }
