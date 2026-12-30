@@ -33,6 +33,8 @@ const config: Config = {
     locales: ['en'],
   },
 
+  plugins: ['./plugins/stt-benchmark.ts'],
+
   presets: [
     [
       'classic',

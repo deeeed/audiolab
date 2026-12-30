@@ -96,7 +96,8 @@ def verify(args: argparse.Namespace) -> int:
             failed += 1
     if args.base:
         changed = subprocess.run(
-            ["git", "diff", "--name-status", "--no-renames", "--diff-filter=MD", f"{args.base}...HEAD", "--", str(receipts.RESULTS)],
+            # Against the working tree, so changes that are not committed yet count too.
+            ["git", "diff", "--merge-base", "--name-status", "--no-renames", "--diff-filter=MD", args.base, "--", str(receipts.RESULTS / "*.json")],
             cwd=HERE, check=True, capture_output=True, text=True,
         ).stdout.strip()
         if changed:

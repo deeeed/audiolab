@@ -54,6 +54,27 @@ def quiet(conditions: dict[str, Any]) -> bool | None:
     return conditions["load_avg_1m"] <= MAX_LOAD_PER_CORE * conditions["cpu_count"]
 
 
+def measure(receipt: dict[str, Any]) -> dict[str, Any]:
+    """Everything that follows from the transcripts, times and conditions of a receipt."""
+    known = {clip["id"]: clip for clip in MANIFEST["clips"]}
+
+    def scores(mode: str) -> dict[str, Any] | None:
+        if not receipt[mode]:
+            return None
+        texts = {clip["id"]: clip["text"] for clip in receipt[mode]["clips"]}
+        return scoring.score([known[clip_id] for clip_id in texts], texts)
+
+    found = {
+        "scores": {"scorer": "whisper-normalizer 1.0.1, jiwer 4.0.0", "file": scores("file"), "live": scores("live")},
+        "speed": {
+            "publishable": quiet(receipt["conditions"]) is not False,
+            "file": speed(receipt["file"]),
+            "live": speed(receipt["live"]),
+        },
+    }
+    return {**found, "gate": sanity.run_gate({**receipt, **found}, MANIFEST, MANIFEST_SHA256)}
+
+
 def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
     if raw.get("schema_version") != SCHEMA or raw.get("stage") != "raw":
         raise ReceiptError("Not a raw stt-receipt-v1 file")
@@ -68,12 +89,6 @@ def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
         if mode == "file" and not ids:
             raise ReceiptError("No clips")
 
-    def scores(mode: str) -> dict[str, Any] | None:
-        if not raw[mode]:
-            return None
-        texts = {clip["id"]: clip["text"] for clip in raw[mode]["clips"]}
-        return scoring.score([known[clip_id] for clip_id in texts], texts)
-
     receipt = {
         **raw,
         "stage": "scored",
@@ -84,14 +99,8 @@ def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
         },
         "reference": engine["reference"],
         "training_overlap": engine["training_overlap"],
-        "scores": {"scorer": "whisper-normalizer 1.0.1, jiwer 4.0.0", "file": scores("file"), "live": scores("live")},
-        "speed": {
-            "publishable": quiet(raw["conditions"]) is not False,
-            "file": speed(raw["file"]),
-            "live": speed(raw["live"]),
-        },
     }
-    receipt["gate"] = sanity.run_gate(receipt, MANIFEST, MANIFEST_SHA256)
+    receipt.update(measure(receipt))
     receipt["receipt_sha256"] = digest(receipt)
     return receipt
 
@@ -108,6 +117,9 @@ def problems(receipt: dict[str, Any], name: str | None = None) -> list[str]:
         return ["the content does not match receipt_sha256; receipts are never edited"]
     if receipt["stage"] != "scored" or not receipt["gate"]["passed"]:
         found.append("the sanity gate did not pass")
+    # A fresh hash alone would accept invented scores.
+    if any(receipt[key] != value for key, value in measure(receipt).items()):
+        found.append("the scores do not follow from the transcripts")
     if name and name != file_name(receipt):
         found.append(f"expected the name {file_name(receipt)}")
     if private := PRIVATE.search(json.dumps(receipt)):
@@ -119,6 +131,9 @@ def publish(receipt: dict[str, Any], results: Path = RESULTS) -> Path:
     if found := problems(receipt):
         failed = [f"{c['check']}: {c['detail']}" for c in receipt.get("gate", {}).get("checks", []) if not c["passed"]]
         raise ReceiptError("Not published: " + "; ".join(found + failed))
+    engine = ENGINES.get(receipt["engine"]["id"])
+    if engine is None or receipt["reference"] != engine["reference"]:
+        raise ReceiptError("Not published: the reference differs from engines.json")
     path = results / file_name(receipt)
     with path.open("x") as output:  # never overwrite
         output.write(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n")

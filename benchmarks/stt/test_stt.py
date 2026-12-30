@@ -126,6 +126,14 @@ class Gate(unittest.TestCase):
         raw["live"] = {"clips": [{**c, "text": "Yeah. " + c["text"]} for c in raw["file"]["clips"] if c["id"] in live]}
         self.assertIn("live: no repeated phantom prefix", failed(receipts.score_raw(raw)))
 
+    def test_live_audio_must_be_the_pinned_audio(self) -> None:
+        raw = raw_receipt(wrong_words(0.04))
+        live = set(MANIFEST["live_clip_ids"])
+        raw["live"] = {"clips": [dict(c) for c in raw["file"]["clips"] if c["id"] in live]}
+        self.assertEqual(failed(receipts.score_raw(raw)), [])
+        raw["live"]["clips"][0]["wav_sha256"] = "0" * 64
+        self.assertEqual(failed(receipts.score_raw(raw)), ["every live clip ran on the pinned audio"])
+
     def test_incomplete_debug_dirty_and_simulated_runs_fail(self) -> None:
         def drop(raw): raw["file"]["clips"].pop()
         def audio(raw): raw["file"]["clips"][0]["wav_sha256"] = "0" * 64
@@ -157,6 +165,15 @@ class Receipts(unittest.TestCase):
         edited = copy.deepcopy(self.receipt)
         edited["scores"]["file"]["wer_percent"] = 1.0
         self.assertIn("never edited", receipts.problems(edited)[0])
+
+    def test_invented_scores_with_a_fresh_hash_are_found(self) -> None:
+        forged = receipts.score_raw(raw_receipt(wrong_words(0.10)))
+        for check in forged["gate"]["checks"]:
+            check["passed"] = True
+        forged["gate"]["passed"] = True
+        forged["receipt_sha256"] = receipts.digest(forged)
+        with self.assertRaisesRegex(receipts.ReceiptError, "do not follow"):
+            receipts.publish(forged, self.folder)
 
     def test_failed_gate_is_not_published(self) -> None:
         with self.assertRaisesRegex(receipts.ReceiptError, "WER near the reference"):

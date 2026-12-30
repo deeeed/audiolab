@@ -55,8 +55,9 @@ def run_gate(receipt: dict[str, Any], manifest: dict[str, Any], manifest_sha256:
         *accuracy_checks("file", receipt["scores"]["file"], reference),
     ]
     if receipt["live"]:
-        live = {clip["id"] for clip in receipt["live"]["clips"]}
-        checks.append(check("every live clip ran", live == set(manifest["live_clip_ids"]), f"{len(live)} clips"))
+        live = {clip["id"]: clip["wav_sha256"] for clip in receipt["live"]["clips"]}
+        wanted_live = {clip_id: wanted[clip_id] for clip_id in manifest["live_clip_ids"]}
+        checks.append(check("every live clip ran on the pinned audio", live == wanted_live, f"{len(live)} of {len(wanted_live)} clips"))
         # 40 clips say little about the WER, so only the prefix and empty checks apply to live text.
         checks += accuracy_checks("live", receipt["scores"]["live"], reference)[1:]
     return {"passed": all(item["passed"] for item in checks), "checks": checks}

@@ -187,13 +187,14 @@ class Zipformer:
 def main() -> None:
     engine_id, mode, model, *files = sys.argv[1:]
     kind = {"moonshine": Moonshine, "whisper": Whisper, "sherpa": Zipformer}[engine_id.split("-")[0]]
-    clips = [soundfile.read(path, dtype="float32")[0] for path in files]
     baseline = footprint_mib()
     started = time.perf_counter()
     engine = kind(Path(model))
     load_ms = 1000 * (time.perf_counter() - started)
     rows = []
-    for index, samples in enumerate(clips):
+    for index, path in enumerate(files):
+        # One clip at a time: all 200 take 106 MiB, which would count as engine memory.
+        samples = soundfile.read(path, dtype="float32")[0]
         if kind.fresh_per_clip and index:
             engine.close()
             engine = kind(Path(model))

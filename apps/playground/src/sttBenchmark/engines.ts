@@ -99,11 +99,16 @@ async function loadTinyAsr(engine: SttEngineInfo): Promise<LoadedEngine> {
         live: async ({ samples }) => {
             const clock = new LiveClock()
             const session = await model.createSession('en')
-            await clock.feed(samples, async (chunk) => {
-                await session.feedPcm(chunk)
-                return session.getTranscript().text
-            })
-            return clock.result((await session.finish()).text)
+            try {
+                await clock.feed(samples, async (chunk) => {
+                    await session.feedPcm(chunk)
+                    return session.getTranscript().text
+                })
+                return clock.result((await session.finish()).text)
+            } catch (error) {
+                await session.release().catch(() => undefined)
+                throw error
+            }
         },
         release: () => model.unload(),
     }
@@ -111,14 +116,19 @@ async function loadTinyAsr(engine: SttEngineInfo): Promise<LoadedEngine> {
 
 async function loadMoonshine(engine: SttEngineInfo): Promise<LoadedEngine> {
     const isWeb = Platform.OS === 'web'
+    const blobUrls: string[] = []
     if (isWeb) {
-        // The package downloads these itself. Fetching them first checks them and fills the browser cache.
-        for (const file of engine.model.files) await fetchModelFile(file)
+        // Loading from these runs the checked bytes, and keeps the download out of the load time.
+        for (const file of engine.model.files) {
+            blobUrls.push(URL.createObjectURL(new Blob([await fetchModelFile(file)])))
+        }
     }
+    const [webEncoderUrl, webDecoderUrl] = blobUrls
     const create = async (): Promise<MoonshineTranscriber> =>
         Moonshine.createTranscriberFromFiles({
             modelArch: MOONSHINE_ARCH[engine.id],
-            modelPath: isWeb ? `https://download.moonshine.ai/model/${engine.model.directory}` : toNativePath(modelFolder(engine)).replace(/\/$/, ''),
+            modelPath: isWeb ? engine.model.directory : toNativePath(modelFolder(engine)).replace(/\/$/, ''),
+            ...(isWeb ? { webEncoderUrl, webDecoderUrl } : {}),
         })
     const startedAt = performance.now()
     let transcriber = await create()
@@ -173,6 +183,7 @@ async function loadMoonshine(engine: SttEngineInfo): Promise<LoadedEngine> {
             : undefined,
         release: async () => {
             await transcriber.release()
+            blobUrls.forEach((url) => URL.revokeObjectURL(url))
         },
     }
 }

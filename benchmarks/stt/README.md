@@ -1,0 +1,68 @@
+# Speech-to-text benchmark
+
+Compares the speech recognition engines of AudioLab on real devices. The [docs page](https://deeeed.github.io/audiolab/docs/performance/speech-to-text/) is built from the receipts in `results/`.
+
+It reuses the `clean-en` clips and the punctuation scorer of [`../audio-bench`](../audio-bench/README.md) and adds app runs, a publication check and receipts.
+
+| File | Purpose |
+|---|---|
+| `manifest.json` | 200 LibriSpeech test-clean clips with checksums, lengths and texts |
+| `engines.json` | Every engine with its model files, checksums and published word error rate |
+| `rerun.sh` | Runs the benchmark on this Mac, in Chrome or on a phone |
+| `stt.py` | Scores, publishes and checks receipts |
+| `sanity.py` | The check between a run and publication |
+
+## Run it
+
+Nothing runs on a schedule. The first run downloads the audio and models to `~/.cache/audiolab-stt-bench`. Audio never goes into git.
+
+```bash
+./rerun.sh host
+./rerun.sh web
+./rerun.sh android SERIAL
+./rerun.sh ios LAN_ADDRESS
+```
+
+`host` needs the TinyASR command line tool: run `packages/tinyasr.rn/setup.sh`, then `packages/tinyasr.rn/scripts/build-host-tool.sh`.
+
+Phones need a release build of `apps/playground` that knows its commit:
+
+```bash
+export EXPO_PUBLIC_GIT_COMMIT=$(git rev-parse HEAD) EXPO_PUBLIC_GIT_DIRTY=0
+```
+
+The receipt records whether the phone was charging. Set `STT_BENCH_SCHEME` for another app variant, for example `audioplayground-development`.
+
+## Publish
+
+```bash
+PY=~/.cache/audiolab-stt-bench/venv/bin/python
+$PY stt.py score runs/RUN/*.raw.json          # add --apk app-release.apk for Android
+$PY stt.py publish runs/RUN/*.scored.json
+$PY stt.py verify --base origin/main
+```
+
+A run is published only if:
+
+- every clip ran on the pinned audio, in a release build from a clean commit, on a real device
+- word errors are within 1.5 points of the reference
+- no invented first word, such as "Yeah", appears in more than 2 clips, and invented first words appear in at most 5% of clips
+- no transcript is empty
+
+The limits were set before the first run was scored. Don't loosen them to pass a run.
+
+Receipts never change. Each carries a hash of its content, `publish` never overwrites a file, and `verify` finds edits and removals. For a correction, publish a new run.
+
+## Good to know
+
+- **Moonshine 0.1.6 needs a new transcriber for every clip.** One reused transcriber started 6 of 50 clips with a "Yeah" nobody said, and the check rejected the run.
+- **Speed is withheld on a busy computer**, above a load of 0.35 per core.
+- **Speeds in the app are measured from JavaScript**, so they include the bridge, as in a real app.
+- **Moonshine on web runs other models.** The package maps `small-streaming` to tiny and `medium-streaming` to base, so web receipts name those.
+- **The small Sherpa Zipformer (`en-20M-2023-02-17`) is not in the list.** Its ONNX export gets the first word wrong in most clips: 19.6% word errors against 3.94% published, with sherpa-onnx 1.13.8 and 2.0.4, in INT8 and FP32.
+
+## Test
+
+```bash
+$PY -m unittest test_stt
+```

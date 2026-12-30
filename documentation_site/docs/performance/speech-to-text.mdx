@@ -1,0 +1,47 @@
+---
+title: Speech-to-text benchmark
+sidebar_label: Speech to text
+---
+
+import {Leaderboards, Models, Receipts, VersionChart} from '@site/src/components/SttBenchmark';
+
+# Speech-to-text benchmark
+
+These results compare the speech recognition engines you can use with AudioLab. Every engine transcribes the same 200 English sentences from LibriSpeech test-clean, on the device itself.
+
+You can repeat it on your phone. Open **More → Speech-to-Text Benchmark** in the [playground app](../playground.md).
+
+## Results
+
+The small numbers next to the word errors are the 95% interval. When two intervals overlap widely, treat the engines as equal. A speed of 10x means that 10 seconds of audio take 1 second.
+
+<Leaderboards />
+
+## By version
+
+A new engine version adds a bar, so a loss of accuracy shows up here.
+
+<VersionChart />
+
+## Before you compare
+
+- **Read speech only.** LibriSpeech is clean English from audiobooks. Expect more errors with noise, accents or several speakers.
+- **Languages differ.** A model for one language can spend all its weights on it. The TinyASR model also covers Russian and Ukrainian.
+- **Memory differs by system.** Macs and iPhones report `phys_footprint`, Android reports total PSS. Compare engines on one device, not devices with each other. In the app, the number includes the app itself.
+- **Web runs other Moonshine models.** The package uses the first generation tiny and base models there, not the streaming ones.
+
+<Models />
+
+## Method
+
+- **Word errors** are counted over all clips after Whisper's English text normalizer. Raw word errors also count case and punctuation, against the [LibriSpeech-PC](https://www.openslr.org/145/) texts.
+- **Live speed** feeds 40 of the clips in pieces of 100 ms, as fast as the engine takes them. Below 1x, an engine falls behind the speaker.
+- **Cold load** is the first load in a run. The system may still have the model file in memory.
+- **Moonshine starts fresh for every clip** on phones and computers, and that time does not count. Version 0.1.6 otherwise begins some transcripts with a "Yeah" that nobody said.
+- **A result is published only if it passes a check.** Its word errors must be within 1.5 points of the reference, and no invented first word may appear in more than 2 clips.
+
+The [suite](https://github.com/deeeed/audiolab/tree/main/benchmarks/stt) has the clip list, the scorer and the commands to run it.
+
+## Receipts
+
+<Receipts />

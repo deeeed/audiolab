@@ -43,7 +43,7 @@ export interface TinyAsrDemoResult {
     speed: number
 }
 
-type Phase = 'idle' | 'loading' | 'ready' | 'transcribing' | 'listening' | 'stopping'
+type Phase = 'idle' | 'loading' | 'ready' | 'transcribing' | 'starting' | 'listening' | 'stopping'
 
 function message(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
@@ -192,7 +192,7 @@ export function useTinyAsrDemo() {
     const startListening = useCallback(async () => {
         const model = modelRef.current
         if (!model) return
-        setPhase('listening')
+        setPhase('starting')
         setError(null)
         try {
             const permission = await AudioStudioModule.requestPermissionsAsync()
@@ -208,6 +208,7 @@ export function useTinyAsrDemo() {
             })
             recordingRef.current = true
             if (!mountedRef.current) await stopRecording()
+            setPhase('listening')
         } catch (startError) {
             setError(message(startError))
             await dropSession()

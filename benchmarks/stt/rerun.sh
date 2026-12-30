@@ -61,8 +61,9 @@ case "$TARGET" in
     SERIAL="${2:?Usage: rerun.sh android SERIAL}"
     setup
     adb -s "$SERIAL" reverse tcp:8634 tcp:8634
+    # Release builds allow plain HTTP to localhost, not to 127.0.0.1.
     # The quotes are for the shell on the phone, which would otherwise split the link at &.
-    adb -s "$SERIAL" shell am start -a android.intent.action.VIEW -d "'$(link http://127.0.0.1:8634)'"
+    adb -s "$SERIAL" shell am start -a android.intent.action.VIEW -d "'$(link http://localhost:8634)'"
     "$PYTHON" "$HERE/stt.py" serve --root "$HOME_DIR/data" --out "$RUN"
     ;;
   ios)
