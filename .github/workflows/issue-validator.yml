@@ -41,7 +41,8 @@ jobs:
             const target = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number };
             // The event can be older than the issue: read it as it is now.
             const { data: issue } = await github.rest.issues.get(target);
-            const body = issue.body || '';
+            // Without the hints of the template.
+            const body = (issue.body || '').replace(/<!--.*?-->/gs, '');
             const missing = [];
 
             if (!issue.title.startsWith('[BUG]')) {
@@ -53,8 +54,8 @@ jobs:
               if (!body.includes(section)) missing.push(`The section "${section}"`);
             }
             for (const field of ['expo-audio-studio version:', 'Platform & OS version:']) {
-              // Not filled in when the comment of the template is still there.
-              if (!body.includes(field) || body.includes(`${field} <!--`)) missing.push(field.slice(0, -1));
+              const line = body.split('\n').find((text) => text.includes(field));
+              if (!line || !line.split(field)[1].trim()) missing.push(field.slice(0, -1));
             }
             const description = body.match(/## Description\s+(.*?)(?=\s*##|$)/s);
             if (description && description[1].trim().length < 20) {
@@ -70,8 +71,8 @@ jobs:
 
             // Ask once for all of it. The issue stays open: a report in another format can be right.
             if (incomplete) return;
-            await github.rest.issues.addLabels({ ...target, labels: ['incomplete'] });
             await github.rest.issues.createComment({
               ...target,
               body: `Thanks for the report. The template also asks for:\n${missing.map((item) => `- ${item}`).join('\n')}\n\nIf it helps to reproduce the problem, please add it by editing the issue.`
             });
+            await github.rest.issues.addLabels({ ...target, labels: ['incomplete'] });
