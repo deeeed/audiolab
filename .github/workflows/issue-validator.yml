@@ -33,7 +33,9 @@ jobs:
           script: |
             // The issue stays open either way: a report in another format can be right.
             const target = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number };
-            const complete = (context.payload.issue.body || '').includes('## Environment');
+            // The template is filled in when a version follows its hint.
+            const body = (context.payload.issue.body || '').replace(/<!--.*?-->/gs, '');
+            const complete = /version:[ \t]*\S/.test(body);
             if (!complete) {
               await github.rest.issues.createComment({
                 ...target,
