@@ -30,7 +30,7 @@
         "web": "NODE_ENV=development APP_VARIANT=development bash scripts/agentic/start-metro.sh && node scripts/agentic/web-browser.mjs launch",
         "clean": "rimraf dist",
         "predeploy": "APP_VARIANT=production EXPO_WEB=true expo export -p web",
-        "deploy": "yarn clean && NODE_ENV=production APP_VARIANT=production EXPO_WEB=true expo export -p web && rm -f dist/wasm/asr/encoder.onnx dist/wasm/language-id/tiny-decoder.onnx && yarn gh-pages -t -d dist --dest sherpa-voice --repo https://github.com/deeeed/audiolab.git",
+        "deploy": "yarn clean && NODE_ENV=production APP_VARIANT=production EXPO_WEB=true expo export -p web && rm -f dist/wasm/asr/encoder*.onnx dist/wasm/language-id/tiny-decoder.onnx && yarn gh-pages -t -d dist --dest sherpa-voice --repo https://github.com/deeeed/audiolab.git",
         "test": "jest --watchAll",
         "detox:build:ios": "detox build -c ios.sim.release",
         "detox:build:ios:debug": "detox build -c ios.sim.debug",

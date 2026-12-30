@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The TTS screen no longer offers a CPU/GPU choice, which had no effect, and hides Speaking Rate for Pocket, which ignores it.
 
 ### Removed
-- The Streaming Zipformer (Mobile) model. It drops the first second of speech after every start: 20.7% word errors on 200 LibriSpeech clips. Streaming Zipformer (General) replaces it as the default for live transcription with speaker labels, at 2.7%. It is a larger download, 296 MB instead of 103 MB.
+- The Streaming Zipformer (Mobile) model. It drops the first second of speech after every start: 20.7% word errors on 200 LibriSpeech clips. Streaming Zipformer (General) replaces it as the default for live transcription with speaker labels, at 2.7%. It is a larger download, 296 MB instead of 103 MB. The app deletes the old model's files at the next start.
 
 ### Fixed
 - Web: the model list shows the speech model that web really uses.

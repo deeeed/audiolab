@@ -17,9 +17,9 @@
     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2",
     "extractDir": "public/wasm/asr",
     "files": {
-      "encoder.onnx": "sherpa-onnx-streaming-zipformer-en-2023-06-26/encoder-epoch-99-avg-1-chunk-16-left-128.onnx",
-      "decoder.onnx": "sherpa-onnx-streaming-zipformer-en-2023-06-26/decoder-epoch-99-avg-1-chunk-16-left-128.onnx",
-      "joiner.onnx": "sherpa-onnx-streaming-zipformer-en-2023-06-26/joiner-epoch-99-avg-1-chunk-16-left-128.onnx",
+      "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx": "sherpa-onnx-streaming-zipformer-en-2023-06-26/encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "decoder-epoch-99-avg-1-chunk-16-left-128.onnx": "sherpa-onnx-streaming-zipformer-en-2023-06-26/decoder-epoch-99-avg-1-chunk-16-left-128.onnx",
+      "joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx": "sherpa-onnx-streaming-zipformer-en-2023-06-26/joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
       "tokens.txt": "sherpa-onnx-streaming-zipformer-en-2023-06-26/tokens.txt"
     }
   },

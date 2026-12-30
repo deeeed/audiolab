@@ -193,7 +193,11 @@ export function ModelManagementProvider({
                   reconciledStates[id] = nextState;
                 }
               } else {
-                logger.info(`Removing stale model state: ${id} (not in catalog)`);
+                // The app has no other way left to free this space.
+                logger.info(`Removing model ${id} and its files (not in catalog)`);
+                await FileSystem.deleteAsync(getModelDirectoryPath(id), { idempotent: true }).catch(e => {
+                  logger.warn(`Failed to delete files of removed model ${id}: ${e instanceof Error ? e.message : String(e)}`);
+                });
               }
             }
             // Add new catalog entries not yet in saved state

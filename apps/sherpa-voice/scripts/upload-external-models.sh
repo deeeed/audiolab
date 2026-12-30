@@ -14,7 +14,7 @@
 #
 # Required CDN file structure after upload:
 #   asr/{encoder,joiner}-epoch-99-avg-1-chunk-16-left-128.int8.onnx,
-#       decoder-epoch-99-avg-1-chunk-16-left-128.onnx, tokens.txt
+#       decoder-epoch-99-avg-1-chunk-16-left-128.onnx, tokens.txt, test_wavs/
 #   language-id/tiny-encoder.onnx, tiny-decoder.onnx
 #   vad/silero_vad_v5.onnx
 #   tts/model.onnx, tokens.txt, lexicon-en-us.txt
@@ -72,6 +72,7 @@ ASR_SUFFIX="epoch-99-avg-1-chunk-16-left-128"
 for file in "encoder-$ASR_SUFFIX.int8.onnx" "decoder-$ASR_SUFFIX.onnx" "joiner-$ASR_SUFFIX.int8.onnx" tokens.txt; do
   cp "$WORK_DIR"/asr-extract/*/"$file" "$WORK_DIR/asr/$file"
 done
+cp -R "$WORK_DIR"/asr-extract/*/test_wavs "$WORK_DIR/asr/"
 echo "ASR files:" && ls -lh "$WORK_DIR/asr/"
 
 # --- Language ID ---

@@ -45,16 +45,16 @@ This section is historical `apps/sherpa-voice` model-selection context, not acti
 
 ## Models on web
 
-Moonshine has no small or medium model on web. Asked for those, `@siteed/moonshine.rn` runs first-generation tiny or base. The page therefore lists `moonshine-tiny-web` and `moonshine-base-web` in a browser, and `moonshine-small-streaming-en` and `moonshine-medium-streaming-en` on phones. Compare results by model id. Web results exported before this change carry the phone ids but come from tiny and base.
+Moonshine has no small or medium model on web. Asked for those, `@siteed/moonshine.rn` runs first-generation tiny or base. The page therefore lists `moonshine-tiny-web` and `moonshine-base-web` in a browser, and `moonshine-small-streaming-en` and `moonshine-medium-streaming-en` on phones. Compare results by model id. Web results saved before this change carry the phone ids but come from tiny and base.
 
 ## Results
 
-The page keeps results in memory for the current session and exports them as JSON through the clipboard.
+The page keeps results in memory for the current session. Automation reads the latest one from the page state.
 
 Each result records:
 
 - model id and name
-- runtime type (`streaming` or `offline`)
+- runtime type (`streaming`, `offline` or `rolling-offline`)
 - benchmark mode
 - init time
 - recognize time or live latency metrics
