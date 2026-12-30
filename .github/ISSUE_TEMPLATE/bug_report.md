@@ -7,7 +7,7 @@ assignees: ''
 ---
 
 ## Environment
-<!-- REQUIRED FIELDS - issues without this information will be automatically closed -->
+<!-- REQUIRED FIELDS - without this information we often cannot reproduce the problem -->
 - expo-audio-studio version: <!-- REQUIRED e.g., 1.2.0 -->
 - Expo SDK version: <!-- e.g., 49.0.0 -->
 - Platform & OS version: <!-- REQUIRED e.g., iOS 16.5, Android 13, Web Chrome 115 -->
