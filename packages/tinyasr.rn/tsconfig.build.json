@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "skipLibCheck": true,
+    "paths": {
+      "@siteed/tinyasr.rn": ["./src/index"]
+    }
+  },
+  "exclude": ["node_modules", "dist", "lib", "src/__tests__"]
+}

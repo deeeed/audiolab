@@ -1,0 +1,200 @@
+{
+  "name": "@siteed/tinyasr.rn",
+  "version": "0.1.0",
+  "description": "React Native bindings for TinyASR on-device speech recognition on iOS, Android and web",
+  "source": "./src/index.ts",
+  "main": "./lib/commonjs/index.js",
+  "module": "./lib/module/index.js",
+  "types": "./lib/typescript/module/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/typescript/module/index.d.ts",
+        "browser": "./lib/module/index.web.js",
+        "default": "./lib/module/index.js"
+      },
+      "require": {
+        "types": "./lib/typescript/commonjs/index.d.ts",
+        "browser": "./lib/commonjs/index.web.js",
+        "default": "./lib/commonjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib",
+    "android",
+    "ios",
+    "cpp",
+    "licenses",
+    "THIRD_PARTY_NOTICES.md",
+    "prebuilt/ios/build-metadata.json",
+    "prebuilt/android/build-metadata.json",
+    "prebuilt/web",
+    "scripts/ensure-ios-artifacts.sh",
+    "scripts/ensure-android-artifacts.sh",
+    "scripts/build-common.sh",
+    "*.podspec",
+    "build-tinyasr-android.sh",
+    "build-tinyasr-ios.sh",
+    "build-tinyasr-web.sh",
+    "react-native.config.js",
+    "setup.sh",
+    "!ios/build",
+    "!android/build",
+    "!android/.cxx",
+    "!**/__tests__",
+    "!**/__fixtures__",
+    "!**/__mocks__",
+    "!**/.*"
+  ],
+  "scripts": {
+    "test": "jest --runInBand",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.ts\"",
+    "clean": "del-cli android/build build lib",
+    "setup:upstream": "bash ./setup.sh",
+    "build:android:source": "bash ./build-tinyasr-android.sh",
+    "build:ios:source": "bash ./build-tinyasr-ios.sh",
+    "build:web:source": "bash ./build-tinyasr-web.sh",
+    "prepare": "bob build",
+    "pack:check": "npm pack --json --dry-run",
+    "test:native-core": "bash ./scripts/test-native-core.sh",
+    "release:preflight": "yarn typecheck && yarn lint && yarn test && yarn validate:native-release",
+    "validate:native-release": "node ./scripts/validate-native-release.mjs",
+    "validate:android-release-artifact": "node ./scripts/validate-android-release-artifact.mjs",
+    "validate:ios-release-artifact": "node ./scripts/validate-ios-release-artifact.mjs",
+    "prepublishOnly": "yarn typecheck && yarn lint && yarn test && yarn validate:native-release --require-artifacts && yarn validate:android-release-artifact && yarn validate:ios-release-artifact"
+  },
+  "keywords": [
+    "react-native",
+    "ios",
+    "android",
+    "web",
+    "tinyasr",
+    "speech-to-text",
+    "language-identification",
+    "stt"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deeeed/audiolab/.git"
+  },
+  "author": "Arthur Breton <abreton@siteed.net> (https://github.com/deeeed)",
+  "license": "MIT",
+  "homepage": "https://github.com/deeeed/audiolab/tree/main/packages/tinyasr.rn#readme",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "nativePackage": true,
+  "devDependencies": {
+    "@babel/core": "^7.26.10",
+    "@babel/preset-env": "^7.26.9",
+    "@react-native/eslint-config": "^0.73.1",
+    "@types/jest": "^29.5.5",
+    "@types/react": "^19.2.0",
+    "del-cli": "^5.1.0",
+    "eslint": "^8.51.0",
+    "eslint-config-prettier": "^9.0.0",
+    "eslint-plugin-prettier": "^5.0.1",
+    "jest": "^29.7.0",
+    "prettier": "^3.0.3",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-builder-bob": "^0.37.0",
+    "ts-jest": "^29.4.11",
+    "typescript": "~6.0.3"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "packageManager": "yarn@4.2.2",
+  "codegenConfig": {
+    "name": "TinyAsrSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "net.siteed.tinyasr"
+    },
+    "ios": {
+      "modulesProvider": {
+        "TinyAsr": "TinyAsr"
+      }
+    }
+  },
+  "tinyasrVersion": "0.1.0",
+  "tinyasrBuild": "0.1.0-siteed.1",
+  "_tinyasrCommit": "The upstream commit the submodule gitlink pins. Upstream has no tags yet.",
+  "tinyasrCommit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+  "tinyasrArtifacts": {
+    "ios": {
+      "xcframeworkSha256": "4b282f9f715804c51a774e6a22888c397300eb3a2c1b0735d102195eb71bd8ae"
+    },
+    "android": {
+      "aarSha256": "d728ebcea313021d5afba89ec87f5aabfe5ff67fb2e15556bef5a269f66a17d1"
+    },
+    "web": {
+      "wasmSha256": "ac6689a7bdc82b0df7b497c15eab9fb003e10dbf3572365a106ee01b836e17a2",
+      "relaxedWasmSha256": "a776d183329f8122c20a2aa2c4596759db8e1ff9935c4b245936e90d33d222e7"
+    }
+  },
+  "prettier": {
+    "quoteProps": "consistent",
+    "singleQuote": true,
+    "tabWidth": 2,
+    "trailingComma": "es5",
+    "useTabs": false
+  },
+  "jest": {
+    "modulePathIgnorePatterns": [
+      "<rootDir>/lib/"
+    ],
+    "testEnvironment": "node",
+    "transform": {
+      "^.+\\.(ts|tsx)$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "esModuleInterop": true,
+            "jsx": "react",
+            "module": "commonjs",
+            "target": "es2019"
+          }
+        }
+      ]
+    }
+  },
+  "react-native-builder-bob": {
+    "source": "src",
+    "output": "lib",
+    "targets": [
+      [
+        "commonjs",
+        {
+          "esm": true
+        }
+      ],
+      [
+        "module",
+        {
+          "esm": true
+        }
+      ],
+      [
+        "typescript",
+        {
+          "project": "tsconfig.build.json",
+          "esm": true
+        }
+      ]
+    ]
+  },
+  "create-react-native-library": {
+    "type": "turbo-module",
+    "languages": "kotlin-objc",
+    "version": "0.48.3"
+  }
+}

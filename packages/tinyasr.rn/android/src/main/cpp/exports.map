@@ -1,0 +1,4 @@
+{
+  global: Java_net_siteed_tinyasr_*;
+  local: *;
+};
