@@ -20,6 +20,7 @@ import platform
 import re
 import resource
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -209,8 +210,10 @@ def main() -> None:
     for engine_id in engines:
         engine = ENGINES[engine_id]
         model = model_path(engine, root / "models")
-        # The first launch of a library includes checks and compilation macOS does once. Get that out of the way.
-        run_mode(engine_id, "file", model, [str(clip_path(root / "data", clips[0]["id"]))], args.tinyasr_tool, args.parakeet_mlx_python)
+        def launch() -> float:
+            return run_mode(engine_id, "file", model, [str(clip_path(root / "data", clips[0]["id"]))], args.tinyasr_tool, args.parakeet_mlx_python)["load_ms"]
+
+        launch()  # the first launch of a library includes checks and compilation macOS does once
         time.sleep(args.cooldown)
         load, cores = os.getloadavg()[0], os.cpu_count()
         if load > MAX_LOAD_PER_CORE * cores and not args.allow_busy:
@@ -219,12 +222,12 @@ def main() -> None:
         print(f"{engine_id}: load {load:.1f}", file=sys.stderr, flush=True)
         parts: dict[str, Any] = {"file": None, "live": None}
         memory: dict[str, Any] = {"metric": "phys_footprint", "baseline_mib": None, "file_peak_mib": None, "live_peak_mib": None}
-        loads = []
+        # One load can take several times as long as the next, so the median of three new processes counts.
+        loads = [round(launch(), 1) for _ in range(3)]
         started, busy, own = time.monotonic(), busy_seconds(), own_seconds()
         for mode in ("file", "live") if engine["streaming"] else ("file",):
             chosen = [clip for clip in clips if mode == "file" or clip["id"] in live_ids]
             result = run_mode(engine_id, mode, model, [str(clip_path(root / "data", clip["id"])) for clip in chosen], args.tinyasr_tool, args.parakeet_mlx_python)
-            loads.append(result["load_ms"])
             memory["baseline_mib"] = memory["baseline_mib"] or round(result["baseline_mib"], 1)
             memory[f"{mode}_peak_mib"] = round(result["peak_mib"], 1)
             parts[mode] = {
@@ -270,7 +273,8 @@ def main() -> None:
                 "before": before,
                 "after": {"thermal": thermal(), "battery": battery()},
             },
-            "cold_load_ms": round(loads[0], 1),
+            "cold_load_ms": statistics.median(loads),
+            "cold_loads_ms": loads,
             "memory": memory,
             **parts,
         }
