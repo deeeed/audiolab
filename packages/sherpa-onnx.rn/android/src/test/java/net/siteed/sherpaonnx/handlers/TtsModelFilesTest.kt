@@ -36,6 +36,19 @@ class TtsModelFilesTest {
         assertEquals(tokens, found.required("tokensFile"))
     }
 
+    @Test fun rejectsVoicesThatAreCutOff() {
+        touch("model.onnx")
+        val voices = File(touch("voices.bin"))
+        val found = files("modelFile" to "model.onnx", "voicesFile" to "voices.bin")
+        for (size in listOf(0, 1023)) {
+            voices.writeBytes(ByteArray(size))
+            val error = assertThrows(Exception::class.java) { found.voices("voicesFile") }
+            assertEquals("voicesFile '$voices' is cut off or damaged ($size bytes)", error.message)
+        }
+        voices.writeBytes(ByteArray(1024))
+        assertEquals(voices.path, found.voices("voicesFile"))
+    }
+
     @Test fun namesTheMissingFile() {
         val noModel = assertThrows(Exception::class.java) { files("modelFile" to "gone.onnx") }
         assertTrue(noModel.message!!, noModel.message!!.startsWith("modelFile 'gone.onnx' not found in"))

@@ -88,22 +88,55 @@ NSString *TrimmedPathString(NSString *value) {
   return trimmed;
 }
 
+int HexDigit(char character) {
+  if (character >= '0' && character <= '9') return character - '0';
+  if (character >= 'a' && character <= 'f') return character - 'a' + 10;
+  if (character >= 'A' && character <= 'F') return character - 'A' + 10;
+  return -1;
+}
+
+// A "%" that does not start an escape stays as it is.
+NSString *PercentDecodedString(NSString *value) {
+  const std::string source = value.UTF8String ?: "";
+  std::string decoded;
+  for (size_t index = 0; index < source.size(); index += 1) {
+    if (source[index] == '%' && index + 2 < source.size()) {
+      const int high = HexDigit(source[index + 1]);
+      const int low = HexDigit(source[index + 2]);
+      if (high >= 0 && low >= 0) {
+        decoded.push_back(static_cast<char>(high * 16 + low));
+        index += 2;
+        continue;
+      }
+    }
+    decoded.push_back(source[index]);
+  }
+  return [[NSString alloc] initWithBytes:decoded.data()
+                                  length:decoded.size()
+                                encoding:NSUTF8StringEncoding] ?: value;
+}
+
+// The path a `file:` URI names, without a query or fragment, as in MoonshineOptionPolicy.kt. Other paths stay as they are.
 NSString *ResolvedLocalPathString(NSString *value) {
   if (value == nil) {
     return nil;
   }
   NSString *trimmed = [value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-  if ([trimmed length] == 0) {
+  if (![trimmed.lowercaseString hasPrefix:@"file:"]) {
     return trimmed;
   }
-  if ([trimmed hasPrefix:@"file://"]) {
-    NSURL *url = [NSURL URLWithString:trimmed];
-    if (url.fileURL && url.path.length > 0) {
-      return url.path;
-    }
-    return [trimmed stringByRemovingPercentEncoding] ?: trimmed;
+  NSString *path = [trimmed substringFromIndex:@"file:".length];
+  const NSRange suffix = [path rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
+  if (suffix.location != NSNotFound) {
+    path = [path substringToIndex:suffix.location];
   }
-  return trimmed;
+  if ([path hasPrefix:@"//"]) {
+    path = [path substringFromIndex:2];
+    if ([path.lowercaseString hasPrefix:@"localhost/"]) {
+      path = [path substringFromIndex:@"localhost".length];
+    }
+  }
+  return PercentDecodedString([path hasPrefix:@"/"] ? path : [@"/" stringByAppendingString:path]);
 }
 
 BOOL IsStrictIntegerString(NSString *value) {
@@ -1098,6 +1131,9 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     ThrowIfNegativeHandle(handle, @"load transcriber");
 
     int32_t defaultStreamHandle = moonshine_create_stream(handle, 0);
+    if (defaultStreamHandle < 0) {
+      moonshine_free_transcriber(handle);
+    }
     ThrowIfNegativeHandle(defaultStreamHandle, @"create default stream");
 
     NSString *transcriberId = [self nextTranscriberId];
@@ -1386,7 +1422,7 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
       addOption(@"max_tokens_per_second", [NumberFromValue(nativeOptions[@"maxTokensPerSecond"]) stringValue]);
     }
     if (StringFromValue(nativeOptions[@"saveInputWavPath"]).length > 0) {
-      addOption(@"save_input_wav_path", StringFromValue(nativeOptions[@"saveInputWavPath"]));
+      addOption(@"save_input_wav_path", ResolvedLocalPathString(StringFromValue(nativeOptions[@"saveInputWavPath"])));
     }
     if (NumberFromValue(nativeOptions[@"speakerIdClusterThreshold"]) != nil) {
       ThrowNSError(@"speakerIdClusterThreshold is not supported since Moonshine 0.1. Remove it from the transcriber options.");
@@ -1485,6 +1521,8 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     return NO;
   }
   [self.transcriberStates removeObjectForKey:transcriberId];
+  // Its next chunk is already queued and must not use the freed handles.
+  [self requestOfflineTranscriptionCancellationForState:state];
 
   for (NSNumber *streamHandle in state.activeStreamHandles.allObjects) {
     @try {
@@ -1629,6 +1667,12 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
 - (void)cleanupOfflineTemporaryStreamForState:(MoonshineTranscriberState *)state
                                  streamHandle:(int32_t)streamHandle {
   [self clearOfflineTranscriptionForState:state streamHandle:streamHandle];
+  [state.streamStates removeObjectForKey:@(streamHandle)];
+  // Releasing the transcriber has freed the stream already.
+  if (![state.activeStreamHandles containsObject:@(streamHandle)]) {
+    return;
+  }
+  [state.activeStreamHandles removeObject:@(streamHandle)];
   @try {
     moonshine_stop_stream(state.handle, streamHandle);
   } @catch (...) {
@@ -1637,8 +1681,6 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     moonshine_free_stream(state.handle, streamHandle);
   } @catch (...) {
   }
-  [state.activeStreamHandles removeObject:@(streamHandle)];
-  [state.streamStates removeObjectForKey:@(streamHandle)];
 }
 
 - (void)transcribeFromSamplesInternalForTranscriber:(NSString *)transcriberId
@@ -1669,7 +1711,7 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     }
     ThrowIfMoonshineError(moonshine_start_stream(state.handle, temporaryStreamHandle), @"start stream");
 
-    NSUInteger samplesPerChunk = (NSUInteger)MAX((int)((sampleRate * chunkDurationMs) / 1000.0), 1);
+    NSUInteger samplesPerChunk = (NSUInteger)MAX((double)sampleRate * chunkDurationMs / 1000.0, 1.0);
     NSUInteger totalSampleCount = samples.count;
     __weak Moonshine *weakSelf = self;
     __block NSUInteger startIndex = 0;
@@ -1685,6 +1727,9 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
     }
     __block void (^processNextChunk)(void);
     processNextChunk = ^{
+      // The block holds itself through this variable, so clear it unless another chunk follows.
+      void (^nextChunk)(void) = processNextChunk;
+      processNextChunk = nil;
       Moonshine *strongSelf = weakSelf;
       if (strongSelf == nil) {
         return;
@@ -1742,7 +1787,8 @@ RCT_EXPORT_METHOD(unregisterIntent:(NSString *)intentRecognizerId
             lastProgressEmitMs = processedDurationMs;
           }
         }
-        dispatch_async(strongSelf.moonshineQueue, processNextChunk);
+        processNextChunk = nextChunk;
+        dispatch_async(strongSelf.moonshineQueue, nextChunk);
       } @catch (id exception) {
         [strongSelf cleanupOfflineTemporaryStreamForState:state streamHandle:temporaryStreamHandle];
         NSError *error = MoonshineNSErrorFromException(exception);

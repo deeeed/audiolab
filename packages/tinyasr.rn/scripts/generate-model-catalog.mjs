@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Writes src/models/catalog.ts from a directory with the official packs (`models/` of the pinned
-// TinyASR commit). Loads every pack in the WebAssembly engine to read its languages.
+// Writes src/models/catalog.ts from a directory with the official packs. Download `models/` from the
+// Hugging Face revision: in the TinyASR Git repository some files are packed differently, so their
+// sizes and checksums do not match the URLs in the catalog.
+// Loads every pack in the WebAssembly engine to read its languages.
 //
 //   node scripts/generate-model-catalog.mjs <models directory> <Hugging Face revision>
 //

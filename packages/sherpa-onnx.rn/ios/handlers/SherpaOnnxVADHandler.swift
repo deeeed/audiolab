@@ -35,7 +35,11 @@ import CSherpaOnnx
         let threshold = (config["threshold"] as? NSNumber)?.floatValue ?? 0.5
         let minSilenceDuration = (config["minSilenceDuration"] as? NSNumber)?.floatValue ?? 0.25
         let minSpeechDuration = (config["minSpeechDuration"] as? NSNumber)?.floatValue ?? 0.25
-        let windowSize = config["windowSize"] as? Int32 ?? 512
+        // The engine ends the app on a size it does not know.
+        let windowSize = (config["windowSize"] as? NSNumber)?.int32Value ?? 512
+        guard [512, 1024, 1536].contains(windowSize) else {
+            return ["success": false, "error": "windowSize must be 512, 1024 or 1536, not \(windowSize)"]
+        }
         let maxSpeechDuration = (config["maxSpeechDuration"] as? NSNumber)?.floatValue ?? 5.0
         let bufferSizeInSeconds = (config["bufferSizeInSeconds"] as? NSNumber)?.floatValue ?? 30.0
         let numThreads = config["numThreads"] as? Int32 ?? 1
@@ -104,6 +108,9 @@ import CSherpaOnnx
     @objc public func acceptWaveform(_ sampleRate: Int, samples: NSArray) -> NSDictionary {
         guard let vadPtr = vad else {
             return ["success": false, "isSpeechDetected": false, "segments": [], "error": "VAD not initialized"] as NSDictionary
+        }
+        guard sampleRate == self.sampleRate else {
+            return ["success": false, "isSpeechDetected": false, "segments": [], "error": "VAD needs \(self.sampleRate) Hz audio, not \(sampleRate) Hz"] as NSDictionary
         }
 
         // Convert samples to Float array

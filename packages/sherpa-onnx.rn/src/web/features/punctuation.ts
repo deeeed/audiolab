@@ -1,6 +1,12 @@
 import { loadCombinedWasm } from '../wasmLoader';
 import type { OnlinePunctuationInstance } from '../wasmTypes';
-import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
+import {
+  type Constructor,
+  withDownloadProgress,
+  freeModelFiles,
+  checkModelFiles,
+  modelFilesError,
+} from './mixinUtils';
 
 export function PunctuationMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -35,15 +41,23 @@ export function PunctuationMixin<TBase extends Constructor>(Base: TBase) {
         const modelDir = config?.modelDir || '/wasm/punctuation';
         const fetchBase = config?.modelBaseUrl || modelDir;
 
+        const cnnBilstm = `${fetchBase}/${config?.cnnBilstm || 'model.onnx'}`;
+        const bpeVocab = `${fetchBase}/${config?.bpeVocab || 'bpe.vocab'}`;
+
         const loadedModel = await withDownloadProgress(config?.onProgress, () =>
           window.SherpaOnnx.Punctuation!.loadModel({
-            cnnBilstm: `${fetchBase}/model.onnx`,
-            bpeVocab: `${fetchBase}/bpe.vocab`,
+            cnnBilstm,
+            bpeVocab,
             modelDir,
             debug,
           })
-        );
+        ).catch(modelFilesError('punctuation', [cnnBilstm, bpeVocab]));
 
+        checkModelFiles('punctuation', loadedModel.modelDir, {
+          [loadedModel.modelPath]: cnnBilstm,
+          [loadedModel.vocabPath]: bpeVocab,
+        });
+        await this.releasePunctuation();
         this.punctuation = window.SherpaOnnx.Punctuation.createPunctuation(
           loadedModel,
           { numThreads, debug }

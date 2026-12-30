@@ -10,7 +10,13 @@ import type {
   AudioTaggingFileInput,
   AudioTaggingSamplesInput,
 } from '../../types/api';
-import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
+import {
+  type Constructor,
+  withDownloadProgress,
+  freeModelFiles,
+  checkModelFiles,
+  modelFilesError,
+} from './mixinUtils';
 
 export function AudioTaggingMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -38,15 +44,23 @@ export function AudioTaggingMixin<TBase extends Constructor>(Base: TBase) {
         const modelDir = config.modelDir || '/wasm/audio-tagging';
         const fetchBase = config.modelBaseUrl || modelDir;
 
+        const model = `${fetchBase}/model.onnx`;
+        const labels = `${fetchBase}/labels.txt`;
+
         const loadedModel = await withDownloadProgress(config.onProgress, () =>
           window.SherpaOnnx.AudioTagging!.loadModel({
-            ced: `${fetchBase}/model.onnx`,
-            labels: `${fetchBase}/labels.txt`,
+            ced: model,
+            labels,
             modelDir,
             debug,
           })
-        );
+        ).catch(modelFilesError('audio tagging', [model, labels]));
 
+        checkModelFiles('audio tagging', loadedModel.modelDir, {
+          [loadedModel.modelPath]: model,
+          [loadedModel.labelsPath]: labels,
+        });
+        await this.releaseAudioTagging();
         this.audioTagger = window.SherpaOnnx.AudioTagging.createAudioTagging(
           loadedModel,
           { topK: config.topK || 5, numThreads, debug }
@@ -75,6 +89,7 @@ export function AudioTaggingMixin<TBase extends Constructor>(Base: TBase) {
       try {
         const startMs = performance.now();
         const { samples, sampleRate } = await fetchAndDecodeAudio(filePath);
+        if (samples.length === 0) throw new Error('The audio is empty');
 
         const stream = this.audioTagger.createStream();
         this.audioTagger.acceptWaveform(stream, sampleRate, samples);
@@ -120,6 +135,7 @@ export function AudioTaggingMixin<TBase extends Constructor>(Base: TBase) {
       try {
         const startMs = performance.now();
         const samples = new Float32Array(rawSamples);
+        if (samples.length === 0) throw new Error('The audio is empty');
 
         const stream = this.audioTagger.createStream();
         this.audioTagger.acceptWaveform(stream, sampleRate, samples);

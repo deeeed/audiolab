@@ -16,7 +16,7 @@ export interface TinyAsrSegment {
 }
 
 /**
- * A model file. Native platforms take a local path or `file://` URI. Web takes a URL or the bytes.
+ * A model file. Native platforms take a local path or `file:` URI. Web takes a URL or the bytes.
  * Files ending in `.gz` are unpacked: native writes the unpacked file beside the packed one.
  */
 export type TinyAsrModelSource = string | ArrayBuffer | Uint8Array;

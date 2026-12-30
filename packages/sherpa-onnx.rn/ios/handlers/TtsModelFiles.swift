@@ -39,6 +39,15 @@ struct TtsModelFiles {
         try existing(key, Self.requiredName(config, key))
     }
 
+    /// Path of a file with 32-bit floats. The engine ends the app when it is cut off. How long it
+    /// must be is in the model, so this only finds an empty file and one that ends inside a float.
+    func voices(_ key: String) throws -> String {
+        let path = try required(key)
+        let size = (try FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.intValue ?? 0
+        guard size > 0, size % 4 == 0 else { throw TtsConfigError("\(key) '\(path)' is cut off or damaged (\(size) bytes)") }
+        return path
+    }
+
     /// Path of a file, or "" when the config has none. A named file that is missing is an error.
     func optional(_ key: String) throws -> String { has(key) ? try required(key) : "" }
 

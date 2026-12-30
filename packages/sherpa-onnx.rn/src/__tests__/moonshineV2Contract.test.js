@@ -19,7 +19,7 @@ describe('Moonshine v2 bridge contract', () => {
       'if (modelConfig.moonshine.mergedDecoder.isNotBlank())'
     );
     expect(read('ios/handlers/SherpaOnnxASRHandler.swift')).toContain(
-      'mergedDecoder: (modelDir as NSString).appendingPathComponent(mergedDecoderFile)'
+      'mergedDecoder: modelPath(mergedDecoderFile)'
     );
     expect(read('src/web/features/asr.ts')).toContain('mf?.mergedDecoder');
   });

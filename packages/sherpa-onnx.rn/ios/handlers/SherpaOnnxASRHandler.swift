@@ -24,7 +24,11 @@ import AVFoundation
     private var isStreaming: Bool = false
     private var currentSampleRate: Int = 16000
 
+    private var isWhisper: Bool = false
+    private var primitiveStreamRate = StreamRate()
+
     private static let TAG = "[SherpaOnnxASR]"
+    private static let whisperWindowSeconds = 29
 
     @objc public override init() {
         super.init()
@@ -152,8 +156,7 @@ import AVFoundation
         )
 
         // Create recognizer using upstream wrapper
-        let recognizer = SherpaOnnxRecognizer(config: &recognizerConfig)
-        guard recognizer.recognizer != nil else {
+        guard let recognizer = SherpaOnnxRecognizer(config: &recognizerConfig) else {
             return ["success": false, "error": "Failed to create online recognizer — check model files and paths"]
         }
 
@@ -182,13 +185,20 @@ import AVFoundation
     ) -> NSDictionary {
         NSLog("%@ Initializing OFFLINE ASR, modelType=%@", SherpaOnnxASRHandler.TAG, modelType)
 
+        var modelPaths: [String] = []
+        func modelPath(_ name: String) -> String {
+            let path = (modelDir as NSString).appendingPathComponent(name)
+            modelPaths.append(path)
+            return path
+        }
+
         let tokensFile = modelFiles["tokens"] ?? "tokens.txt"
         // Qwen3 ships its own tokenizer directory and does not consume a
         // root-level tokens.txt; pass an empty path so upstream skips the
         // missing-file check.
         let tokensPath = (modelType == "qwen3")
             ? ""
-            : (modelDir as NSString).appendingPathComponent(tokensFile)
+            : modelPath(tokensFile)
 
         // Optional fields read from the JS config dict; defaults match the
         // upstream OfflineModelConfig defaults when the field is absent.
@@ -226,64 +236,69 @@ import AVFoundation
         var fireRedAsrConfig = sherpaOnnxOfflineFireRedAsrModelConfig()
         var qwen3Config = sherpaOnnxOfflineQwen3ASRModelConfig()
         var cohereTranscribeConfig = sherpaOnnxOfflineCohereTranscribeModelConfig()
+        var canaryConfig = sherpaOnnxOfflineCanaryModelConfig()
+        var dolphinConfig = sherpaOnnxOfflineDolphinModelConfig()
+        var zipformerCtcConfig = sherpaOnnxOfflineZipformerCtcModelConfig()
+        var wenetCtcConfig = sherpaOnnxOfflineWenetCtcModelConfig()
+        var teleSpeechCtc = ""
 
         switch modelType {
-        case "transducer", "zipformer", "zipformer2":
+        case "transducer", "nemo_transducer", "zipformer", "zipformer2":
             let encoderFile = modelFiles["encoder"] ?? "encoder.onnx"
             let decoderFile = modelFiles["decoder"] ?? "decoder.onnx"
             let joinerFile = modelFiles["joiner"] ?? "joiner.onnx"
             transducerConfig = sherpaOnnxOfflineTransducerModelConfig(
-                encoder: (modelDir as NSString).appendingPathComponent(encoderFile),
-                decoder: (modelDir as NSString).appendingPathComponent(decoderFile),
-                joiner: (modelDir as NSString).appendingPathComponent(joinerFile)
+                encoder: modelPath(encoderFile),
+                decoder: modelPath(decoderFile),
+                joiner: modelPath(joinerFile)
             )
 
         case "paraformer":
             let modelFile = modelFiles["model"] ?? "model.onnx"
             paraformerConfig = sherpaOnnxOfflineParaformerModelConfig(
-                model: (modelDir as NSString).appendingPathComponent(modelFile)
+                model: modelPath(modelFile)
             )
 
         case "whisper":
             let encoderFile = modelFiles["encoder"] ?? "encoder.onnx"
             let decoderFile = modelFiles["decoder"] ?? "decoder.onnx"
             whisperConfig = sherpaOnnxOfflineWhisperModelConfig(
-                encoder: (modelDir as NSString).appendingPathComponent(encoderFile),
-                decoder: (modelDir as NSString).appendingPathComponent(decoderFile),
-                language: language.isEmpty ? "en" : language,
+                encoder: modelPath(encoderFile),
+                decoder: modelPath(decoderFile),
+                language: language,
                 task: task
             )
 
-        case "nemo_ctc", "nemo_transducer":
+        case "nemo_ctc":
             let modelFile = modelFiles["model"] ?? "model.onnx"
             nemoCtcConfig = sherpaOnnxOfflineNemoEncDecCtcModelConfig(
-                model: (modelDir as NSString).appendingPathComponent(modelFile)
+                model: modelPath(modelFile)
             )
 
         case "moonshine":
             let encoderFile = modelFiles["encoder"] ?? "encode.onnx"
-            let encoderPath = (modelDir as NSString).appendingPathComponent(encoderFile)
+            let encoderPath = modelPath(encoderFile)
             if let mergedDecoderFile = modelFiles["mergedDecoder"] {
                 moonshineConfig = sherpaOnnxOfflineMoonshineModelConfig(
                     encoder: encoderPath,
-                    mergedDecoder: (modelDir as NSString).appendingPathComponent(mergedDecoderFile)
+                    mergedDecoder: modelPath(mergedDecoderFile)
                 )
             } else {
                 let preprocessorFile = modelFiles["preprocessor"] ?? "preprocess.onnx"
                 let uncachedDecoderFile = modelFiles["uncachedDecoder"] ?? "uncached_decode.onnx"
                 let cachedDecoderFile = modelFiles["cachedDecoder"] ?? "cached_decode.onnx"
                 moonshineConfig = sherpaOnnxOfflineMoonshineModelConfig(
-                    preprocessor: (modelDir as NSString).appendingPathComponent(preprocessorFile),
+                    preprocessor: modelPath(preprocessorFile),
                     encoder: encoderPath,
-                    uncachedDecoder: (modelDir as NSString).appendingPathComponent(uncachedDecoderFile),
-                    cachedDecoder: (modelDir as NSString).appendingPathComponent(cachedDecoderFile)
+                    uncachedDecoder: modelPath(uncachedDecoderFile),
+                    cachedDecoder: modelPath(cachedDecoderFile)
                 )
             }
 
         case "sense_voice":
             let modelFile = modelFiles["model"] ?? "model.onnx"
             senseVoiceConfig = sherpaOnnxOfflineSenseVoiceModelConfig(
-                model: (modelDir as NSString).appendingPathComponent(modelFile),
+                model: modelPath(modelFile),
                 language: language,
                 useInverseTextNormalization: useItn
             )
@@ -292,8 +307,8 @@ import AVFoundation
             let encoderFile = modelFiles["encoder"] ?? "encoder.onnx"
             let decoderFile = modelFiles["decoder"] ?? "decoder.onnx"
             fireRedAsrConfig = sherpaOnnxOfflineFireRedAsrModelConfig(
-                encoder: (modelDir as NSString).appendingPathComponent(encoderFile),
-                decoder: (modelDir as NSString).appendingPathComponent(decoderFile)
+                encoder: modelPath(encoderFile),
+                decoder: modelPath(decoderFile)
             )
 
         case "qwen3":
@@ -302,10 +317,10 @@ import AVFoundation
             let decoderFile = modelFiles["decoder"] ?? "decoder.int8.onnx"
             let tokenizerName = modelFiles["tokenizer"] ?? "tokenizer"
             qwen3Config = sherpaOnnxOfflineQwen3ASRModelConfig(
-                convFrontend: (modelDir as NSString).appendingPathComponent(convFrontendFile),
-                encoder: (modelDir as NSString).appendingPathComponent(encoderFile),
-                decoder: (modelDir as NSString).appendingPathComponent(decoderFile),
-                tokenizer: (modelDir as NSString).appendingPathComponent(tokenizerName),
+                convFrontend: modelPath(convFrontendFile),
+                encoder: modelPath(encoderFile),
+                decoder: modelPath(decoderFile),
+                tokenizer: modelPath(tokenizerName),
                 maxTotalLen: qwen3Int("qwen3MaxTotalLen", "maxTotalLen", 512),
                 maxNewTokens: qwen3Int("qwen3MaxNewTokens", "maxNewTokens", 128),
                 temperature: qwen3Float("qwen3Temperature", "temperature", 1e-6),
@@ -318,15 +333,43 @@ import AVFoundation
             let encoderFile = modelFiles["encoder"] ?? "encoder.int8.onnx"
             let decoderFile = modelFiles["decoder"] ?? "decoder.int8.onnx"
             cohereTranscribeConfig = sherpaOnnxOfflineCohereTranscribeModelConfig(
-                encoder: (modelDir as NSString).appendingPathComponent(encoderFile),
-                decoder: (modelDir as NSString).appendingPathComponent(decoderFile),
+                encoder: modelPath(encoderFile),
+                decoder: modelPath(decoderFile),
                 language: language,
                 usePunct: usePunct,
                 useInverseTextNormalization: useItn
             )
 
+        case "canary":
+            canaryConfig = sherpaOnnxOfflineCanaryModelConfig(
+                encoder: modelPath(modelFiles["encoder"] ?? "encoder.int8.onnx"),
+                decoder: modelPath(modelFiles["decoder"] ?? "decoder.int8.onnx"),
+                srcLang: config["srcLang"] as? String ?? "en",
+                tgtLang: config["tgtLang"] as? String ?? "en",
+                usePnc: config["usePnc"] as? Bool ?? true
+            )
+
+        case "telespeech_ctc":
+            teleSpeechCtc = modelPath(modelFiles["model"] ?? "model.onnx")
+
+        case "dolphin":
+            dolphinConfig = sherpaOnnxOfflineDolphinModelConfig(model: modelPath(modelFiles["model"] ?? "model.onnx"))
+
+        case "zipformer2_ctc":
+            zipformerCtcConfig = sherpaOnnxOfflineZipformerCtcModelConfig(model: modelPath(modelFiles["model"] ?? "model.onnx"))
+
+        case "wenet_ctc":
+            wenetCtcConfig = sherpaOnnxOfflineWenetCtcModelConfig(model: modelPath(modelFiles["model"] ?? "model.onnx"))
+
+        case "tdnn":
+            tdnnConfig = sherpaOnnxOfflineTdnnModelConfig(model: modelPath(modelFiles["model"] ?? "model.onnx"))
+
         default:
             return ["success": false, "error": "Unsupported offline model type: \(modelType)"]
+        }
+
+        if let missing = modelPaths.first(where: { !FileManager.default.fileExists(atPath: $0) }) {
+            return ["success": false, "error": "File not found: \(missing)"]
         }
 
         let modelConfig = sherpaOnnxOfflineModelConfig(
@@ -340,9 +383,14 @@ import AVFoundation
             provider: provider,
             debug: debug ? 1 : 0,
             modelType: modelType,
+            teleSpeechCtc: teleSpeechCtc,
             senseVoice: senseVoiceConfig,
             moonshine: moonshineConfig,
             fireRedAsr: fireRedAsrConfig,
+            dolphin: dolphinConfig,
+            zipformerCtc: zipformerCtcConfig,
+            canary: canaryConfig,
+            wenetCtc: wenetCtcConfig,
             qwen3Asr: qwen3Config,
             cohereTranscribe: cohereTranscribeConfig
         )
@@ -357,12 +405,12 @@ import AVFoundation
         )
 
         // Create recognizer using upstream wrapper
-        let recognizer = SherpaOnnxOfflineRecognizer(config: &recognizerConfig)
-        guard recognizer.recognizer != nil else {
+        guard let recognizer = SherpaOnnxOfflineRecognizer(config: &recognizerConfig) else {
             return ["success": false, "error": "Failed to create offline recognizer — check model files and paths"]
         }
 
         offlineRecognizer = recognizer
+        isWhisper = modelType == "whisper"
         isStreaming = false
         isInitialized = true
         currentSampleRate = sampleRate
@@ -397,7 +445,7 @@ import AVFoundation
     }
 
     private func recognizeFromSamplesStreaming(_ sampleRate: Int, samples: [Float]) -> NSDictionary {
-        guard let recognizer = onlineRecognizer, recognizer.recognizer != nil else {
+        guard let recognizer = onlineRecognizer else {
             return ["success": false, "error": "Online ASR not initialized"]
         }
 
@@ -454,16 +502,30 @@ import AVFoundation
         ]
     }
 
+    /// Whisper drops everything after 30 seconds, so longer audio is decoded in windows, as on Android.
+    private func decodeOffline(
+        _ recognizer: SherpaOnnxOfflineRecognizer, samples: [Float], sampleRate: Int
+    ) -> String {
+        let window = sampleRate * Self.whisperWindowSeconds
+        guard isWhisper, window > 0, samples.count > window else {
+            return recognizer.decode(samples: samples, sampleRate: sampleRate)
+                .text.trimmingCharacters(in: .whitespaces)
+        }
+        return stride(from: 0, to: samples.count, by: window).map { start in
+            recognizer.decode(
+                samples: Array(samples[start..<min(start + window, samples.count)]), sampleRate: sampleRate
+            ).text.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     private func recognizeFromSamplesOffline(_ sampleRate: Int, samples: [Float]) -> NSDictionary {
-        guard let recognizer = offlineRecognizer, recognizer.recognizer != nil else {
+        guard let recognizer = offlineRecognizer else {
             return ["success": false, "error": "Offline ASR not initialized"]
         }
 
         let startTime = CFAbsoluteTimeGetCurrent()
 
-        // Use the upstream wrapper's decode method
-        let result = recognizer.decode(samples: samples, sampleRate: sampleRate)
-        let text = result.text.trimmingCharacters(in: .whitespaces)
+        let text = decodeOffline(recognizer, samples: samples, sampleRate: sampleRate)
 
         let durationMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
 
@@ -503,7 +565,7 @@ import AVFoundation
 
         var text = ""
 
-        if isStreaming, let recognizer = onlineRecognizer, recognizer.recognizer != nil {
+        if isStreaming, let recognizer = onlineRecognizer {
             // Streaming recognition via a temporary stream
             let stream: OpaquePointer! = SherpaOnnxCreateOnlineStream(recognizer.recognizer)
             guard stream != nil else {
@@ -538,10 +600,8 @@ import AVFoundation
             }
             SherpaOnnxDestroyOnlineStream(stream)
 
-        } else if let recognizer = offlineRecognizer, recognizer.recognizer != nil {
-            // Use the upstream wrapper's decode method
-            let result = recognizer.decode(samples: floatSamples, sampleRate: wavSampleRate)
-            text = result.text.trimmingCharacters(in: .whitespaces)
+        } else if let recognizer = offlineRecognizer {
+            text = decodeOffline(recognizer, samples: floatSamples, sampleRate: wavSampleRate)
         } else {
             return ["success": false, "error": "ASR not initialized"]
         }
@@ -562,7 +622,7 @@ import AVFoundation
     // (used by recognizeFromSamples/recognizeFromFile) is not disturbed.
 
     @objc public func createAsrOnlineStream() -> NSDictionary {
-        guard let recognizer = onlineRecognizer, recognizer.recognizer != nil else {
+        guard let recognizer = onlineRecognizer else {
             return ["success": false, "error": "Online ASR not initialized"]
         }
         if let stream = primitiveStream {
@@ -573,11 +633,12 @@ import AVFoundation
         if primitiveStream == nil {
             return ["success": false, "error": "Failed to create online stream"]
         }
+        primitiveStreamRate = StreamRate()
         return ["success": true]
     }
 
     @objc public func acceptAsrOnlineWaveform(_ sampleRate: Int, samples: NSArray) -> NSDictionary {
-        guard let recognizer = onlineRecognizer, recognizer.recognizer != nil,
+        guard let recognizer = onlineRecognizer,
               let stream = primitiveStream else {
             return ["success": false, "error": "Online stream not created"]
         }
@@ -588,6 +649,9 @@ import AVFoundation
                 floatSamples.append(val.floatValue)
             }
         }
+        if let error = primitiveStreamRate.error(sampleRate: sampleRate, sampleCount: floatSamples.count) {
+            return ["success": false, "error": error]
+        }
         SherpaOnnxOnlineStreamAcceptWaveform(stream, Int32(sampleRate), floatSamples, Int32(floatSamples.count))
         while SherpaOnnxIsOnlineStreamReady(recognizer.recognizer, stream) == 1 {
             SherpaOnnxDecodeOnlineStream(recognizer.recognizer, stream)
@@ -596,7 +660,7 @@ import AVFoundation
     }
 
     @objc public func isAsrOnlineEndpoint() -> NSDictionary {
-        guard let recognizer = onlineRecognizer, recognizer.recognizer != nil,
+        guard let recognizer = onlineRecognizer,
               let stream = primitiveStream else {
             return ["isEndpoint": false, "error": "Online stream not created"]
         }
@@ -605,7 +669,7 @@ import AVFoundation
     }
 
     @objc public func getAsrOnlineResult() -> NSDictionary {
-        guard let recognizer = onlineRecognizer, recognizer.recognizer != nil,
+        guard let recognizer = onlineRecognizer,
               let stream = primitiveStream else {
             return ["text": "", "tokens": [], "timestamps": [], "error": "Online stream not created"]
         }
@@ -634,7 +698,7 @@ import AVFoundation
     }
 
     @objc public func finishAsrOnlineInput() -> NSDictionary {
-        guard let recognizer = onlineRecognizer, recognizer.recognizer != nil,
+        guard let recognizer = onlineRecognizer,
               let stream = primitiveStream else {
             return ["success": false, "error": "Online stream not created"]
         }
@@ -646,7 +710,7 @@ import AVFoundation
     }
 
     @objc public func resetAsrOnlineStream() -> NSDictionary {
-        guard let recognizer = onlineRecognizer, recognizer.recognizer != nil,
+        guard let recognizer = onlineRecognizer,
               let stream = primitiveStream else {
             return ["success": false, "error": "Online stream not created"]
         }
@@ -671,5 +735,6 @@ import AVFoundation
         offlineRecognizer = nil
         isInitialized = false
         isStreaming = false
+        isWhisper = false
     }
 }

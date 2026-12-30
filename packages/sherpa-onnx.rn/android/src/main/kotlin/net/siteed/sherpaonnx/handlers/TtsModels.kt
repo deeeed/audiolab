@@ -49,9 +49,18 @@ internal object TtsModels {
             TtsModelFiles(modelDir, anchorKey) { config.getString(it) ?: DEFAULT_NAMES[it] }
 
         val model = when (val type = config.getString("ttsModelType") ?: "vits") {
-            "vits" -> vits(files())
-            "matcha" -> matcha(files())
-            "kokoro" -> kokoro(files(), config.getString("lang").orEmpty())
+            "vits" -> vits(files()).apply {
+                config.scale("noiseScale") { vits.noiseScale = it }
+                config.scale("noiseScaleW") { vits.noiseScaleW = it }
+                config.scale("lengthScale") { vits.lengthScale = it }
+            }
+            "matcha" -> matcha(files()).apply {
+                config.scale("noiseScale") { matcha.noiseScale = it }
+                config.scale("lengthScale") { matcha.lengthScale = it }
+            }
+            "kokoro" -> kokoro(files(), config.getString("lang").orEmpty()).apply {
+                config.scale("lengthScale") { kokoro.lengthScale = it }
+            }
             "kitten" -> kitten(files())
             "pocket" -> pocket(files(anchorKey = "lmMainFile"))
             else -> throw Exception("Unsupported model type: $type")
@@ -59,6 +68,11 @@ internal object TtsModels {
         model.numThreads = if (config.hasKey("numThreads")) config.getInt("numThreads") else 1
         model.debug = config.hasKey("debug") && config.getBoolean("debug")
         return model
+    }
+
+    /** Leaves the default of the engine when the config has no such key. */
+    private fun ReadableMap.scale(key: String, set: (Float) -> Unit) {
+        if (hasKey(key) && !isNull(key)) set(getDouble(key).toFloat())
     }
 
     /** Paths of the text rules in ruleFstsFile or ruleFarsFile, which say how to read numbers and dates. */
@@ -92,7 +106,7 @@ internal object TtsModels {
     private fun kokoro(files: TtsModelFiles, lang: String) = OfflineTtsModelConfig(
         kokoro = OfflineTtsKokoroModelConfig(
             model = files.required("modelFile"),
-            voices = files.required("voicesFile"),
+            voices = files.voices("voicesFile"),
             tokens = files.required("tokensFile"),
             lexicon = files.optionalList("lexiconFile", ::ignoreMissingLexicon),
             lang = lang,
@@ -103,7 +117,7 @@ internal object TtsModels {
     private fun kitten(files: TtsModelFiles) = OfflineTtsModelConfig(
         kitten = OfflineTtsKittenModelConfig(
             model = files.required("modelFile"),
-            voices = files.required("voicesFile"),
+            voices = files.voices("voicesFile"),
             tokens = files.required("tokensFile"),
             lexicon = files.optionalList("lexiconFile"),
         )

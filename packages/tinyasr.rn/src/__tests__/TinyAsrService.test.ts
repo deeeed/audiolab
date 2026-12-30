@@ -68,6 +68,21 @@ test('loads a model from file URIs and paths', async () => {
   expect(mockNative.unloadModel).toHaveBeenCalledWith('model-1');
 });
 
+test.each([
+  ['file:/data/x.wav', '/data/x.wav'],
+  ['file://localhost/data/x.wav', '/data/x.wav'],
+  ['file:///data/My%20Caf%C3%A9.wav', '/data/My Café.wav'],
+  ['file:///data/100%.wav', '/data/100%.wav'],
+  ['/data/100%25.wav', '/data/100%25.wav'],
+])('transcribes the file %s', async (uri, path) => {
+  const model = await loadModel();
+  mockNative.transcribeFile!.mockReturnValueOnce(
+    json({ language: 'en', pieces: [], audioMs: 0, processingMs: 0 })
+  );
+  await model.transcribeFile(uri, { language: 'en' });
+  expect(mockNative.transcribeFile!.mock.calls[0]).toContain(path);
+});
+
 test('explains that native platforms need local files', async () => {
   await expect(
     service.loadModel({ model: 'https://x/m.tzf', vad: '/v' })

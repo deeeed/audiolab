@@ -281,20 +281,20 @@ Typed transcriber options include:
 - `identifySpeakers`
 - `diarizationModelDir` (Android and iOS, required with `identifySpeakers`)
 - `speakerIdClusterThreshold` (web only)
-- `vadThreshold`
-- `vadHopSize`
-- `vadWindowDurationMs`
+- `vadThreshold` (Android and iOS)
+- `vadHopSize` (Android and iOS)
+- `vadWindowDurationMs` (Android and iOS)
 - `vadMaxSegmentDurationMs`
 - `vadLookBehindSampleCount`
-- `maxTokensPerSecond`
-- `logApiCalls`
-- `logOrtRuns`
-- `logOutputText`
-- `saveInputWavPath`
+- `maxTokensPerSecond` (Android and iOS)
+- `logApiCalls` (Android and iOS)
+- `logOrtRuns` (Android and iOS)
+- `logOutputText` (Android and iOS)
+- `saveInputWavPath` (Android and iOS)
 - `wordTimestamps`
 
 `transcriberOptions` is also available as a low-level escape hatch for
-upstream native options that are not yet modeled in the typed surface.
+upstream native options that are not yet modeled in the typed surface. Web ignores it.
 
 ## Customization reference
 
@@ -317,10 +317,10 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
 | Need | Prefer | Notes |
 | --- | --- | --- |
 | Enable word timings | `options.wordTimestamps` | Requires compatible model assets; see [Word timestamps](#word-timestamps). |
-| Tune voice activity detection | `vadThreshold`, `vadHopSize`, `vadWindowDurationMs`, `vadMaxSegmentDurationMs`, `vadLookBehindSampleCount` | Useful when input has long silence, noise, or unusual speech pacing. |
-| Debug model calls | `logApiCalls`, `logOrtRuns`, `logOutputText`, `saveInputWavPath` | Development-only; avoid verbose logging in production builds. |
+| Tune voice activity detection | `vadThreshold`, `vadHopSize`, `vadWindowDurationMs`, `vadMaxSegmentDurationMs`, `vadLookBehindSampleCount` | Useful when input has long silence, noise, or unusual speech pacing. Web uses only the last two; it detects speech with a fixed loudness gate. |
+| Debug model calls | `logApiCalls`, `logOrtRuns`, `logOutputText`, `saveInputWavPath` | Android and iOS only; web ignores them. Development-only; avoid verbose logging in production builds. |
 | Experimental speaker hints | `identifySpeakers`, `diarizationModelDir` | Not trusted diarization; see [Speaker metadata](#speaker-metadata). |
-| Upstream option not typed yet | `transcriberOptions` | Low-level escape hatch; prefer typed options when available. |
+| Upstream option not typed yet | `transcriberOptions` | Low-level escape hatch; prefer typed options when available. Web ignores it. |
 
 ### Native install overrides
 
@@ -486,7 +486,8 @@ const transcriber = await Moonshine.createTranscriberFromFiles({
   modelPath: 'model/base',
   webEncoderUrl: 'https://cdn.example.com/moonshine/model/base/quantized/encoder_model_quantized.onnx',
   webDecoderUrl: 'https://cdn.example.com/moonshine/model/base/quantized/decoder_model_merged_quantized.onnx',
-  webProgressModelBasePath: 'https://cdn.example.com/moonshine/model/tiny',
+  // Must be the same size as modelArch.
+  webProgressModelBasePath: 'https://cdn.example.com/moonshine/model/base',
 });
 ```
 

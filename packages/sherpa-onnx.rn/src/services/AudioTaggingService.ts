@@ -69,6 +69,16 @@ export class AudioTaggingService {
       );
     }
 
+    const result = await this.process(options);
+    // The engine only knows the topK from initialize().
+    return options.topK && options.topK > 0 && result.events
+      ? { ...result, events: result.events.slice(0, options.topK) }
+      : result;
+  }
+
+  private process(
+    options: AudioTaggingProcessOptions
+  ): Promise<AudioTaggingResult> {
     // Use our safer dedicated methods for both files and samples
     if (options.filePath) {
       return this.api.processAndComputeAudioTagging({

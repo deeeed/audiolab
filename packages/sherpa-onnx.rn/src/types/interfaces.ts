@@ -122,7 +122,7 @@ export interface TtsModelConfig {
   /**
    * Noise scale for controlling voice variation
    * - For VITS models: default is 0.667
-   * - For Matcha models: default is 1.0
+   * - For Matcha models: default is 1.0 on Android, 0.667 on iOS and web
    */
   noiseScale?: number;
 
@@ -257,11 +257,11 @@ export interface TtsGenerateConfig {
   playAudio: boolean;
   /** Optional prefix for the generated audio file */
   fileNamePrefix?: string;
-  /** Optional length scale for VITS model (affects speech duration) */
+  /** Has no effect here. `TTS.generateSpeech()` turns it into `speakingRate`. */
   lengthScale?: number;
-  /** Optional noise scale for VITS model (affects speech quality) */
+  /** Has no effect. The engine only reads it at init. */
   noiseScale?: number;
-  /** Optional noise scale W for VITS model (affects speech quality) */
+  /** Has no effect. The engine only reads it at init. */
   noiseScaleW?: number;
   /**
    * Pre-phonemized input as Unicode code points, one inner array per sentence.
@@ -302,20 +302,18 @@ export interface TtsOptions {
   fileNamePrefix?: string;
 
   /**
-   * Length scale override for this specific generation
-   * Allows fine-tuning the speaking speed (0.5 to 2.0, default: model setting)
+   * Length scale override for this specific generation: 2 takes twice as long.
+   * It replaces the one from initialize() and is combined with speakingRate.
    */
   lengthScale?: number;
 
   /**
-   * Noise scale override for this specific generation
-   * Controls voice variation (default: model setting)
+   * Has no effect: the engine reads the noise scale once. Set it in initialize().
    */
   noiseScale?: number;
 
   /**
-   * Noise scale W override for this specific generation (VITS models only)
-   * Controls randomness in phoneme duration (default: model setting)
+   * Has no effect: the engine reads the noise scale once. Set it in initialize().
    */
   noiseScaleW?: number;
 
@@ -391,12 +389,14 @@ export interface AudioTaggingModelConfig {
   /**
    * Model file to use, automatically constructed from modelDir and modelName
    * This is used internally and doesn't need to be specified by client code
+   * Web ignores it and loads model.onnx and labels.txt
    */
   modelFile?: string;
 
   /**
    * Model type (zipformer or ced)
    * Must be specified to correctly initialize the model
+   * Web supports ced only
    * Default: "zipformer"
    */
   modelType: 'zipformer' | 'ced';
@@ -536,8 +536,8 @@ export interface AudioTaggingProcessOptions {
   sampleRate?: number;
 
   /**
-   * Optional topK value to override the initialized value
-   * If not provided, the value set during initialization will be used
+   * Return fewer events than the topK set during initialization. It cannot
+   * return more than that.
    * Default: -1 (use the config value)
    */
   topK?: number;
@@ -607,6 +607,7 @@ export interface AsrModelConfig {
     | 'qwen3'
     | 'cohere_transcribe';
   numThreads?: number;
+  /** 'beam_search' needs a transducer model. Default: 'greedy_search' */
   decodingMethod?: 'greedy_search' | 'beam_search';
   maxActivePaths?: number;
   modelFiles?: {
@@ -632,8 +633,10 @@ export interface AsrModelConfig {
    * IMPORTANT: Some model types only support one mode:
    * - Offline only: 'whisper', 'paraformer', 'canary', 'nemo_ctc', 'nemo_transducer',
    *   'moonshine', 'sense_voice', 'fire_red_asr', 'dolphin', 'tdnn',
-   *   'telespeech_ctc', 'wenet_ctc', 'zipformer2_ctc', 'lstm'
+   *   'telespeech_ctc', 'wenet_ctc', 'zipformer2_ctc'
    * - Both modes: 'transducer', 'zipformer', 'zipformer2'
+   * - 'tdnn' works on iOS and web only. For an LSTM transducer use
+   *   'transducer' with streaming: true; 'lstm' is not accepted.
    *
    * Models with "streaming" in their name from the sherpa-onnx model zoo are
    * online-only and MUST use streaming: true. Using them with streaming: false
@@ -643,7 +646,9 @@ export interface AsrModelConfig {
 
   /**
    * Spoken/source language hint for multilingual offline models such as Whisper
-   * and SenseVoice. Empty string lets the model auto-detect when supported.
+   * and SenseVoice. Without it the model detects the language when it can.
+   * Cohere Transcribe needs one. For Whisper, 'yue' needs a large-v3 model or one
+   * made from it: the engine ends the app when an older model gets it.
    */
   language?: string;
 
@@ -819,7 +824,10 @@ export interface KWSModelConfig {
   modelDir: string;
   /** Model type (default: 'zipformer2') */
   modelType?: string;
-  /** Model files (encoder, decoder, joiner, tokens) */
+  /**
+   * Model files (encoder, decoder, joiner, tokens). Web ignores these names and
+   * loads encoder.onnx, decoder.onnx, joiner.onnx and tokens.txt.
+   */
   modelFiles?: {
     encoder?: string;
     decoder?: string;
@@ -890,7 +898,7 @@ export interface SpeakerIdModelConfig {
 
   /**
    * Model file name (e.g., "model.onnx")
-   * Default: "model.onnx"
+   * Default: "model.onnx", which web always loads
    */
   modelFile?: string;
 
@@ -1164,7 +1172,7 @@ export interface SpeakerIdFileWindowProcessResult
 export interface DiarizationModelConfig {
   /** Directory containing the segmentation model (pyannote) */
   segmentationModelDir: string;
-  /** Optional segmentation ONNX filename inside segmentationModelDir, e.g. model.onnx or model.int8.onnx. Defaults to model.onnx for quality. */
+  /** Optional segmentation ONNX filename inside segmentationModelDir, e.g. model.onnx or model.int8.onnx. Defaults to model.onnx for quality. Web ignores it and loads segmentation.onnx. */
   segmentationModelFile?: string;
   /**
    * Absolute path to the embedding model .onnx file. On web, its http(s) URL;
@@ -1235,7 +1243,10 @@ export interface VadModelConfig {
   minSilenceDuration?: number;
   /** Minimum speech duration in seconds (default: 0.25) */
   minSpeechDuration?: number;
-  /** VAD frame window size in samples (default: 512) */
+  /**
+   * VAD frame window size in samples: 512, 1024 or 1536 (default: 512).
+   * Silero v5 only works with 512, and the engine ends the app on another size.
+   */
   windowSize?: number;
   /** Maximum speech duration in seconds before forcing a split (default: 5.0) */
   maxSpeechDuration?: number;
@@ -1730,7 +1741,9 @@ export interface SegmentedOfflineAsrSummary {
 
 export interface LanguageIdModelConfig {
   modelDir: string;
+  /** Web ignores this name and loads tiny-encoder.onnx. */
   encoderFile?: string;
+  /** Web ignores this name and loads tiny-decoder.onnx. */
   decoderFile?: string;
   numThreads?: number;
   debug?: boolean;
@@ -1796,7 +1809,7 @@ export interface PunctuationResult {
 // ─── Speech Denoising ────────────────────────────────────────────────────────
 
 export interface DenoiserModelConfig {
-  /** Absolute path to the GTCRN .onnx model file */
+  /** Absolute path to the GTCRN .onnx model file. Web loads gtcrn.onnx from its directory or from modelBaseUrl. */
   modelFile: string;
   numThreads?: number;
   provider?: string;

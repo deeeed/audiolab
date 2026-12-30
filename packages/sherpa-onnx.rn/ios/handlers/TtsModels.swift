@@ -63,8 +63,8 @@ enum TtsModels {
             lexicon: try files.optionalList("lexiconFile"),
             tokens: try files.required("tokensFile"),
             dataDir: files.directory("dataDir"),
-            noiseScale: float(config, "noiseScale") ?? 0.667,
-            noiseScaleW: float(config, "noiseScaleW") ?? 0.8,
+            noiseScale: noise(config, "noiseScale") ?? 0.667,
+            noiseScaleW: noise(config, "noiseScaleW") ?? 0.8,
             lengthScale: float(config, "lengthScale") ?? 1.0
         ))
     }
@@ -77,7 +77,7 @@ enum TtsModels {
             lexicon: try files.optionalList("lexiconFile"),
             tokens: try files.required("tokensFile"),
             dataDir: files.directory("dataDir"),
-            noiseScale: float(config, "noiseScale") ?? 0.667,
+            noiseScale: noise(config, "noiseScale") ?? 0.667,
             lengthScale: float(config, "lengthScale") ?? 1.0
         ))
     }
@@ -85,18 +85,19 @@ enum TtsModels {
     private static func kokoro(_ files: TtsModelFiles, _ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
         sherpaOnnxOfflineTtsModelConfig(kokoro: sherpaOnnxOfflineTtsKokoroModelConfig(
             model: try files.required("modelFile"),
-            voices: try files.required("voicesFile"),
+            voices: try files.voices("voicesFile"),
             tokens: try files.required("tokensFile"),
             dataDir: files.directory("dataDir"),
             lengthScale: float(config, "lengthScale") ?? 1.0,
-            lexicon: try files.optionalList("lexiconFile")
+            lexicon: try files.optionalList("lexiconFile"),
+            lang: config["lang"] as? String ?? ""
         ))
     }
 
     private static func kitten(_ files: TtsModelFiles) throws -> SherpaOnnxOfflineTtsModelConfig {
         sherpaOnnxOfflineTtsModelConfig(kitten: sherpaOnnxOfflineTtsKittenModelConfig(
             model: try files.required("modelFile"),
-            voices: try files.required("voicesFile"),
+            voices: try files.voices("voicesFile"),
             tokens: try files.required("tokensFile"),
             lexicon: try files.optionalList("lexiconFile")
         ))
@@ -116,6 +117,11 @@ enum TtsModels {
 
     // `as? Float` on the bridge's double-backed NSNumber returns nil unless the value is
     // exactly representable as Float32 (Swift SE-0170), so convert explicitly.
+    /// The C API reads 0 as "not set" and uses its default, so 0 becomes a value too small to hear.
+    private static func noise(_ config: NSDictionary, _ key: String) -> Float? {
+        float(config, key).map { $0 == 0 ? 1e-6 : $0 }
+    }
+
     private static func float(_ config: NSDictionary, _ key: String) -> Float? {
         (config[key] as? NSNumber)?.floatValue
     }

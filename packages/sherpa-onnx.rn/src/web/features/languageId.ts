@@ -2,7 +2,13 @@ import { loadCombinedWasm } from '../wasmLoader';
 import { fetchAndDecodeAudio } from '../audioUtils';
 import type { SpokenLanguageIdInstance } from '../wasmTypes';
 import type { WaveformInput } from '../../types/api';
-import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
+import {
+  type Constructor,
+  withDownloadProgress,
+  freeModelFiles,
+  checkModelFiles,
+  modelFilesError,
+} from './mixinUtils';
 
 export function LanguageIdMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
@@ -31,15 +37,23 @@ export function LanguageIdMixin<TBase extends Constructor>(Base: TBase) {
         const modelDir = config?.modelDir || '/wasm/language-id';
         const fetchBase = config?.modelBaseUrl || modelDir;
 
+        const encoder = `${fetchBase}/tiny-encoder.onnx`;
+        const decoder = `${fetchBase}/tiny-decoder.onnx`;
+
         const loadedModel = await withDownloadProgress(config?.onProgress, () =>
           window.SherpaOnnx.LanguageId!.loadModel({
-            encoder: `${fetchBase}/tiny-encoder.onnx`,
-            decoder: `${fetchBase}/tiny-decoder.onnx`,
+            encoder,
+            decoder,
             modelDir,
             debug,
           })
-        );
+        ).catch(modelFilesError('language ID', [encoder, decoder]));
 
+        checkModelFiles('language ID', loadedModel.modelDir, {
+          [loadedModel.encoderPath]: encoder,
+          [loadedModel.decoderPath]: decoder,
+        });
+        await this.releaseLanguageId();
         this.languageId = window.SherpaOnnx.LanguageId.createLanguageId(
           loadedModel,
           { numThreads, debug }

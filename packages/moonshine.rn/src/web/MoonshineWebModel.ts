@@ -140,6 +140,7 @@ async function createSessionFromCandidates(
 
 export class MoonshineWebModel {
   private loading: Promise<LoadedSessions> | null = null;
+  private released = false;
   private lastLatencyMs: number | undefined;
   private readonly wordTimestampsRequested: boolean;
   private wordTimestampsEnabled = false;
@@ -168,6 +169,7 @@ export class MoonshineWebModel {
   public async load(): Promise<LoadedSessions> {
     const previous = this.loading;
     const current = await previous;
+    if (this.released) throw new Error('The Moonshine model was released');
     if (current?.decoderSession.isUsable()) return current;
     // Another caller may have started the load while this one waited.
     if (!this.loading || this.loading === previous) {
@@ -186,6 +188,7 @@ export class MoonshineWebModel {
   }
 
   public release(): void {
+    this.released = true;
     this.loading
       ?.then(({ decoderSession, encoderSession }) => {
         decoderSession.release();

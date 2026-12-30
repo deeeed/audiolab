@@ -45,11 +45,21 @@ function toPath(
   if (typeof source !== 'string' || source === '') {
     throw new TinyAsrError(
       'INVALID_ARGUMENT',
-      `${what} must be a local path or file:// URI on iOS and Android.`
+      `${what} must be a local path or file: URI on iOS and Android.`
     );
   }
-  if (source.startsWith('file://')) {
-    return decodeURIComponent(source.slice('file://'.length));
+  // file:/x, file:///x and file://localhost/x: recording libraries return all of them.
+  const uri = /^file:(?:\/\/(?:localhost(?=\/))?)?(.*)$/is.exec(source);
+  if (uri) {
+    // A '%' that does not start an escape stays as it is.
+    const path = uri[1]!.replace(/(?:%[0-9a-f]{2})+/gi, (escapes) => {
+      try {
+        return decodeURIComponent(escapes);
+      } catch {
+        return escapes;
+      }
+    });
+    return path.startsWith('/') ? path : `/${path}`;
   }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(source)) {
     throw new TinyAsrError(

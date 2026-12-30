@@ -22,7 +22,6 @@ interface SherpaOnnxTurboModule : TurboModule {
     fun resetAsrOnlineStream(promise: Promise)
     fun initAudioTagging(config: ReadableMap, promise: Promise)
     fun processAudioSamples(sampleRate: Int, audioBuffer: ReadableArray, topK: Int, promise: Promise)
-    fun computeAudioTagging(topK: Int, promise: Promise)
     fun processAndComputeAudioTagging(filePath: String, topK: Int, promise: Promise)
     fun processAudioFile(filePath: String, topK: Int, promise: Promise)
     fun releaseAudioTagging(promise: Promise)

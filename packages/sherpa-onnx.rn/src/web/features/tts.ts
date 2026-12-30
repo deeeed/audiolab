@@ -66,6 +66,9 @@ function checkedSilenceScale(value: number = 0.2): number {
   return value;
 }
 
+/** The engine reads 0 as "not set" and uses its default, so 0 becomes a value too small to hear. */
+const engineNoise = (value?: number) => (value === 0 ? 1e-6 : value);
+
 export function TtsMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
     public tts: OfflineTtsInstance | null = null;
@@ -153,6 +156,9 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
             ruleFsts: ruleFsts.join(','),
             ruleFars: ruleFars.join(','),
             maxNumSentences,
+            noiseScale: engineNoise(config.noiseScale),
+            noiseScaleW: engineNoise(config.noiseScaleW),
+            lengthScale: config.lengthScale,
           });
         } finally {
           for (const path of [...ruleFsts, ...ruleFars]) freeModelFiles(path);
@@ -195,6 +201,7 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
           silenceScale: this.ttsSilenceScale,
         });
         const samples = new Float32Array(audio.samples);
+        if (samples.length === 0) throw new Error('The engine generated no audio');
         const result: TtsGenerateResult = { success: true };
 
         if (config.playAudio) {

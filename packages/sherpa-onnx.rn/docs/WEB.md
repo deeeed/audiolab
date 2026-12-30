@@ -194,7 +194,7 @@ All model IDs are defined in `src/hooks/useModelConfig.ts` (`MODEL_CONFIGS`). He
 | Feature | Default | Alternatives |
 |---------|---------|-------------|
 | VAD | `silero-vad-v5` | — |
-| ASR | `streaming-zipformer-en-general` | `streaming-zipformer-en-20m-mobile`, `streaming-zipformer-bilingual-zh-en`, `streaming-zipformer-multilingual`, `whisper-tiny-en`, `qwen3-asr-0.6B-int8-2026-03-25`, specialized upstream backends |
+| ASR | `streaming-zipformer-en-general` | `streaming-zipformer-bilingual-zh-en`, `streaming-zipformer-multilingual`, `whisper-tiny-en`, `qwen3-asr-0.6B-int8-2026-03-25`, specialized upstream backends |
 | TTS | `vits-icefall-en-low` | `vits-piper-en-medium`, `vits-piper-en-libritts_r-medium`, `kokoro-en`, `kokoro-multi-lang-v1_1`, `matcha-icefall-en` |
 | KWS | `kws-zipformer-gigaspeech` | `kws-zipformer-wenetspeech` |
 | Diarization | `pyannote-segmentation-3-0` | — |

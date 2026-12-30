@@ -150,7 +150,7 @@ Qwen3 uses a `tokenizer/` directory instead of `tokens.txt`. By default the web 
 | `streaming` | `true` for online/streaming, `false` or omit for offline |
 | `modelBaseUrl` | Remote URL where model files are served |
 | `modelFiles` | Custom file names (overrides defaults like `encoder.onnx`) |
-| `decodingMethod` | `'greedy_search'` (default) or `'beam_search'` |
+| `decodingMethod` | `'greedy_search'` (default) or `'beam_search'` (transducer models only) |
 | `language` | Language hint for multilingual offline backends such as Whisper and SenseVoice |
 | `qwen3` | Qwen3 generation options and web tokenizer file list |
 | `onProgress` | Callback for download progress (web only) |
@@ -181,7 +181,8 @@ These process complete audio in one pass via `recognizeFromSamples()` / `recogni
 | `dolphin` | model.onnx, tokens.txt |
 | `qwen3` | conv_frontend.onnx, encoder.int8.onnx, decoder.int8.onnx, tokenizer/ |
 | Specialized upstream backends | Check the upstream model layout; some large variants require sidecar data files |
-| `nemo_ctc` / `nemo_transducer` | model.onnx, tokens.txt |
+| `nemo_ctc` | model.onnx, tokens.txt |
+| `nemo_transducer` (Parakeet TDT) | encoder.onnx, decoder.onnx, joiner.onnx, tokens.txt |
 | `tdnn` / `telespeech_ctc` / `wenet_ctc` / `zipformer2_ctc` | model.onnx, tokens.txt |
 | `transducer` variants (with `streaming: false`) | encoder.onnx, decoder.onnx, joiner.onnx, tokens.txt |
 
