@@ -72,6 +72,9 @@ const REFERENCE_VOICE: DependencyMetadata = {
   description: 'Recording whose voice Pocket copies (10 s)',
 };
 
+/** Models that earlier versions offered. Their files are deleted at startup. */
+export const RETIRED_MODEL_IDS = ['streaming-zipformer-en-20m-mobile'];
+
 export const AVAILABLE_MODELS: ModelMetadata[] = [
   // ASR Models
   {
