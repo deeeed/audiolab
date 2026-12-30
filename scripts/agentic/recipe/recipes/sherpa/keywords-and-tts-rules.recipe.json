@@ -66,7 +66,7 @@
       "kws-small-wait": {
         "action": "audiolab.query",
         "intent": "Wait for the end of the file.",
-        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='kwsFull'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};}return JSON.stringify(r);})()",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();return JSON.stringify(r&&r.op==='kwsFull'&&r.status==='success'?Object.assign({},r,{found:r.result.detectedKeywords.join(', ')}):r);})()",
         "assert": {
           "all": [
             {
@@ -95,12 +95,9 @@
         "action": "assert_output",
         "source": "kws-small-wait",
         "assert": {
-          "path": "$.result.detectedKeywords",
+          "path": "$.found",
           "operator": "eq",
-          "value": [
-            "LOVELY CHILD",
-            "FOREVER"
-          ]
+          "value": "LOVELY CHILD, FOREVER"
         },
         "proves": [
           "keywords"
@@ -122,7 +119,7 @@
       "kws-large-wait": {
         "action": "audiolab.query",
         "intent": "Wait for the end of the file.",
-        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='kwsFull'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};}return JSON.stringify(r);})()",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();return JSON.stringify(r&&r.op==='kwsFull'&&r.status==='success'?Object.assign({},r,{found:r.result.detectedKeywords.join(', ')}):r);})()",
         "assert": {
           "all": [
             {
@@ -165,12 +162,9 @@
         "action": "assert_output",
         "source": "kws-large-wait",
         "assert": {
-          "path": "$.result.detectedKeywords",
+          "path": "$.found",
           "operator": "eq",
-          "value": [
-            "LOVELY CHILD",
-            "FOREVER"
-          ]
+          "value": "LOVELY CHILD, FOREVER"
         },
         "proves": [
           "keywords"
