@@ -8,6 +8,8 @@ PATCHES=(
   "patches/OrtAndroidOverrides.patch"
   "patches/StreamingWordTimes.patch"
   "patches/StreamingTokenLimit.patch"
+  "patches/VadRestart.patch"
+  "patches/VadSegmentFade.patch"
 )
 
 if [ ! -d "$UPSTREAM_DIR/.git" ]; then
