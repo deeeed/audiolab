@@ -4,9 +4,13 @@ title: Introduction
 sidebar_label: Introduction
 ---
 
+import FarmslotBanner from '@site/src/components/FarmslotBanner';
+
 # @siteed/audio-studio
 
 `@siteed/audio-studio` is a cross-platform audio recording, analysis, and processing library for React Native and Expo. It works on iOS, Android, and web.
+
+<FarmslotBanner />
 
 ## Overview
 

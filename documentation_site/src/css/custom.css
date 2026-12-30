@@ -45,3 +45,13 @@
 [data-theme='dark'] .der-bar {
   background: #338ced;
 }
+
+.navbar-farmslot img {
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+
+/* Docusaurus appends an external-link icon that crowds the logo. */
+.navbar-farmslot > svg {
+  display: none;
+}

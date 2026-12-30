@@ -1,0 +1,17 @@
+.banner {
+  align-items: center;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+  display: flex;
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+}
+
+.banner img {
+  flex: none;
+}
+
+.banner p {
+  margin: 0;
+}

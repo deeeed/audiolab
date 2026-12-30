@@ -5,6 +5,13 @@
 
 Audio processing monorepo for React Native and Expo — recording, analysis, visualization, and on-device speech processing across iOS, Android, and web.
 
+<table>
+  <tr>
+    <td><a href="https://farmslot.io"><img src="documentation_site/static/img/farmslot-logo.svg" alt="Farmslot" width="48" height="48" /></a></td>
+    <td><strong><a href="https://farmslot.io">Built &amp; validated with Farmslot</a></strong><br />AudioLab is the open source reference project for <a href="https://github.com/deeeed/farmslot">Farmslot</a>, which runs coding agents on your own machines and checks their work in the real app.</td>
+  </tr>
+</table>
+
 **Give it a GitHub star, if you found this repo useful.**
 [![GitHub stars](https://img.shields.io/github/stars/deeeed/audiolab.svg?style=social&label=Star&maxAge=2592000)](https://github.com/deeeed/audiolab)
 
