@@ -105,8 +105,7 @@ export function SttComparison({ summaries }: { summaries: EngineSummary[] }) {
                                 <Text style={styles.body}>{row.device}</Text>
                                 <Text style={styles.small}>{figures(row, engine)}</Text>
                                 <Text style={styles.small}>
-                                    {/^\d/.test(row.package_version) ? `${engine.package} ${row.package_version}` : row.package_version}, {row.runtime},
-                                    CPU
+                                    {[...new Set([/^\d/.test(row.package_version) ? `${engine.package} ${row.package_version}` : row.package_version, row.runtime, 'CPU'])].join(', ')}
                                 </Text>
                             </View>
                         ))}
