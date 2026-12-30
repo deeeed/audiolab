@@ -2,6 +2,8 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
+const baseUrl = '/audiolab/docs';
+
 const config: Config = {
   title: 'Expo Audio Studio',
   tagline: 'Comprehensive audio studio library for React Native and Expo with recording, analysis, visualization, and streaming capabilities across iOS, Android, and web platforms.',
@@ -11,7 +13,7 @@ const config: Config = {
   url: 'https://deeeed.github.io/',
   // Set the /<baseUrl>/ pathname under which your site is served
   // For GitHub pages deployment, it is often '/<projectName>/'
-  baseUrl: '/audiolab/docs',
+  baseUrl,
 
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
@@ -63,11 +65,32 @@ const config: Config = {
           label: 'Docs',
         },
         {
+          href: 'https://farmslot.io',
+          html: `<img src="${baseUrl}/img/farmslot-logo.svg" alt="" width="20" height="20" />Built with Farmslot`,
+          className: 'navbar-farmslot',
+          position: 'right',
+        },
+        {
           href: 'https://github.com/deeeed/audiolab',
           label: 'GitHub',
           position: 'right',
         },
       ],
+    },
+    footer: {
+      logo: {
+        alt: 'Farmslot',
+        src: 'img/farmslot-logo.svg',
+        href: 'https://farmslot.io',
+        width: 40,
+        height: 40,
+      },
+      links: [
+        {label: 'Built & validated with Farmslot', href: 'https://farmslot.io'},
+        {label: 'Farmslot on GitHub', href: 'https://github.com/deeeed/farmslot'},
+        {label: 'AudioLab on GitHub', href: 'https://github.com/deeeed/audiolab'},
+      ],
+      copyright: "AudioLab is Farmslot's open source reference project. MIT License.",
     },
     prism: {
       theme: prismThemes.github,

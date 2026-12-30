@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Farmslot logo">
+  <defs>
+    <clipPath id="fs-production-squircle"><rect x="32" y="32" width="960" height="960" rx="216"/></clipPath>
+    <linearGradient id="fs-production-bg" x1="0.1" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#1E202C"/>
+      <stop offset="52%" stop-color="#11121A"/>
+      <stop offset="100%" stop-color="#07080C"/>
+    </linearGradient>
+    <radialGradient id="fs-production-top-light" cx="44%" cy="0%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.11"/>
+      <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0.01"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fs-production-accent-glow" cx="62%" cy="54%" r="44%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.38"/>
+      <stop offset="60%" stop-color="#6366F1" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    
+    <linearGradient id="fs-production-metal" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="32%" stop-color="#E2E8F0"/>
+      <stop offset="76%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+    <linearGradient id="fs-production-cartridge" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="55%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="fs-production-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="fs-production-led" cx="38%" cy="34%" r="66%">
+      <stop offset="0%" stop-color="#EAFFF5"/>
+      <stop offset="48%" stop-color="#00FF94"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </radialGradient>
+    <filter id="fs-production-shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+    <filter id="fs-production-cart-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="22" flood-color="#6366F1" flood-opacity="0.68"/>
+    </filter>
+    <filter id="fs-production-led-glow" x="-90%" y="-90%" width="280%" height="280%">
+      <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#00FF94" flood-opacity="0.95"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#fs-production-squircle)">
+    <rect width="1024" height="1024" fill="url(#fs-production-bg)"/>
+    <rect width="1024" height="1024" fill="url(#fs-production-top-light)"/>
+    <rect width="1024" height="1024" fill="url(#fs-production-accent-glow)"/>
+    
+  <g filter="url(#fs-production-shadow)">
+    <path d="M 248 256
+             C 248 214, 282 180, 324 180
+             L 724 180
+             C 766 180, 800 214, 800 256
+             L 800 284
+             C 800 326, 766 360, 724 360
+             L 462 360
+             C 442 360, 428 374, 428 394
+             L 428 768
+             C 428 810, 394 844, 352 844
+             L 324 844
+             C 282 844, 248 810, 248 768
+             Z"
+          fill="url(#fs-production-metal)"/>
+    <path d="M 250 256
+             C 250 215, 283 182, 324 182
+             L 724 182
+             C 765 182, 798 215, 798 256
+             L 798 284
+             C 798 325, 765 358, 724 358
+             L 462 358
+             C 441 358, 426 373, 426 394
+             L 426 768
+             C 426 809, 393 842, 352 842
+             L 324 842
+             C 283 842, 250 809, 250 768
+             Z"
+          fill="none" stroke="url(#fs-production-sheen)" stroke-width="3.5"/>
+  </g>
+  <rect x="478" y="424" width="322" height="176" rx="88" fill="#05060A" fill-opacity="0.90" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="2.5"/>
+  <g filter="url(#fs-production-cart-glow)">
+    <rect x="498" y="444" width="282" height="136" rx="68" fill="url(#fs-production-cartridge)"/>
+    <rect x="500" y="446" width="278" height="132" rx="66" fill="none" stroke="url(#fs-production-sheen)" stroke-width="3.5"/>
+    <rect x="546" y="490" width="14" height="44" rx="7" fill="#FFFFFF" fill-opacity="0.34"/>
+    <rect x="574" y="490" width="14" height="44" rx="7" fill="#FFFFFF" fill-opacity="0.34"/>
+    <rect x="602" y="490" width="14" height="44" rx="7" fill="#FFFFFF" fill-opacity="0.34"/>
+  </g>
+  <g filter="url(#fs-production-led-glow)">
+    <circle cx="708" cy="512" r="28" fill="url(#fs-production-led)"/>
+  </g>
+  <rect x="492" y="692" width="212" height="74" rx="37" fill="#07080D" fill-opacity="0.68" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="3"/>
+  <circle cx="534" cy="729" r="12" fill="#FFFFFF" fill-opacity="0.24"/>
+  </g>
+  <rect x="33.5" y="33.5" width="957" height="957" rx="214.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="3"/>
+</svg>
