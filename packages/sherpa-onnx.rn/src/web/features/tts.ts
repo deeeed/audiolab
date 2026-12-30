@@ -1,4 +1,5 @@
 import { loadCombinedWasm } from '../wasmLoader';
+import { checkRuleFile } from '../ruleFile';
 import { samplesToWav, playAudioSamples, stopAudioPlayback } from '../audioUtils';
 import type { OfflineTtsInstance } from '../wasmTypes';
 import type {
@@ -6,14 +7,73 @@ import type {
   TtsGenerateResult,
   TtsInitResult,
   AnyTtsModelConfig,
+  TtsModelConfig,
 } from '../../types/interfaces';
 import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
+
+type RuleKey = 'ruleFstsFile' | 'ruleFarsFile';
+
+/** Downloads the rule files the config names. A damaged one would stop the whole WASM module. */
+async function fetchRules(config: TtsModelConfig, key: RuleKey, base: string): Promise<Uint8Array[]> {
+  const names = (config[key] ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+  const { Cache, fetchWithProgress } = window.SherpaOnnx;
+  const files: Uint8Array[] = [];
+  for (const name of names) {
+    const url = `${base}/${name}`;
+    const cached = await Cache?.get(url);
+    let data = cached;
+    if (!data) {
+      try {
+        data = await fetchWithProgress(url);
+      } catch (error) {
+        throw new Error(`Failed to load TTS model files: ${url} (${(error as Error).message})`);
+      }
+    }
+    try {
+      checkRuleFile(data, key === 'ruleFarsFile');
+    } catch (error) {
+      throw new Error(`${key} '${name}' ${(error as Error).message}`);
+    }
+    // Only after the check, or a damaged download would come back on every load.
+    if (!cached) void Cache?.put(url, data);
+    files.push(data);
+  }
+  return files;
+}
+
+/** Writes the rule files next to the model and returns their paths as the engine wants them. */
+function writeRules(files: Uint8Array[], modelDir: string, key: RuleKey): string {
+  return files
+    .map((data, index) => {
+      const path = `${modelDir}/${key}-${index}`;
+      window.Module.FS.writeFile(path, data);
+      return path;
+    })
+    .join(',');
+}
+
+/** Sentences per engine run, -1 for all. The engine crashes on a very large number. */
+function checkedMaxNumSentences(value: number = 1): number {
+  if (value !== -1 && !(Number.isInteger(value) && value >= 1 && value <= 10000)) {
+    throw new Error('maxNumSentences must be -1 or a whole number from 1 to 10000');
+  }
+  return value;
+}
+
+/** How much of each pause is kept, in the range the engine accepts. */
+function checkedSilenceScale(value: number = 0.2): number {
+  if (!(typeof value === 'number' && value >= 0.01 && value <= 10)) {
+    throw new Error('silenceScale must be from 0.01 to 10');
+  }
+  return value;
+}
 
 export function TtsMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
     public tts: OfflineTtsInstance | null = null;
     public ttsSampleRate = 0;
     public ttsNumSpeakers = 0;
+    public ttsSilenceScale = 0.2;
 
     async initTts(config: AnyTtsModelConfig): Promise<TtsInitResult> {
       try {
@@ -24,6 +84,9 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
             `Web TTS supports VITS models only, not ${config.ttsModelType}`
           );
         }
+
+        const maxNumSentences = checkedMaxNumSentences(config.maxNumSentences);
+        const silenceScale = checkedSilenceScale(config.silenceScale);
 
         await loadCombinedWasm();
 
@@ -44,6 +107,11 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
         const lexicon = config.lexiconFile
           ? `${fetchBase}/${config.lexiconFile}`
           : undefined;
+
+        const { fsts, fars } = await withDownloadProgress(config.onProgress, async () => ({
+          fsts: await fetchRules(config, 'ruleFstsFile', fetchBase),
+          fars: await fetchRules(config, 'ruleFarsFile', fetchBase),
+        }));
 
         let loadedModel;
         try {
@@ -81,7 +149,11 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
         this.tts = window.SherpaOnnx.TTS.createOfflineTts(loadedModel, {
           numThreads,
           debug,
+          ruleFsts: writeRules(fsts, loadedModel.modelDir, 'ruleFstsFile'),
+          ruleFars: writeRules(fars, loadedModel.modelDir, 'ruleFarsFile'),
+          maxNumSentences,
         });
+        this.ttsSilenceScale = silenceScale;
         this.ttsSampleRate = this.tts.sampleRate;
         this.ttsNumSpeakers = this.tts.numSpeakers;
 
@@ -116,6 +188,7 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
           sid: config.speakerId,
           speed: config.speakingRate,
           phonemeCodepoints: config.phonemeCodepoints,
+          silenceScale: this.ttsSilenceScale,
         });
         const samples = new Float32Array(audio.samples);
         const result: TtsGenerateResult = { success: true };

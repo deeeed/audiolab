@@ -211,9 +211,9 @@
         
         config = {
           offlineTtsModelConfig: offlineTtsModelConfig,
-          ruleFsts: '',
-          ruleFars: '',
-          maxNumSentences: 1,
+          ruleFsts: options.ruleFsts || '',
+          ruleFars: options.ruleFars || '',
+          maxNumSentences: options.maxNumSentences || 1,
           silenceScale: options.silenceScale || 1.0
         };
       } else if (loadedModel.type === 'matcha') {
@@ -845,8 +845,8 @@
   
   /**
    * Allocate a SherpaOnnxGenerationConfig (15 4-byte fields in v2.0.1).
-   * Only sid, speed and phoneme_codepoints are set; silence_scale and num_steps
-   * get the C defaults and the reference-audio/extra/tokens fields stay zero.
+   * Only silence_scale, sid, speed and phoneme_codepoints are set; num_steps
+   * gets the C default and the reference-audio/extra/tokens fields stay zero.
    * Ported from upstream sherpa-onnx v2.0.1 wasm/tts/sherpa-onnx-tts.js.
    */
   function initSherpaOnnxGenerationConfig(config, Module) {
@@ -854,7 +854,7 @@
     const ptr = Module._malloc(len);
     Module.HEAPU8.fill(0, ptr, ptr + len);
 
-    Module.setValue(ptr + 0 * 4, 0.2, 'float'); // silence_scale
+    Module.setValue(ptr + 0 * 4, config.silenceScale || 0.2, 'float'); // silence_scale
     Module.setValue(ptr + 1 * 4, config.speed || 1.0, 'float');
     Module.setValue(ptr + 2 * 4, config.sid || 0, 'i32');
     Module.setValue(ptr + 7 * 4, 5, 'i32'); // num_steps
@@ -919,7 +919,7 @@
     
     /**
      * Generate speech from text
-     * @param {Object} config - Generation config: {text, sid, speed, phonemeCodepoints}
+     * @param {Object} config - Generation config: {text, sid, speed, phonemeCodepoints, silenceScale}
      * @returns {Object} - Object containing audio samples and sample rate
      */
     this.generate = function(config) {

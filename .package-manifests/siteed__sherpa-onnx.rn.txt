@@ -215,7 +215,9 @@ lib/commonjs/web/features/tts.js
 lib/commonjs/web/features/tts.js.map
 lib/commonjs/web/features/vad.js
 lib/commonjs/web/features/vad.js.map
+lib/commonjs/web/ruleFile.js
 lib/commonjs/web/wasmLoader.js
+lib/commonjs/web/ruleFile.js.map
 lib/commonjs/web/wasmLoader.js.map
 lib/commonjs/web/wasmTypes.js
 lib/commonjs/web/wasmTypes.js.map
@@ -299,7 +301,9 @@ lib/module/web/features/tts.js
 lib/module/web/features/tts.js.map
 lib/module/web/features/vad.js
 lib/module/web/features/vad.js.map
+lib/module/web/ruleFile.js
 lib/module/web/wasmLoader.js
+lib/module/web/ruleFile.js.map
 lib/module/web/wasmLoader.js.map
 lib/module/web/wasmTypes.js
 lib/module/web/wasmTypes.js.map
@@ -382,7 +386,9 @@ lib/typescript/commonjs/web/features/tts.d.ts
 lib/typescript/commonjs/web/features/tts.d.ts.map
 lib/typescript/commonjs/web/features/vad.d.ts
 lib/typescript/commonjs/web/features/vad.d.ts.map
+lib/typescript/commonjs/web/ruleFile.d.ts
 lib/typescript/commonjs/web/wasmLoader.d.ts
+lib/typescript/commonjs/web/ruleFile.d.ts.map
 lib/typescript/commonjs/web/wasmLoader.d.ts.map
 lib/typescript/commonjs/web/wasmTypes.d.ts
 lib/typescript/commonjs/web/wasmTypes.d.ts.map
@@ -465,7 +471,9 @@ lib/typescript/module/web/features/tts.d.ts
 lib/typescript/module/web/features/tts.d.ts.map
 lib/typescript/module/web/features/vad.d.ts
 lib/typescript/module/web/features/vad.d.ts.map
+lib/typescript/module/web/ruleFile.d.ts
 lib/typescript/module/web/wasmLoader.d.ts
+lib/typescript/module/web/ruleFile.d.ts.map
 lib/typescript/module/web/wasmLoader.d.ts.map
 lib/typescript/module/web/wasmTypes.d.ts
 lib/typescript/module/web/wasmTypes.d.ts.map
@@ -516,6 +524,7 @@ src/web/features/punctuation.ts
 src/web/features/speakerId.ts
 src/web/features/tts.ts
 src/web/features/vad.ts
+src/web/ruleFile.ts
 src/web/wasmLoader.ts
 src/web/wasmTypes.ts
 src/web/workers/WasmWorkerManager.ts
