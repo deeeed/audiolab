@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS: the app links again after `node_modules` is reinstalled while `Pods/` is kept. `pod install` dropped `-l"moonshine_core"` in that case, and the build failed with undefined `_moonshine_*` symbols. The build phase that restores the xcframework now also finds node through `.xcode.env` when Xcode does not have it on its `PATH`.
+
 ## [0.5.1] - 2026-12-24
 
 ### Fixed

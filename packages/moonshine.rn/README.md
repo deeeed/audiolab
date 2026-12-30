@@ -376,10 +376,10 @@ xcframework dynamically.
 By default, the script downloads
 `Moonshine.xcframework.zip` from the package release artifact URL for the
 current npm version, using the `@siteed/moonshine.rn@<version>` GitHub release
-tag. The archive is about `31 MiB` and expands to about `88 MiB`. The prepared
-`prebuilt/ios` directory is about `147 MiB` after the simulator slice is
-copied into `prebuilt/ios/current`, so CI and developer machines need network
-access the first time each version is prepared.
+tag. The archive is about `31 MiB` and expands to about `88 MiB`, so CI and
+developer machines need network access the first time each version is prepared.
+If `node_modules` is reinstalled while `Pods/` is kept, the next Xcode build
+prepares the xcframework again.
 
 The published package pins the expected SHA-256 checksum in `package.json` and
 the install script verifies it by default. To use an internal mirror or a
