@@ -1,0 +1,208 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice: damaged rule files",
+  "description": "Android and iOS. Rule files that are damaged in different ways must return an error and leave the app running. Whole files must still work.",
+  "proofTargets": [
+    {
+      "id": "damaged",
+      "claim": "Damaged rule files return an error that names them, whole ones work, and the app keeps running.",
+      "proofMode": "state"
+    },
+    {
+      "id": "only-planned",
+      "claim": "The app logs the planned errors and no others.",
+      "proofMode": "state"
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "phone"
+      },
+      "phone": {
+        "action": "audiolab.query",
+        "intent": "The changed code runs only on iOS and Android.",
+        "expression": "JSON.stringify({native:navigator.product==='ReactNative'})",
+        "assert": {
+          "operator": "eq",
+          "field": "native",
+          "value": true
+        },
+        "next": "download-vits"
+      },
+      "download-vits": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "vits-icefall-en-low"
+        },
+        "intent": "Make sure vits-icefall-en-low is on the device.",
+        "next": "build"
+      },
+      "build": {
+        "action": "audiolab.query",
+        "intent": "Build 23 rule files: 6 that are whole, 17 that are damaged in different ways.",
+        "expression": "(function(){var b;function num(v,size){for(var i=0;i<size;i++){b.push(((v%256)+256)%256);v=Math.floor(v/256);}}function text(s){num(s.length,4);for(var i=0;i<s.length;i++)b.push(s.charCodeAt(i));}function rule(o){var kind=o.kind||'vector';num(2125659606,4);text(kind);text(o.arc||'standard');num(o.version||2,4);num(o.names?1:0,4);num(3,8);num(o.start||0,8);num(o.states===undefined?2:o.states,8);num(254,8);if(o.names){num(2125658996,4);text('names');num(1,8);num(1,8);num(o.names,4);b.push(97);num(0,8);}function arcs(s){for(var c=1;c<128;c++){num(c,4);num(s?0:c,4);num(0,4);num(c===127&&o.to!==undefined?o.to:s||c===46?1:0,4);}}if(kind==='const'){for(var s=0;s<2;s++){num(0,4);num(s*127+(s?o.shift||0:0),4);num(127,4);num(0,4);num(0,4);}arcs(0);arcs(1);}else for(var t=0;t<2;t++){num(0,4);num(127,8);arcs(t);}}function one(o){b=[];rule(o);return b;}function table(o){b=[];num(2125656924,4);num(1,4);var at=[];for(var i=0;i<2;i++){at.push(b.length);text('rule');rule(i?o:{});}num(2,8);num(8,8);num(o.repeat?8:at[1],8);num(2,8);return b;}function list(o){b=[];num(5656924,4);num(1,4);text('rule');rule(o);if(o.gap)num(0,4);text('rule');rule({});num(0,4);return b;}var bad='is cut off or damaged';globalThis.__damagedJobs=[['whole',one({}),0],['open-ended',one({states:-1}),0],['named',one({names:1}),0],['constant',one({kind:'const'}),0],['negative-states',one({states:-2}),bad],['many-states',one({states:1e15}),bad],['missing-start',one({start:2}),bad],['missing-target',one({to:2}),bad],['negative-target',one({to:-1}),bad],['old-version',one({version:1}),bad],['long-name',one({names:1e9}),bad],['constant-range',one({kind:'const',shift:1}),bad],['long-type',one({kind:Array(3000).join('v')}),bad],['log-arcs',one({arc:'log'}),\"has rules of type 'vector' with 'log' arcs, expected vector or const with standard arcs\"],['web-page','<html>Not found</html>'.split('').map(function(x){return x.charCodeAt(0);}),'is not a rule file the engine can read'],['empty',[],'is not a rule file the engine can read'],['table',table({}),0,1],['list',list({}),0,1],['table-position',table({repeat:1}),bad,1],['table-open-ended',table({states:-1}),bad,1],['table-target',table({to:2}),bad,1],['list-open-ended',list({states:-1}),bad,1],['list-gap',list({gap:1}),bad,1]].map(function(j){return {name:j[0],data:btoa(String.fromCharCode.apply(null,j[1])),problem:j[2],key:j[3]?'ruleFarsFile':'ruleFstsFile'};});return JSON.stringify({jobs:globalThis.__damagedJobs.length});})()",
+        "assert": {
+          "operator": "eq",
+          "field": "jobs",
+          "value": 23
+        },
+        "next": "start"
+      },
+      "start": {
+        "action": "audiolab.query",
+        "intent": "Load them one after the other. The rule drops everything after the first full stop.",
+        "expression": "(function(){var A=globalThis.__AGENTIC__,jobs=globalThis.__damagedJobs,i=0;var out=globalThis.__damaged={done:0,wrong:[],seconds:{}};function speak(file,next){A.testTTSModel('vits-icefall-en-low','One two three. Four five six seven eight nine ten.',file);var t=setInterval(function(){var r=A.getLastResult();if(r.status==='pending')return;clearInterval(t);next(r);},200);}speak({},function(r){if(r.status!=='success'){out.wrong.push('no rule file: '+r.error);out.finished=true;return;}var full=out.seconds.none=r.result.audio.durationSec;(function next(){if(i===jobs.length){out.finished=true;return;}var j=jobs[i++],to=j.name+'.rule',config={};config[j.key]=to;speak({writeFile:{to:to,base64:j.data},config:config},function(r){var ok;if(j.problem)ok=r.status==='error'&&r.error.slice(-(j.key+\" '\"+to+\"' \"+j.problem).length)===j.key+\" '\"+to+\"' \"+j.problem;else{ok=r.status==='success'&&r.result.audio.durationSec<full*0.7;if(r.status==='success')out.seconds[j.name]=r.result.audio.durationSec;}if(!ok)out.wrong.push(j.name+': '+(r.error||r.status));out.done++;next();});})();});return JSON.stringify({status:'pending'});})()",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wait"
+      },
+      "wait": {
+        "action": "audiolab.query",
+        "intent": "Wait until all are loaded.",
+        "expression": "JSON.stringify(globalThis.__damaged)",
+        "assert": {
+          "operator": "eq",
+          "field": "finished",
+          "value": true
+        },
+        "next": "wrong",
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000
+      },
+      "wrong": {
+        "action": "audiolab.query",
+        "intent": "Each damaged file gave its error, and each whole file changed the speech.",
+        "expression": "JSON.stringify({done:globalThis.__damaged.done,wrong:globalThis.__damaged.wrong.join(' | ')||'none',seconds:globalThis.__damaged.seconds})",
+        "assert": {
+          "operator": "eq",
+          "field": "done",
+          "value": 23
+        },
+        "next": "wrong-check"
+      },
+      "wrong-check": {
+        "action": "assert_output",
+        "source": "wrong",
+        "assert": {
+          "path": "$.wrong",
+          "operator": "eq",
+          "value": "none"
+        },
+        "proves": [
+          "damaged"
+        ],
+        "intent": "No file gave another result.",
+        "next": "after-start"
+      },
+      "after-start": {
+        "action": "audiolab.query",
+        "intent": "The app still speaks after the errors.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "after-wait"
+      },
+      "after-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "after-check"
+      },
+      "after-check": {
+        "action": "assert_output",
+        "source": "after-wait",
+        "assert": {
+          "path": "$.status",
+          "operator": "eq",
+          "value": "success"
+        },
+        "proves": [
+          "damaged"
+        ],
+        "intent": "The app still speaks.",
+        "next": "check-errors"
+      },
+      "check-errors": {
+        "action": "audiolab.query",
+        "intent": "The app has logged one failure per damaged file, word for word, and nothing else since it started.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.checkLoggedErrors(globalThis.__damagedJobs.filter(function(j){return j.problem;}).map(function(j){return 'Failed to initialize TTS: Error: '+(globalThis.__AGENTIC__.getState().platform==='ios'?'':'Failed to initialize TTS: ')+j.key+\" '\"+j.name+\".rule' \"+j.problem;})))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "prove-errors"
+      },
+      "prove-errors": {
+        "action": "assert_output",
+        "source": "check-errors",
+        "assert": {
+          "path": "$.ok",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "only-planned"
+        ],
+        "intent": "No unplanned error was logged.",
+        "next": "dismiss"
+      },
+      "dismiss": {
+        "action": "audiolab.query",
+        "intent": "Close the error banner, now that its messages are checked.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.dismissErrorBanner())",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}

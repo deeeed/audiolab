@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Android and iOS: a live session started after one that was stopped mid-speech no longer opens with an extra line such as "Yeah" or "you". The voice detector kept the previous session's speech scores.
+- Android and iOS: long lines are no longer cut at 10 seconds, often mid-sentence. The default limit (`vadMaxSegmentDurationMs`) is 15 seconds, and lines now end close to it: after 11 to 12 seconds in our phone tests. Before, any limit was cut at two thirds of its value. With `vadThreshold: 0` the limit used to be ignored, and it now ends lines too. Longer lines take more work per live update, so lower the limit if a slow phone falls behind.
 - iOS: the app links again after `node_modules` is reinstalled while `Pods/` is kept. `pod install` dropped `-l"moonshine_core"` in that case, and the build failed with undefined `_moonshine_*` symbols. The build phase that restores the xcframework now also finds node through `.xcode.env` when Xcode does not have it on its `PATH`.
 
 ## [0.5.1] - 2026-12-24

@@ -70,6 +70,7 @@ android/src/main/kotlin/net/siteed/sherpaonnx/handlers/LanguageIdHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/OnnxInferenceHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/PrefillPolicy.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/PunctuationHandler.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/handlers/RuleFile.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/SpeakerIdHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsModelFiles.kt
@@ -82,6 +83,7 @@ android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/WavWriter.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/KittenTextTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/PrefillPolicyTest.kt
+android/src/test/java/net/siteed/sherpaonnx/handlers/RuleFileTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsHandlerWiringTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsModelFilesTest.kt
 android/src/test/java/net/siteed/sherpaonnx/utils/WavWriterTest.kt
@@ -115,6 +117,7 @@ ios/codegen/SherpaOnnxSpec/SherpaOnnxSpec-generated.mm
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpec.h
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpecJSI.h
 ios/handlers/KittenText.swift
+ios/handlers/RuleFile.swift
 ios/handlers/SherpaOnnxASRHandler.swift
 ios/handlers/SherpaOnnxAudioTaggingHandler.swift
 ios/handlers/SherpaOnnxDenoisingHandler.swift
@@ -212,6 +215,8 @@ lib/commonjs/web/features/tts.js
 lib/commonjs/web/features/tts.js.map
 lib/commonjs/web/features/vad.js
 lib/commonjs/web/features/vad.js.map
+lib/commonjs/web/ruleFile.js
+lib/commonjs/web/ruleFile.js.map
 lib/commonjs/web/wasmLoader.js
 lib/commonjs/web/wasmLoader.js.map
 lib/commonjs/web/wasmTypes.js
@@ -296,6 +301,8 @@ lib/module/web/features/tts.js
 lib/module/web/features/tts.js.map
 lib/module/web/features/vad.js
 lib/module/web/features/vad.js.map
+lib/module/web/ruleFile.js
+lib/module/web/ruleFile.js.map
 lib/module/web/wasmLoader.js
 lib/module/web/wasmLoader.js.map
 lib/module/web/wasmTypes.js
@@ -379,6 +386,8 @@ lib/typescript/commonjs/web/features/tts.d.ts
 lib/typescript/commonjs/web/features/tts.d.ts.map
 lib/typescript/commonjs/web/features/vad.d.ts
 lib/typescript/commonjs/web/features/vad.d.ts.map
+lib/typescript/commonjs/web/ruleFile.d.ts
+lib/typescript/commonjs/web/ruleFile.d.ts.map
 lib/typescript/commonjs/web/wasmLoader.d.ts
 lib/typescript/commonjs/web/wasmLoader.d.ts.map
 lib/typescript/commonjs/web/wasmTypes.d.ts
@@ -462,6 +471,8 @@ lib/typescript/module/web/features/tts.d.ts
 lib/typescript/module/web/features/tts.d.ts.map
 lib/typescript/module/web/features/vad.d.ts
 lib/typescript/module/web/features/vad.d.ts.map
+lib/typescript/module/web/ruleFile.d.ts
+lib/typescript/module/web/ruleFile.d.ts.map
 lib/typescript/module/web/wasmLoader.d.ts
 lib/typescript/module/web/wasmLoader.d.ts.map
 lib/typescript/module/web/wasmTypes.d.ts
@@ -513,6 +524,7 @@ src/web/features/punctuation.ts
 src/web/features/speakerId.ts
 src/web/features/tts.ts
 src/web/features/vad.ts
+src/web/ruleFile.ts
 src/web/wasmLoader.ts
 src/web/wasmTypes.ts
 src/web/workers/WasmWorkerManager.ts

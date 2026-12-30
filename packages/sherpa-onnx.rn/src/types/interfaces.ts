@@ -92,7 +92,7 @@ export interface TtsModelConfig {
   /**
    * Rule FSTs that say how to read numbers and dates, comma-separated
    * (e.g. "date-zh.fst,number-zh.fst"). Names are relative to modelDir; absolute
-   * paths work too. iOS and Android.
+   * paths work too. On web they are relative to modelBaseUrl.
    */
   ruleFstsFile?: string;
 
@@ -139,13 +139,14 @@ export interface TtsModelConfig {
   lengthScale?: number;
 
   /**
-   * Maximum number of sentences to process at once
+   * Maximum number of sentences to process at once, from 1 to 10000, or -1 for all. Only VITS and Matcha
+   * models use it.
    * Default: 1
    */
   maxNumSentences?: number;
 
   /**
-   * Silence scale for controlling pause duration
+   * Scales pauses longer than 0.2 seconds, from 0.01 to 10: 1 keeps them as the model speaks them.
    * Default: 0.2
    */
   silenceScale?: number;
@@ -166,6 +167,8 @@ interface TtsModelConfigBase {
   numThreads?: number;
   /** Enable the engine's debug logs. Default: false */
   debug?: boolean;
+  /** Scales pauses longer than 0.2 seconds, from 0.01 to 10: 1 keeps them. Default: 0.2 */
+  silenceScale?: number;
 }
 
 /** Kitten TTS (iOS and Android). */

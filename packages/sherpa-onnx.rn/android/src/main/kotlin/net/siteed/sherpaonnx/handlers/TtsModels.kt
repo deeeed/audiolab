@@ -14,6 +14,20 @@ internal fun checkedNumSteps(value: Double): Int {
     return steps
 }
 
+/** Sentences per engine run, -1 for all. The engine crashes on a very large number. */
+internal fun checkedMaxNumSentences(value: Double): Int {
+    require(value == -1.0 || value in 1.0..10_000.0 && value % 1 == 0.0) {
+        "maxNumSentences must be -1 or a whole number from 1 to 10000"
+    }
+    return value.toInt()
+}
+
+/** The range the engine accepts. */
+internal fun checkedSilenceScale(value: Double): Float {
+    require(value in 0.01..10.0) { "silenceScale must be from 0.01 to 10" }
+    return value.toFloat()
+}
+
 /**
  * Turns the JS config into the engine config. To add a model, write its builder and add it
  * to [build]; [TtsModelFiles] does the file lookup and names whatever is missing.
@@ -25,6 +39,9 @@ internal object TtsModels {
 
     /** Models that copy the voice in referenceAudioFile and cannot speak without it. */
     val NEEDS_REFERENCE_AUDIO = setOf("pocket")
+
+    /** Models that can speak several sentences in one run. Kokoro crashes on -1. */
+    val RUNS_SENTENCES_TOGETHER = setOf("vits", "matcha")
 
     fun build(config: ReadableMap): OfflineTtsModelConfig {
         val modelDir = AssetUtils.cleanFilePath(config.getString("modelDir").orEmpty())
@@ -49,7 +66,7 @@ internal object TtsModels {
         if (config.getString(key).isNullOrBlank()) return ""
         val modelDir = AssetUtils.cleanFilePath(config.getString("modelDir").orEmpty())
         return TtsModelFiles(modelDir) { config.getString(it) ?: DEFAULT_NAMES[it] }
-            .rules(key, if (key == "ruleFarsFile") TtsModelFiles.FAR else setOf(TtsModelFiles.FST))
+            .rules(key, archive = key == "ruleFarsFile")
     }
 
     private fun vits(files: TtsModelFiles) = OfflineTtsModelConfig(
