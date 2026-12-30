@@ -64,7 +64,7 @@ const others = new Map()
 /** CPU seconds used so far: by every program, and by Chrome alone. */
 function cpuSeconds() {
     const all = os.cpus().reduce((sum, { times }) => sum + times.user + times.sys + times.nice, 0) / 1000
-    const rows = execFileSync('ps', ['-Ao', 'pid=,ppid=,time='], { encoding: 'utf8' }).trim().split('\n').map((row) => row.trim().split(/\s+/))
+    const rows = execFileSync('/bin/ps', ['-Ao', 'pid=,ppid=,time='], { encoding: 'utf8' }).trim().split('\n').map((row) => row.trim().split(/\s+/))
     const own = new Set([String(chrome.pid)])
     for (let size = 0; size !== own.size; ) {
         size = own.size
