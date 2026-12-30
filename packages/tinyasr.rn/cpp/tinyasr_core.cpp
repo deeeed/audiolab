@@ -441,8 +441,8 @@ struct JobGuard {
     try {
       end();
     } catch (...) {
-      // Only locking the mutex can fail. Losing the cleanup is better than ending the app,
-      // and this also runs while the error of the work itself is on its way to the caller.
+      // Only locking the mutex can fail. An exception from here would end the app.
+      std::fputs("TinyASR could not clean up after a transcription.\n", stderr);
     }
   }
 };
