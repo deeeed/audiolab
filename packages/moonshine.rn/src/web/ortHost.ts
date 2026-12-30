@@ -289,7 +289,12 @@ let workerFailed = false;
 
 async function getWorker(): Promise<OrtWorker | null> {
   if (workerFailed) return null;
-  if (sharedWorker && (await sharedWorker.catch(() => null))?.stopped) {
+  const previous = sharedWorker;
+  if (
+    (await previous?.catch(() => null))?.stopped &&
+    // Another caller may have started a new worker while this one waited.
+    sharedWorker === previous
+  ) {
     sharedWorker = null;
   }
   sharedWorker ??= OrtWorker.start();

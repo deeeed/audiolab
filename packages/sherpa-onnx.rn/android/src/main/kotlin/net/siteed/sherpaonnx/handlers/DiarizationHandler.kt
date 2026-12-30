@@ -144,6 +144,8 @@ class DiarizationHandler(private val reactContext: ReactApplicationContext) {
                     minDurationOff = minDurationOff,
                 )
 
+                // Free the previous engine before the next one takes its memory
+                releaseResources()
                 sd = OfflineSpeakerDiarization(config = diarizationConfig)
                 modelHasLengthRule = hasLengthRule(File(embeddingModelFile))
 

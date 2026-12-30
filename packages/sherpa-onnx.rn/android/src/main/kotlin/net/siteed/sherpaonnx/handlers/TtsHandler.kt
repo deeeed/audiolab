@@ -90,7 +90,6 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         // generation that owns the flag clears it in its own finally (#440).
     }
     private var audioTrack: AudioTrack? = null
-    private var ttsModelConfig: OfflineTtsModelConfig? = null
     private var needsReferenceAudio = false
     /** Splits long text for a Kitten model. Null when another model is loaded. */
     private var kittenText: KittenText? = null
@@ -144,9 +143,6 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 } else {
                     0.2f
                 }
-                
-                // Save reference to model config for parameter overrides
-                this.ttsModelConfig = ttsModelConfig
                 
                 // Initialize the TTS instance
                 Log.i(TAG, "Creating TTS instance")
@@ -277,43 +273,6 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
             }
         }
         val referenceAudioFile = config.getString("referenceAudioFile")
-        
-        // Extract with validation and proper defaults
-        val lengthScale = if (config.hasKey("lengthScale")) {
-            val value = config.getDouble("lengthScale").toFloat()
-            // Validate range - typical range is 0.5 to 2.0
-            when {
-                value < 0.5f -> 0.5f
-                value > 2.0f -> 2.0f
-                else -> value
-            }
-        } else {
-            1.0f // Default is 1.0 (normal speed)
-        }
-        
-        val noiseScale = if (config.hasKey("noiseScale")) {
-            val value = config.getDouble("noiseScale").toFloat()
-            // Validate range - typical range is 0.4 to 1.0
-            when {
-                value < 0.0f -> 0.667f // Use default if invalid
-                value > 1.0f -> 1.0f
-                else -> value
-            }
-        } else {
-            0.667f // Default for VITS models
-        }
-        
-        val noiseScaleW = if (config.hasKey("noiseScaleW")) {
-            val value = config.getDouble("noiseScaleW").toFloat()
-            // Validate range - typical range is 0.5 to 1.0
-            when {
-                value < 0.0f -> 0.8f // Use default if invalid
-                value > 1.0f -> 1.0f
-                else -> value
-            }
-        } else {
-            0.8f // Default for VITS models
-        }
 
         // Validate text is not empty
         if (text.isBlank() && phonemeCodepoints.isNullOrEmpty()) {
@@ -324,7 +283,6 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         // Log parameters for debugging - explicitly log playAudio value
         Log.d(TAG, "Generating TTS for text: '$text'")
         Log.d(TAG, "Parameters: speakerId=$speakerId, speakingRate=$speakingRate, playAudio=$playAudio")
-        Log.d(TAG, "Style parameters: lengthScale=$lengthScale, noiseScale=$noiseScale, noiseScaleW=$noiseScaleW")
         Log.d(TAG, "Using sample rate: $currentSampleRate Hz")
         
         // Claimed here, not inside the executor: a cancel that arrives while this request is
@@ -357,30 +315,6 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
 
                 isGenerating = true
                 generationConfig.silenceScale = silenceScale
-
-                // Apply parameters to the model config based on model type
-                if (ttsModelConfig != null) {
-                    when {
-                        ttsModelConfig?.vits != null -> {
-                            // Apply params to VITS model
-                            ttsModelConfig?.vits?.lengthScale = lengthScale
-                            ttsModelConfig?.vits?.noiseScale = noiseScale
-                            ttsModelConfig?.vits?.noiseScaleW = noiseScaleW
-                            Log.d(TAG, "Applied parameters to VITS model")
-                        }
-                        ttsModelConfig?.matcha != null -> {
-                            // Apply params to Matcha model
-                            ttsModelConfig?.matcha?.lengthScale = lengthScale
-                            ttsModelConfig?.matcha?.noiseScale = noiseScale
-                            Log.d(TAG, "Applied parameters to Matcha model")
-                        }
-                        ttsModelConfig?.kokoro != null -> {
-                            // Apply params to Kokoro model (only supports lengthScale)
-                            ttsModelConfig?.kokoro?.lengthScale = lengthScale
-                            Log.d(TAG, "Applied parameters to Kokoro model")
-                        }
-                    }
-                }
 
                 // Initialize audio track if needed and playAudio is true
                 if (playAudio) {
@@ -685,8 +619,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     }
 
                     // Use the correct sample rate from the model
-                    val saved = AudioUtils.saveAsWav(audio, currentSampleRate, filePath)
-                    Log.d(TAG, "Audio saved: $saved, file path: $filePath")
+                    saveAudio(audio, filePath)
                     
                     val resultMap = Arguments.createMap()
                     resultMap.putBoolean("success", true)
@@ -732,8 +665,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                     }
 
                     // Use the correct sample rate from the model
-                    val saved = AudioUtils.saveAsWav(audio, currentSampleRate, filePath)
-                    Log.d(TAG, "Audio saved: $saved, file path: $filePath")
+                    saveAudio(audio, filePath)
                     
                     val resultMap = Arguments.createMap()
                     resultMap.putBoolean("success", true)
@@ -751,6 +683,13 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
         }
     }
     
+    private fun saveAudio(audio: FloatArray, filePath: String) {
+        if (AudioUtils.saveAsWav(audio, currentSampleRate, filePath)) return
+        val file = File(filePath)
+        if (file.exists() && !file.delete()) Log.w(TAG, "Could not delete the incomplete file ${file.name}")
+        throw Exception("Could not write $filePath")
+    }
+
     /**
      * Release AudioTrack resources
      */

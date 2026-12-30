@@ -161,6 +161,23 @@ describe('web initTts', () => {
   });
 });
 
+describe('web TTS engine options', () => {
+  it('passes the noise and length scales', async () => {
+    const { TTS } = installSherpa({ model: '/m/model.onnx', tokens: '/m/tokens.txt' });
+    const scales = { noiseScale: 0.3, noiseScaleW: 0.4, lengthScale: 1.5 };
+    await new Tts().initTts(config(scales));
+    expect(TTS.createOfflineTts).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(scales));
+  });
+
+  it('turns the noise off with 0, which the engine reads as not set', async () => {
+    const { TTS } = installSherpa({ model: '/m/model.onnx', tokens: '/m/tokens.txt' });
+    await new Tts().initTts(config({ noiseScale: 0, noiseScaleW: 0 }));
+    const options = jest.mocked(TTS.createOfflineTts).mock.calls[0]![1];
+    expect(options.noiseScale).toBe(1e-6);
+    expect(options.noiseScaleW).toBe(1e-6);
+  });
+});
+
 describe('web generateTts', () => {
   const speak = { text: 'Hello', speakerId: 0, speakingRate: 1, playAudio: true };
 
@@ -171,6 +188,18 @@ describe('web generateTts', () => {
     await tts.initTts(config());
 
     expect(await tts.generateTts(speak)).toEqual({ success: false, error: 'play() was blocked' });
+  });
+
+  it('fails when the engine generated no audio', async () => {
+    const { TTS } = installSherpa({ model: '/m/model.onnx', tokens: '/m/tokens.txt' });
+    TTS.createOfflineTts.mockReturnValue({ generate: () => ({ samples: [], sampleRate: 22050 }) });
+    const tts = new Tts();
+    await tts.initTts(config());
+
+    expect(await tts.generateTts(speak)).toEqual({
+      success: false,
+      error: 'The engine generated no audio',
+    });
   });
 
   it('says when no model is loaded', async () => {

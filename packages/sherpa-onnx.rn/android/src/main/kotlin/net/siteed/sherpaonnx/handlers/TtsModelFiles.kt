@@ -29,6 +29,17 @@ internal class TtsModelFiles(
     /** Path of a file the model cannot run without. */
     fun required(key: String): String = existing(key, requiredName(key))
 
+    /**
+     * Path of a file with 32-bit floats. The engine ends the app when it is cut off. How long it
+     * must be is in the model, so this only finds an empty file and one that ends inside a float.
+     */
+    fun voices(key: String): String {
+        val path = required(key)
+        val size = File(path).length()
+        if (size == 0L || size % 4 != 0L) throw Exception("$key '$path' is cut off or damaged ($size bytes)")
+        return path
+    }
+
     /** Path of a file, or "" when the config has none. A named file that is missing is an error. */
     fun optional(key: String): String = if (has(key)) required(key) else ""
 

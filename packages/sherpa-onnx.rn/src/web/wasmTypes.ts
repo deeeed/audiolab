@@ -233,6 +233,9 @@ export interface SherpaOnnxTtsModule {
       ruleFsts?: string;
       ruleFars?: string;
       maxNumSentences?: number;
+      noiseScale?: number;
+      noiseScaleW?: number;
+      lengthScale?: number;
     }
   ) => OfflineTtsInstance;
 }

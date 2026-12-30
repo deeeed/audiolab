@@ -25,6 +25,7 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
     private val executor = Executors.newSingleThreadExecutor()
     private var spotter: KeywordSpotter? = null
     private var stream: OnlineStream? = null
+    private var streamRate = StreamRate()
     private var totalSamplesAccepted: Long = 0
 
     companion object {
@@ -86,6 +87,8 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
                 if (!File(keywordsFilePath).exists()) {
                     throw Exception("Keywords file not found: $keywordsFilePath")
                 }
+                listOf(encoderPath, decoderPath, joinerPath).filter { it.isNotEmpty() }.forEach(OnnxFile::check)
+                KeywordsFile.check(File(keywordsFilePath), File(tokensPath))
 
                 Log.i(TAG, "Model dir: $modelDir")
                 Log.i(TAG, "Encoder: $encoderPath (exists: ${File(encoderPath).exists()})")
@@ -137,6 +140,7 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
 
                 // Create initial stream
                 stream = spotter!!.createStream()
+                streamRate = StreamRate()
                 totalSamplesAccepted = 0
 
                 Log.i(TAG, "===== KWS INITIALIZATION COMPLETE =====")
@@ -174,6 +178,8 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
                 for (i in 0 until audioBuffer.size()) {
                     samples[i] = audioBuffer.getDouble(i).toFloat()
                 }
+
+                streamRate.error(sampleRate, samples.size)?.let { throw Exception(it) }
 
                 totalSamplesAccepted += samples.size
                 Log.d(TAG, "acceptWaveform: ${samples.size} samples (total: $totalSamplesAccepted)")
@@ -243,6 +249,7 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
                 // A new stream: the old one can hold audio after a keyword that is not decoded yet.
                 val old = stream!!
                 stream = spotter!!.createStream()
+                streamRate = StreamRate()
                 old.release()
 
                 val resultMap = Arguments.createMap()

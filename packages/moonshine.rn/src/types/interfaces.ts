@@ -27,17 +27,28 @@ export interface MoonshineModelOptions {
    */
   diarizationModelDir?: string;
   identifySpeakers?: boolean;
+  /** Native only. Web ignores it. */
   logApiCalls?: boolean;
+  /** Native only. Web ignores it. */
   logOrtRuns?: boolean;
+  /** Native only. Web ignores it. */
   logOutputText?: boolean;
+  /** Native only. Web ignores it. */
   maxTokensPerSecond?: number;
+  /** Native only. Web ignores it. An absolute path or a `file:` URI. */
   saveInputWavPath?: string;
   /** Web only. Moonshine 0.1 removed it, so Android and iOS reject it. */
   speakerIdClusterThreshold?: number;
+  /** Native only. Web ignores it. */
   vadHopSize?: number;
   vadLookBehindSampleCount?: number;
   vadMaxSegmentDurationMs?: number;
+  /**
+   * Native only: speech probability from 0 to 1. Web ignores it and uses a fixed
+   * loudness gate.
+   */
   vadThreshold?: number;
+  /** Native only. Web ignores it. */
   vadWindowDurationMs?: number;
   wordTimestamps?: boolean;
 }
@@ -49,6 +60,7 @@ export interface MoonshineTranscriberOption {
 
 export interface MoonshineLoadConfigBase {
   includeAudioData?: boolean;
+  /** Unused. The model decides the language. */
   language?: string;
   modelArch: MoonshineModelArch | number;
   options?: MoonshineModelOptions;
@@ -56,7 +68,9 @@ export interface MoonshineLoadConfigBase {
   // These avoid stringly-typed transcriberOptions in normal consumers.
   webDecoderUrl?: string;
   webEncoderUrl?: string;
+  // The progress model must have the same size (tiny or base) as `modelArch`.
   webProgressModelBasePath?: string;
+  /** Native only. Web ignores it. */
   transcriberOptions?: MoonshineTranscriberOption[];
   updateIntervalMs?: number;
 }

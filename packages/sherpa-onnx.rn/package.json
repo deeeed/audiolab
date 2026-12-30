@@ -3,7 +3,7 @@
   "version": "3.1.2",
   "sherpaOnnxVersion": "2.0.4",
   "description": "React Native wrapper for sherpa-onnx TTS and STT capabilities",
-  "source": "./src/index.tsx",
+  "source": "./src/index.ts",
   "main": "./lib/commonjs/index.js",
   "module": "./lib/module/index.js",
   "types": "./lib/typescript/module/index.d.ts",

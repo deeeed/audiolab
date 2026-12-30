@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- ASR on iOS and Android: `modelType: 'nemo_transducer'` loads the encoder, decoder and joiner of a NeMo transducer such as Parakeet TDT, as on web. Before, it looked for a single CTC model file, so these models only worked as `'zipformer2'`. For a CTC model, use `'nemo_ctc'`.
+- ASR on iOS: a model file that is missing or damaged returns an error. Before, the app crashed.
+- ASR: `decodingMethod: 'beam_search'` works with transducer models and returns an error with others. Before, the engine ended the app.
+- ASR: a Whisper language that does not exist returns an error, and `'en-US'` counts as `'en'`. Before, the engine ended the app. `cohere_transcribe` returns an error without a language it supports; before, it returned no text.
+- ASR on iOS: `canary`, `telespeech_ctc`, `dolphin`, `wenet_ctc`, `zipformer2_ctc` and `tdnn` models load. On Android: `dolphin`, `wenet_ctc` and `zipformer2_ctc`. On web: `telespeech_ctc`, `wenet_ctc` and `zipformer2_ctc`, which used the wrong settings.
+- ASR on iOS and web: Whisper transcribes audio longer than 30 seconds in windows of 29 seconds, as on Android. Before, the rest was dropped.
+- ASR on iOS: Whisper without a `language` detects it, as on Android and web. Before, it assumed English.
+- ASR on web: a `transducer`, `zipformer` or `zipformer2` model without `streaming` is loaded for offline recognition, as documented and as on iOS and Android. Set `streaming: true` for a streaming model.
+- ASR on Android: a new model replaces an earlier streaming model. Before, the old one stayed active. Transcribing a file no longer ends a live stream, and results have `durationMs`.
+- ASR: a change of sample rate in a live stream that the engine cannot follow returns an error. Before, the engine ended the app.
+- File URIs: `file:/x`, `file://localhost/x` and percent-encoded characters such as `%20` work for models, audio and archives.
+- Audio tagging on Android: `processAndCompute()` with samples returns the events. Before, it returned none, and a second call crashed the app.
+- Audio tagging: a file that cannot be read and empty audio return an error, `release()` on Android reports `released`, Android results have `durationMs`, and `topK` works for a single call. It cannot exceed the `topK` from `initialize()`.
+- Archives on iOS: `extractTarBz2()` returns an error for an archive that is cut off or damaged, or a file that cannot be written. Before, it could hang or report success. On Android, this fixes an archive that ends inside a file header.
+- VAD, keyword spotting and audio tagging on Android: a model file that is empty or cut off returns an error that names it. Before, the app crashed.
+- Keyword spotting: a keyword with a token that is not in the tokens file returns an error that names the line and the token, and so does a score or threshold that is not a number or does not fit in 32 bits. Before, the engine ended the app.
+- Keyword spotting and speaker ID: a change of sample rate that the engine cannot follow returns an error. Before, the engine ended the app.
+- VAD: audio that is not 16000 Hz returns an error. Before, it was read as 16000 Hz, so speech was missed and times were wrong. Resample first if your app passes another rate.
+- VAD: a `windowSize` other than 512, 1024 or 1536 returns an error. Silero v5 only works with 512.
+- Diarization on iOS: a WAV file at another rate than the model's is resampled. Before, its times and speakers were wrong.
+- Speaker ID: an embedding with the wrong number of values returns an error. Before, `identifySpeaker()` and `verifySpeaker()` crashed the app on Android, and the engine read past its end on iOS and web.
+- Speaker ID on iOS: `sampleRate` now reaches the engine.
+- TTS: `noiseScale`, `noiseScaleW` and `lengthScale` in `initialize()` now work on Android and web, so an app that already sets them will sound different.
+- TTS on iOS and web: `noiseScale: 0` and `noiseScaleW: 0` turn the noise off, as on Android. Before, the engine used its defaults.
+- TTS: `lengthScale` in `generateSpeech()` now changes the speed. `noiseScale` and `noiseScaleW` only work in `initialize()`.
+- TTS: Kokoro uses `lang` on iOS, and a voices file that is empty or ends inside a number returns an error for Kokoro and Kitten.
+- TTS and denoising: a file that cannot be saved returns an error. Before, the result had a path to a missing file.
+- Speaker ID, audio tagging and diarization on Android: a second init frees the old engine first.
+- Web: a second init loads the new keywords and frees the old engine. Before, the first keywords stayed active.
+- Web: a model file that did not load is named in the error for audio tagging, language ID, punctuation and diarization.
+- Web: WAV files with extra data after the audio no longer end in noise, a failed download names its URL and status, and playback frees its audio context and can always be stopped.
+- Web: VAD segments have `start` and `duration`, speaker ID counts the samples of each call and keeps short audio, TTS without audio returns an error, and punctuation uses the file names in its config.
+
 ## [3.1.2] - 2026-12-30
 
 ### Fixed

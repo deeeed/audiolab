@@ -212,3 +212,8 @@ describe('iOS SherpaOnnx bridge dispatch contract', () => {
     }
   });
 });
+
+it('passes the sample rate of speaker ID to its handler', () => {
+  const init = source.slice(source.indexOf('RCT_EXPORT_METHOD(initSpeakerId:'));
+  expect(init.slice(0, init.indexOf('dispatch_async'))).toContain('forKey:@"sampleRate"');
+});

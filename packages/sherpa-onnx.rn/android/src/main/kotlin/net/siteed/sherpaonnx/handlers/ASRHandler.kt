@@ -32,6 +32,9 @@ import com.k2fsa.sherpa.onnx.OfflineFireRedAsrModelConfig
 import com.k2fsa.sherpa.onnx.OfflineCanaryModelConfig
 import com.k2fsa.sherpa.onnx.OfflineQwen3AsrModelConfig
 import com.k2fsa.sherpa.onnx.OfflineCohereTranscribeModelConfig
+import com.k2fsa.sherpa.onnx.OfflineDolphinModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWenetCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineZipformerCtcModelConfig
 
 // Import Sherpa ONNX classes for online recognition
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
@@ -58,6 +61,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
     // Online (streaming) recognition components
     private var onlineRecognizer: OnlineRecognizer? = null
     private var onlineStream: OnlineStream? = null
+    private var onlineStreamRate = StreamRate()
     
     private var isRecognizing = false
     private var isStreaming = false
@@ -87,11 +91,14 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
             return
         }
         
-        // Store the configuration for later reference
-        this.asrModelConfig = modelConfig
-        
         executor.execute {
             try {
+                // Without this, an earlier streaming model stays the active one.
+                releaseResources()
+
+                // Store the configuration for later reference
+                asrModelConfig = modelConfig
+
                 Log.i(TAG, "===== ASR INITIALIZATION START =====")
                 Log.i(TAG, "Received model config: ${modelConfig.toHashMap()}")
                 
@@ -242,7 +249,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
             config.decodingMethod = decodingMethod
             
             // Use default values for beam search if applicable
-            if (decodingMethod == "beam_search") {
+            if (decodingMethod == "modified_beam_search") {
                 config.maxActivePaths = maxActivePaths
             }
             
@@ -315,7 +322,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
             config.decodingMethod = decodingMethod
             
             // Use default values for beam search if applicable
-            if (decodingMethod == "beam_search") {
+            if (decodingMethod == "modified_beam_search") {
                 config.maxActivePaths = maxActivePaths
             }
             
@@ -406,7 +413,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
         modelConfig.tokens = tokensPath
         
         when (modelType) {
-            "transducer", "zipformer", "zipformer2" -> {
+            "transducer", "nemo_transducer", "zipformer", "zipformer2" -> {
                 Log.i(TAG, "Setting up transducer/zipformer model")
                 val encoderFile = modelFiles["encoder"] ?: "encoder.onnx"
                 val decoderFile = modelFiles["decoder"] ?: "decoder.onnx"
@@ -478,8 +485,26 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
 
                 modelConfig.canary = canaryConfig
             }
-            "nemo_ctc", "nemo_transducer" -> {
-                Log.i(TAG, "Setting up Nemo CTC/Transducer model")
+            "zipformer2_ctc" -> {
+                Log.i(TAG, "Setting up zipformer2 CTC model")
+                val modelPath = File(modelDir, modelFiles["model"] ?: "model.onnx").absolutePath
+                Log.i(TAG, "Using model: $modelPath")
+                modelConfig.zipformerCtc = OfflineZipformerCtcModelConfig(model = modelPath)
+            }
+            "wenet_ctc" -> {
+                Log.i(TAG, "Setting up WeNet CTC model")
+                val modelPath = File(modelDir, modelFiles["model"] ?: "model.onnx").absolutePath
+                Log.i(TAG, "Using model: $modelPath")
+                modelConfig.wenetCtc = OfflineWenetCtcModelConfig(model = modelPath)
+            }
+            "dolphin" -> {
+                Log.i(TAG, "Setting up Dolphin model")
+                val modelPath = File(modelDir, modelFiles["model"] ?: "model.onnx").absolutePath
+                Log.i(TAG, "Using model: $modelPath")
+                modelConfig.dolphin = OfflineDolphinModelConfig(model = modelPath)
+            }
+            "nemo_ctc" -> {
+                Log.i(TAG, "Setting up Nemo CTC model")
                 val modelFile = modelFiles["model"] ?: "model.onnx"
                 val modelPath = File(modelDir, modelFile).absolutePath
                 
@@ -624,7 +649,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
         // Check for required files
         val files = mutableListOf<String>()
         when (modelType) {
-            "transducer", "zipformer", "zipformer2" -> {
+            "transducer", "nemo_transducer", "zipformer", "zipformer2" -> {
                 files.add(modelConfig.transducer.encoder)
                 files.add(modelConfig.transducer.decoder)
                 files.add(modelConfig.transducer.joiner)
@@ -640,7 +665,16 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
                 files.add(modelConfig.canary.encoder)
                 files.add(modelConfig.canary.decoder)
             }
-            "nemo_ctc", "nemo_transducer" -> {
+            "zipformer2_ctc" -> {
+                files.add(modelConfig.zipformerCtc.model)
+            }
+            "wenet_ctc" -> {
+                files.add(modelConfig.wenetCtc.model)
+            }
+            "dolphin" -> {
+                files.add(modelConfig.dolphin.model)
+            }
+            "nemo_ctc" -> {
                 files.add(modelConfig.nemo.model)
             }
             "moonshine" -> {
@@ -914,6 +948,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
         Log.i(TAG, "Starting speech recognition with ${audioBuffer.size()} samples at $sampleRate Hz")
         executor.execute {
             try {
+                val startTime = System.currentTimeMillis()
                 val samples = audioBufferToFloatArray(audioBuffer)
                 val resultMap = if (isStreaming) {
                     Log.i(TAG, "Using streaming recognition mode")
@@ -923,6 +958,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
                     recognizeFromFloatSamplesOffline(sampleRate, samples)
                 }
 
+                resultMap.putInt("durationMs", (System.currentTimeMillis() - startTime).toInt())
                 reactContext.runOnUiQueueThread {
                     promise.resolve(resultMap)
                 }
@@ -1134,14 +1170,9 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
                 throw Exception("Streaming ASR is not initialized")
             }
             
-            // Always create a fresh stream for file recognition
-            onlineStream?.release()
+            // A stream of its own, so that a live onlineStream goes on undisturbed
             Log.i(TAG, "Creating new online stream")
-            onlineStream = onlineRecognizer?.createStream()
-            if (onlineStream == null) {
-                Log.e(TAG, "Failed to create stream")
-                throw Exception("Failed to create stream")
-            }
+            val stream = onlineRecognizer?.createStream() ?: throw Exception("Failed to create stream")
             
             // Calculate samples per chunk using the default chunk size
             val samplesPerChunk = (sampleRate * DEFAULT_CHUNK_SIZE_MS / 1000).toInt()
@@ -1165,17 +1196,17 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
             while (offset < samples.size) {
                 val end = minOf(offset + samplesPerChunk, samples.size)
                 val chunk = samples.copyOfRange(offset, end)
-                onlineStream?.acceptWaveform(chunk, sampleRate)
+                stream.acceptWaveform(chunk, sampleRate)
                 offset = end
                 chunkCount++
 
-                while (onlineRecognizer?.isReady(onlineStream!!) == true) {
-                    onlineRecognizer?.decode(onlineStream!!)
+                while (onlineRecognizer?.isReady(stream) == true) {
+                    onlineRecognizer?.decode(stream)
                 }
 
-                if (onlineRecognizer?.isEndpoint(onlineStream!!) == true) {
+                if (onlineRecognizer?.isEndpoint(stream) == true) {
                     endpointCount++
-                    val partial = onlineRecognizer?.getResult(onlineStream!!)?.text?.trim() ?: ""
+                    val partial = onlineRecognizer?.getResult(stream)?.text?.trim() ?: ""
                     Log.i(TAG, "Endpoint #$endpointCount at chunk $chunkCount, partial: '$partial'")
                     // Do NOT reset — just log; resetting clears state and empties subsequent segments
                 }
@@ -1185,19 +1216,17 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
             val tailPadSamples = (sampleRate * 0.66).toInt()
             val tailPad = FloatArray(tailPadSamples)
             Log.i(TAG, "Tail pad after $chunkCount chunks ($endpointCount endpoints detected)")
-            onlineStream?.acceptWaveform(tailPad, sampleRate)
-            onlineStream?.inputFinished()
+            stream.acceptWaveform(tailPad, sampleRate)
+            stream.inputFinished()
 
-            while (onlineRecognizer?.isReady(onlineStream!!) == true) {
-                onlineRecognizer?.decode(onlineStream!!)
+            while (onlineRecognizer?.isReady(stream) == true) {
+                onlineRecognizer?.decode(stream)
             }
 
-            val fullText = onlineRecognizer?.getResult(onlineStream!!)?.text?.trim() ?: ""
+            val fullText = onlineRecognizer?.getResult(stream)?.text?.trim() ?: ""
             Log.i(TAG, "Recognition result: '$fullText'")
 
-            // Release stream so the next file recognition gets a fresh one
-            onlineStream?.release()
-            onlineStream = null
+            stream.release()
             isRecognizing = false
 
             // Return results
@@ -1269,6 +1298,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
         Log.i(TAG, "Starting recognition from file: $filePath")
         executor.execute {
             try {
+                val startTime = System.currentTimeMillis()
                 // Create File object from path
                 val fileObj = File(AssetUtils.cleanFilePath(filePath))
                 Log.i(TAG, "Using file: ${fileObj.absolutePath}")
@@ -1304,6 +1334,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
                     }
                 }
 
+                resultMap.putInt("durationMs", (System.currentTimeMillis() - startTime).toInt())
                 reactContext.runOnUiQueueThread {
                     promise.resolve(resultMap)
                 }
@@ -1333,6 +1364,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
                 if (onlineStream == null) {
                     throw Exception("Failed to create online stream")
                 }
+                onlineStreamRate = StreamRate()
                 Log.i(TAG, "Created online stream for live ASR")
                 val resultMap = Arguments.createMap()
                 resultMap.putBoolean("success", true)
@@ -1357,6 +1389,7 @@ class ASRHandler(private val reactContext: ReactApplicationContext) {
                     throw Exception("Online stream not created. Call createAsrOnlineStream first.")
                 }
                 val samples = FloatArray(audioBuffer.size()) { audioBuffer.getDouble(it).toFloat() }
+                onlineStreamRate.error(sampleRate, samples.size)?.let { throw Exception(it) }
                 onlineStream?.acceptWaveform(samples, sampleRate)
                 while (onlineRecognizer?.isReady(onlineStream!!) == true) {
                     onlineRecognizer?.decode(onlineStream!!)

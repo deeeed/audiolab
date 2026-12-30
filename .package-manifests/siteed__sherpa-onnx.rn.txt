@@ -65,13 +65,16 @@ android/src/main/kotlin/net/siteed/sherpaonnx/handlers/AudioTaggingHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/DenoisingHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/DiarizationHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/KWSHandler.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/handlers/KeywordsFile.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/KittenText.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/LanguageIdHandler.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/handlers/OnnxFile.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/OnnxInferenceHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/PrefillPolicy.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/PunctuationHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/RuleFile.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/SpeakerIdHandler.kt
+android/src/main/kotlin/net/siteed/sherpaonnx/handlers/StreamRate.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsHandler.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsModelFiles.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/handlers/TtsModels.kt
@@ -81,11 +84,15 @@ android/src/main/kotlin/net/siteed/sherpaonnx/utils/AssetUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioExtractor.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/AudioUtils.kt
 android/src/main/kotlin/net/siteed/sherpaonnx/utils/WavWriter.kt
+android/src/test/java/net/siteed/sherpaonnx/handlers/KeywordsFileTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/KittenTextTest.kt
+android/src/test/java/net/siteed/sherpaonnx/handlers/OnnxFileTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/PrefillPolicyTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/RuleFileTest.kt
+android/src/test/java/net/siteed/sherpaonnx/handlers/StreamRateTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsHandlerWiringTest.kt
 android/src/test/java/net/siteed/sherpaonnx/handlers/TtsModelFilesTest.kt
+android/src/test/java/net/siteed/sherpaonnx/handlers/TtsModelsTest.kt
 android/src/test/java/net/siteed/sherpaonnx/utils/WavWriterTest.kt
 android/src/test/resources/README.md
 app.plugin.js
@@ -116,6 +123,7 @@ ios/bridge/SherpaOnnxRnModule.mm
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpec-generated.mm
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpec.h
 ios/codegen/SherpaOnnxSpec/SherpaOnnxSpecJSI.h
+ios/handlers/KeywordsFile.swift
 ios/handlers/KittenText.swift
 ios/handlers/RuleFile.swift
 ios/handlers/SherpaOnnxASRHandler.swift
@@ -129,6 +137,7 @@ ios/handlers/SherpaOnnxPunctuationHandler.swift
 ios/handlers/SherpaOnnxSpeakerIdHandler.swift
 ios/handlers/SherpaOnnxTtsHandler.swift
 ios/handlers/SherpaOnnxVADHandler.swift
+ios/handlers/StreamRate.swift
 ios/handlers/TtsModelFiles.swift
 ios/handlers/TtsModels.swift
 ios/native/SherpaOnnx.swift
@@ -181,6 +190,8 @@ lib/commonjs/types/expo-modules-core-shim.d.js
 lib/commonjs/types/expo-modules-core-shim.d.js.map
 lib/commonjs/types/interfaces.js
 lib/commonjs/types/interfaces.js.map
+lib/commonjs/utils/asrConfig.js
+lib/commonjs/utils/asrConfig.js.map
 lib/commonjs/utils/clustering.js
 lib/commonjs/utils/clustering.js.map
 lib/commonjs/utils/fileUtils.js
@@ -215,6 +226,8 @@ lib/commonjs/web/features/tts.js
 lib/commonjs/web/features/tts.js.map
 lib/commonjs/web/features/vad.js
 lib/commonjs/web/features/vad.js.map
+lib/commonjs/web/keywordsFile.js
+lib/commonjs/web/keywordsFile.js.map
 lib/commonjs/web/ruleFile.js
 lib/commonjs/web/ruleFile.js.map
 lib/commonjs/web/wasmLoader.js
@@ -267,6 +280,8 @@ lib/module/types/expo-modules-core-shim.d.js
 lib/module/types/expo-modules-core-shim.d.js.map
 lib/module/types/interfaces.js
 lib/module/types/interfaces.js.map
+lib/module/utils/asrConfig.js
+lib/module/utils/asrConfig.js.map
 lib/module/utils/clustering.js
 lib/module/utils/clustering.js.map
 lib/module/utils/fileUtils.js
@@ -301,6 +316,8 @@ lib/module/web/features/tts.js
 lib/module/web/features/tts.js.map
 lib/module/web/features/vad.js
 lib/module/web/features/vad.js.map
+lib/module/web/keywordsFile.js
+lib/module/web/keywordsFile.js.map
 lib/module/web/ruleFile.js
 lib/module/web/ruleFile.js.map
 lib/module/web/wasmLoader.js
@@ -352,6 +369,8 @@ lib/typescript/commonjs/types/api.d.ts
 lib/typescript/commonjs/types/api.d.ts.map
 lib/typescript/commonjs/types/interfaces.d.ts
 lib/typescript/commonjs/types/interfaces.d.ts.map
+lib/typescript/commonjs/utils/asrConfig.d.ts
+lib/typescript/commonjs/utils/asrConfig.d.ts.map
 lib/typescript/commonjs/utils/clustering.d.ts
 lib/typescript/commonjs/utils/clustering.d.ts.map
 lib/typescript/commonjs/utils/fileUtils.d.ts
@@ -386,6 +405,8 @@ lib/typescript/commonjs/web/features/tts.d.ts
 lib/typescript/commonjs/web/features/tts.d.ts.map
 lib/typescript/commonjs/web/features/vad.d.ts
 lib/typescript/commonjs/web/features/vad.d.ts.map
+lib/typescript/commonjs/web/keywordsFile.d.ts
+lib/typescript/commonjs/web/keywordsFile.d.ts.map
 lib/typescript/commonjs/web/ruleFile.d.ts
 lib/typescript/commonjs/web/ruleFile.d.ts.map
 lib/typescript/commonjs/web/wasmLoader.d.ts
@@ -437,6 +458,8 @@ lib/typescript/module/types/api.d.ts
 lib/typescript/module/types/api.d.ts.map
 lib/typescript/module/types/interfaces.d.ts
 lib/typescript/module/types/interfaces.d.ts.map
+lib/typescript/module/utils/asrConfig.d.ts
+lib/typescript/module/utils/asrConfig.d.ts.map
 lib/typescript/module/utils/clustering.d.ts
 lib/typescript/module/utils/clustering.d.ts.map
 lib/typescript/module/utils/fileUtils.d.ts
@@ -471,6 +494,8 @@ lib/typescript/module/web/features/tts.d.ts
 lib/typescript/module/web/features/tts.d.ts.map
 lib/typescript/module/web/features/vad.d.ts
 lib/typescript/module/web/features/vad.d.ts.map
+lib/typescript/module/web/keywordsFile.d.ts
+lib/typescript/module/web/keywordsFile.d.ts.map
 lib/typescript/module/web/ruleFile.d.ts
 lib/typescript/module/web/ruleFile.d.ts.map
 lib/typescript/module/web/wasmLoader.d.ts
@@ -507,6 +532,7 @@ src/services/VadService.ts
 src/types/api.ts
 src/types/expo-modules-core-shim.d.ts
 src/types/interfaces.ts
+src/utils/asrConfig.ts
 src/utils/clustering.ts
 src/utils/fileUtils.ts
 src/utils/tensorUtils.ts
@@ -524,6 +550,7 @@ src/web/features/punctuation.ts
 src/web/features/speakerId.ts
 src/web/features/tts.ts
 src/web/features/vad.ts
+src/web/keywordsFile.ts
 src/web/ruleFile.ts
 src/web/wasmLoader.ts
 src/web/wasmTypes.ts

@@ -485,16 +485,16 @@ export class MoonshineService {
     transcriberId: string,
     params: MoonshineTranscribeParams
   ): Promise<MoonshineTranscriptionResult> {
-    this.offlineProgressTracker.begin(
-      transcriberId,
-      params.sampleRate,
-      params.input.length,
-      params.progress !== false && params.progress != null
-    );
     return runWithAbortSignal({
       cancel: () => this.cancelForTranscriber(transcriberId),
       signal: params.signal,
       run: async (): Promise<MoonshineTranscriptionResult> => {
+        this.offlineProgressTracker.begin(
+          transcriberId,
+          params.sampleRate,
+          params.input.length,
+          params.progress !== false && params.progress != null
+        );
         if (
           !Number.isFinite(params.sampleRate) ||
           (params.sampleRate ?? 0) <= 0

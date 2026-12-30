@@ -29,10 +29,10 @@ export const CATALOG = {
         'ar-MR',
       ],
       fileName: 'ar.tzf.gz',
-      packedBytes: 31288207,
+      packedBytes: 31288180,
       unpackedBytes: 47732701,
       sha256:
-        '5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4',
+        'ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3',
     },
     {
       id: 'be',
@@ -47,10 +47,10 @@ export const CATALOG = {
       id: 'bg-sr-hr-bs-sl-mk',
       languages: ['bg', 'sr', 'sr_latn', 'hr', 'bs', 'sl', 'mk'],
       fileName: 'bg-sr-hr-bs-sl-mk.tzf.gz',
-      packedBytes: 36792926,
+      packedBytes: 36792910,
       unpackedBytes: 41178617,
       sha256:
-        '633afa5ce0d5f8395bf340c40d74135e8c688e9039d7a29b2f3793ceb1fe55a9',
+        '5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189',
     },
     {
       id: 'bn',
@@ -110,10 +110,10 @@ export const CATALOG = {
       id: 'fa',
       languages: ['fa'],
       fileName: 'fa.tzf.gz',
-      packedBytes: 35815700,
+      packedBytes: 35815690,
       unpackedBytes: 40114515,
       sha256:
-        'aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514',
+        '88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f',
     },
     {
       id: 'fr-de',
@@ -146,10 +146,10 @@ export const CATALOG = {
       id: 'hi-mr-ur',
       languages: ['hi', 'hi-Deva', 'mr', 'mr-Deva', 'ur'],
       fileName: 'hi-mr-ur.tzf.gz',
-      packedBytes: 31845599,
+      packedBytes: 31845582,
       unpackedBytes: 42916681,
       sha256:
-        '5f537351717b1770462a9d5b5c073e02a8f861b7610afcf517f7b7127cff3840',
+        'e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed',
     },
     {
       id: 'hu-fi-et',
@@ -164,10 +164,10 @@ export const CATALOG = {
       id: 'id-ms',
       languages: ['id', 'ms'],
       fileName: 'id-ms.tzf.gz',
-      packedBytes: 31307751,
+      packedBytes: 31307736,
       unpackedBytes: 37020915,
       sha256:
-        '6182c427226c7ac59e92690fb86cde8414eba8ecb41af1d048bfb19d0e552756',
+        '5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac',
     },
     {
       id: 'ja',
@@ -191,10 +191,10 @@ export const CATALOG = {
       id: 'kk-ky',
       languages: ['kk', 'ky'],
       fileName: 'kk-ky.tzf.gz',
-      packedBytes: 37766871,
+      packedBytes: 37766858,
       unpackedBytes: 42249763,
       sha256:
-        '8cebf29c2f128fbbeed46a93681f47303dc80d0418a723671ba56fe2c2da1f06',
+        '9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12',
     },
     {
       id: 'ko',
@@ -209,10 +209,10 @@ export const CATALOG = {
       id: 'ku',
       languages: ['ku-Kurmanji', 'ku-Sorani'],
       fileName: 'ku.tzf.gz',
-      packedBytes: 36787172,
+      packedBytes: 36787158,
       unpackedBytes: 41178347,
       sha256:
-        '9036cad19914bbdef6e57e75632c397bfea8a38fa2c247ac07098deb73e4b04a',
+        '142e1985f19571e75761fecd7d40d27d67f6c21090e4245cdebbb28205b08ae8',
     },
     {
       id: 'lt-lv',
@@ -254,10 +254,10 @@ export const CATALOG = {
       id: 'pl-cs-sk',
       languages: ['pl', 'cs', 'sk'],
       fileName: 'pl-cs-sk.tzf.gz',
-      packedBytes: 31813790,
+      packedBytes: 31813763,
       unpackedBytes: 39697123,
       sha256:
-        '571550b959e5214de3d8426db75cf108eda63bb532795200c32f0838fbb91849',
+        '66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd',
     },
     {
       id: 'ro-sq',
@@ -281,19 +281,19 @@ export const CATALOG = {
       id: 'tg',
       languages: ['tg'],
       fileName: 'tg.tzf.gz',
-      packedBytes: 36742404,
+      packedBytes: 36742394,
       unpackedBytes: 41182427,
       sha256:
-        '33eaf337b15c98673606e8865be06aa5847c329aed16fd623ac80cdf46592785',
+        '362f72d70df36b7c7dfeb78b440165d2c3035468dcb39eed0997aa371ebe2f69',
     },
     {
       id: 'th-lo',
       languages: ['th', 'lo'],
       fileName: 'th-lo.tzf.gz',
-      packedBytes: 36804890,
+      packedBytes: 36804870,
       unpackedBytes: 41183271,
       sha256:
-        'eb8454822468b5d6b84846cd51ad92b1714278d435cefb818f8b43de68916e5c',
+        '0293cfe94a3a344c308365e348570427d6436f7bcc737da961d69eedc4c2b7d8',
     },
     {
       id: 'tk',
@@ -308,37 +308,37 @@ export const CATALOG = {
       id: 'tr-az',
       languages: ['tr', 'az'],
       fileName: 'tr-az.tzf.gz',
-      packedBytes: 31313514,
+      packedBytes: 31313496,
       unpackedBytes: 37020527,
       sha256:
-        '84120b4649fa4d0d44888ef149d03cac9e4cdfd895d3dd17739f07cc63c85f67',
+        '8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78',
     },
     {
       id: 'tt-ba',
       languages: ['tt', 'ba'],
       fileName: 'tt-ba.tzf.gz',
-      packedBytes: 37754690,
+      packedBytes: 37754681,
       unpackedBytes: 42248672,
       sha256:
-        'ef115fb5378a2dfed47504c39383fb64a57561fdc417044e1732a2959b7feb7c',
+        '3417ec872ce7cd9fff0935534a01d788d05b66d5c3e1b6c84f2b46d020442052',
     },
     {
       id: 'uz',
       languages: ['en', 'uz-Latn', 'uz-Latin-Russian', 'uz-Cyrl'],
       fileName: 'uz.tzf.gz',
-      packedBytes: 34192850,
+      packedBytes: 34192838,
       unpackedBytes: 39151265,
       sha256:
-        '525696fb30a35ca5adb5615faec55553f451b9c2aa5401b33fa15bec2ae833b6',
+        '28593eb4d94907077162a508c3953913e25ee1ae7e1c49888812e86e4a955546',
     },
     {
       id: 'vi',
       languages: ['vi'],
       fileName: 'vi.tzf.gz',
-      packedBytes: 36794081,
+      packedBytes: 36794068,
       unpackedBytes: 41179177,
       sha256:
-        '3181dd5e2382c447fb09e204b90dd43f5cf93d44dab32ee20bb2b162cee139bb',
+        '57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe',
     },
     {
       id: 'yue',
@@ -353,10 +353,10 @@ export const CATALOG = {
       id: 'zh',
       languages: ['zh-Hans', 'zh-Hant'],
       fileName: 'zh.tzf.gz',
-      packedBytes: 37248441,
+      packedBytes: 37248428,
       unpackedBytes: 49852403,
       sha256:
-        '5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea',
+        '533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59',
     },
   ],
   vad: {
@@ -367,14 +367,14 @@ export const CATALOG = {
   },
   languageDetector: {
     fileName: 'tinylid.bin.gz',
-    packedBytes: 3878012,
+    packedBytes: 3877996,
     unpackedBytes: 4443098,
-    sha256: '3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79',
+    sha256: '40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876',
   },
   paragraphs: {
     fileName: 'tinypar.tpar.gz',
-    packedBytes: 714848,
+    packedBytes: 714826,
     unpackedBytes: 809036,
-    sha256: 'e8b35212b43fd673de7fd86ced813fe44a2b126132a52b1c394d227e04917f4c',
+    sha256: 'cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50',
   },
 } as const;

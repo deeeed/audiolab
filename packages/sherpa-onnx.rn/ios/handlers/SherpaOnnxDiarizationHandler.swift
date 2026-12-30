@@ -114,6 +114,15 @@ import CSherpaOnnx
         return ["success": true, "sampleRate": sampleRate]
     }
 
+    /// The engine takes the samples as they are, at its own rate.
+    private static func resample(_ samples: [Float], from: Int, to: Int) -> [Float]? {
+        guard let resampler = SherpaOnnxCreateLinearResampler(Int32(from), Int32(to), 0, 0) else { return nil }
+        defer { SherpaOnnxDestroyLinearResampler(resampler) }
+        guard let output = SherpaOnnxLinearResamplerResample(resampler, samples, Int32(samples.count), 1) else { return nil }
+        defer { SherpaOnnxLinearResamplerResampleFree(output) }
+        return Array(UnsafeBufferPointer(start: output.pointee.samples, count: Int(output.pointee.n)))
+    }
+
     // MARK: - Process file
 
     @objc public func processDiarizationFile(_ filePath: String, numClusters: NSNumber?, threshold: NSNumber?) -> NSDictionary {
@@ -129,9 +138,10 @@ import CSherpaOnnx
         }
 
         let numSamples = Int(wave.pointee.num_samples)
+        let sampleRate = Int(wave.pointee.sample_rate)
         applyClustering(
             sdWrapper: sdWrapper, numClusters: numClusters, threshold: threshold,
-            sampleCount: numSamples, sampleRate: Int(wave.pointee.sample_rate)
+            sampleCount: numSamples, sampleRate: sampleRate
         )
 
         var floatSamples = [Float](repeating: 0, count: numSamples)
@@ -139,6 +149,13 @@ import CSherpaOnnx
             floatSamples[i] = wave.pointee.samples[i]
         }
         SherpaOnnxFreeWave(wave)
+        if sampleRate != sdWrapper.sampleRate {
+            guard let resampled = Self.resample(floatSamples, from: sampleRate, to: sdWrapper.sampleRate) else {
+                return ["success": false, "segments": [], "numSpeakers": 0, "durationMs": 0,
+                        "error": "Failed to resample the audio from \(sampleRate) to \(sdWrapper.sampleRate) Hz"]
+            }
+            floatSamples = resampled
+        }
 
         let startTime = CFAbsoluteTimeGetCurrent()
         let segments = sdWrapper.process(samples: floatSamples)

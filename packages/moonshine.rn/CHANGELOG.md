@@ -9,6 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- iOS: `transcribe()` frees its audio when it ends. Before, every call kept its samples in memory, and `release()` kept the model of a transcriber made with `createTranscriberFromMemory()`.
+- Android and iOS: a transcriber whose first stream cannot be created, for example because of a wrong `saveInputWavPath`, frees its model. Before, every attempt kept another copy.
+- Android and iOS: paths can be `file:/x`, `file://x`, `file:///x` or `file://localhost/x`, in `saveInputWavPath` too. Before, some of these were reported as missing, and so was a URI with an unescaped space before iOS 17. A `%` that does not start an escape stays as it is.
+- Android and iOS: a very long `chunkDurationMs`, such as one minute at 48 kHz, works. Before, the number overflowed and the audio was sent one sample at a time.
+- Web: `transcribe()` rejects with `MOONSHINE_TRANSCRIBE_ERROR` when the model fails. Before, it returned an empty or incomplete text as if it had worked.
+- Web: `vadThreshold` no longer changes anything. It is a speech probability on Android and iOS, but web compared it with the loudness, so the README's `0.5` dropped all speech.
+- Web: two models can load at the same time after the last one was released. Before, the parts of one model could end up in two workers, and it never returned text.
+- Web: `transcribe()` with `wordTimestamps` works for a transcriber made with `createTranscriberFromMemory()` while something listens for events. Before, it tried to download a model named `[memory]` and failed.
+- Web: `transcribe()` with `wordTimestamps` and `webDecoderUrl` works on audio over 9 seconds while something listens for events. Before, a failed draft failed the whole call.
+- Web: chunks of 8 seconds and more no longer fail with `Maximum call stack size exceeded`.
+- Web: `release()` during `transcribe()` with `wordTimestamps` no longer leaves a worker and a model behind.
+- iOS and Android: `release()` during `transcribe()` rejects with `MOONSHINE_TRANSCRIPTION_CANCELLED`. Before, the next chunk used the freed model.
+- Web: an error in a pass with `wordTimestamps` has the code `MOONSHINE_TRANSCRIBE_ERROR`.
+- Web: `release()` during `transcribe()` rejects with `MOONSHINE_TRANSCRIPTION_CANCELLED`. Before, the error said that the transcriber does not exist.
+- Web: times restart at 0 with every `start()`, as on Android and iOS. Before, they continued from the previous session, whose last 100 ms were also added to the new one.
+- Web: `transcribe()` joins lines with a space, as on Android and iOS. Before, it used a line break.
+- Web: `transcribe()` with `wordTimestamps` returns `audioData` when `includeAudioData` is on.
+- Web: `addAudio()` and other calls on a released transcriber reject with `MOONSHINE_NOT_INITIALIZED`. Before, they threw at once, so `.catch()` missed it.
+- Web: an intent phrase with spaces around it can be unregistered, and `match.triggerPhrase` is the phrase as registered.
+- `transcribe()` with `progress` and a signal that is already aborted no longer causes `transcriptionProgress` events in the next live session.
+- README: the `webProgressModelBasePath` example uses a model of the same size as `modelArch`. The old one failed with `wordTimestamps`. The README and the types now say which options web ignores.
+- `@siteed/moonshine.rn/package.json` can be imported by tools that read it.
+
+## [0.5.2] - 2026-12-30
+
+### Fixed
+
 - Android and iOS: a live session started after one that was stopped mid-speech no longer opens with an extra line such as "Yeah" or "you". The voice detector kept the previous session's speech scores.
 - Android and iOS: long lines are no longer cut at 10 seconds, often mid-sentence. The default limit (`vadMaxSegmentDurationMs`) is 15 seconds, and lines now end close to it: after 11 to 12 seconds in our phone tests. Before, any limit was cut at two thirds of its value. With `vadThreshold: 0` the limit used to be ignored, and it now ends lines too. Longer lines take more work per live update, so lower the limit if a slow phone falls behind.
 - iOS: the app links again after `node_modules` is reinstalled while `Pods/` is kept. `pod install` dropped `-l"moonshine_core"` in that case, and the build failed with undefined `_moonshine_*` symbols. The build phase that restores the xcframework now also finds node through `.xcode.env` when Xcode does not have it on its `PATH`.

@@ -23,14 +23,19 @@ import type {
   IdentifySpeakerInput,
   VerifySpeakerInput,
 } from '../../types/api';
-import { type Constructor, withDownloadProgress, freeModelFiles } from './mixinUtils';
+import {
+  type Constructor,
+  withDownloadProgress,
+  freeModelFiles,
+  checkStreamRate,
+} from './mixinUtils';
 
 export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base {
     public speakerExtractor: SpeakerEmbeddingExtractorInstance | null = null;
     public speakerManager: SpeakerEmbeddingManagerInstance | null = null;
     public speakerIdStream: number | null = null;
-    public speakerIdSamplesProcessed = 0;
+    public speakerIdStreamRate: number | null = null;
 
     async initSpeakerId(
       config: SpeakerIdModelConfig
@@ -66,6 +71,7 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
           })
         );
 
+        await this.releaseSpeakerId();
         this.speakerExtractor = window.SherpaOnnx.SpeakerId.createExtractor(
           loadedModel,
           { numThreads, debug }
@@ -97,27 +103,38 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
           error: 'Speaker ID not initialized',
         };
       }
+      const samples = new Float32Array(rawSamples);
+      try {
+        this.speakerIdStreamRate = checkStreamRate(
+          this.speakerIdStream ? this.speakerIdStreamRate : null,
+          sampleRate,
+          samples.length,
+          null
+        );
+      } catch (error) {
+        return {
+          success: false,
+          samplesProcessed: 0,
+          error: (error as Error).message,
+        };
+      }
       try {
         if (!this.speakerIdStream) {
           this.speakerIdStream = this.speakerExtractor.createStream();
-          this.speakerIdSamplesProcessed = 0;
         }
-        const samples = new Float32Array(rawSamples);
         this.speakerExtractor.acceptWaveform(
           this.speakerIdStream,
           sampleRate,
           samples
         );
-        this.speakerIdSamplesProcessed += samples.length;
         return {
           success: true,
-          samplesProcessed: this.speakerIdSamplesProcessed,
+          samplesProcessed: samples.length,
         };
       } catch (error) {
         if (this.speakerExtractor && this.speakerIdStream) {
           this.speakerExtractor.destroyStream(this.speakerIdStream);
           this.speakerIdStream = null;
-          this.speakerIdSamplesProcessed = 0;
         }
         return {
           success: false,
@@ -139,8 +156,6 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
       }
       try {
         const startMs = performance.now();
-        this.speakerExtractor.inputFinished(this.speakerIdStream);
-
         if (!this.speakerExtractor.isReady(this.speakerIdStream)) {
           return {
             success: false,
@@ -150,6 +165,8 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
             error: 'Not enough audio for embedding',
           };
         }
+        // Only now, because a finished stream takes no more audio.
+        this.speakerExtractor.inputFinished(this.speakerIdStream);
 
         const embedding = this.speakerExtractor.computeEmbedding(
           this.speakerIdStream
@@ -159,7 +176,6 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
         // Clean up stream
         this.speakerExtractor.destroyStream(this.speakerIdStream);
         this.speakerIdStream = null;
-        this.speakerIdSamplesProcessed = 0;
 
         return {
           success: true,
@@ -171,7 +187,6 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
         if (this.speakerExtractor && this.speakerIdStream) {
           this.speakerExtractor.destroyStream(this.speakerIdStream);
           this.speakerIdStream = null;
-          this.speakerIdSamplesProcessed = 0;
         }
         return {
           success: false,
@@ -183,6 +198,14 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
       }
     }
 
+    /** The manager reads as many values as the model has, also past the end of a shorter embedding. */
+    _embeddingError(embedding: ArrayLike<number>): string | undefined {
+      const dim = this.speakerExtractor?.dim();
+      return embedding.length === dim
+        ? undefined
+        : `The embedding has ${embedding.length} values, but the model needs ${dim}`;
+    }
+
     async registerSpeaker({
       name,
       embedding,
@@ -190,6 +213,8 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
       if (!this.speakerManager) {
         return { success: false, error: 'Speaker ID not initialized' };
       }
+      const invalid = this._embeddingError(embedding);
+      if (invalid) return { success: false, error: invalid };
       const ok = this.speakerManager.add(name, new Float32Array(embedding));
       return {
         success: ok,
@@ -230,6 +255,10 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
           error: 'Speaker ID not initialized',
         };
       }
+      const invalid = this._embeddingError(embedding);
+      if (invalid) {
+        return { success: false, speakerName: '', identified: false, error: invalid };
+      }
       const name = this.speakerManager.search(
         new Float32Array(embedding),
         threshold
@@ -253,6 +282,8 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
           error: 'Speaker ID not initialized',
         };
       }
+      const invalid = this._embeddingError(embedding);
+      if (invalid) return { success: false, verified: false, error: invalid };
       const verified = this.speakerManager.verify(
         name,
         new Float32Array(embedding),
@@ -412,12 +443,11 @@ export function SpeakerIdMixin<TBase extends Constructor>(Base: TBase) {
         } catch (_) {
           console.error('[SpeakerId] resetSpeakerIdStream failed:', _);
           this.speakerIdStream = null;
-          this.speakerIdSamplesProcessed = 0;
           return { success: false };
         }
       }
       this.speakerIdStream = this.speakerExtractor.createStream();
-      this.speakerIdSamplesProcessed = 0;
+      this.speakerIdStreamRate = null;
       if (!this.speakerIdStream) {
         return { success: false };
       }

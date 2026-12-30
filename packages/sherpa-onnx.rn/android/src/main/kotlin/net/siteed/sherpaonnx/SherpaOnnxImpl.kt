@@ -127,10 +127,6 @@ class SherpaOnnxImpl(private val reactContext: ReactApplicationContext) {
         audioTaggingHandler.processAudioSamples(sampleRate, audioBuffer, topK, promise)
     }
 
-    fun computeAudioTagging(topK: Int = -1, promise: Promise) {
-        audioTaggingHandler.computeAudioTagging(topK, promise)
-    }
-
     fun releaseAudioTagging(promise: Promise) {
         audioTaggingHandler.release(promise)
     }
