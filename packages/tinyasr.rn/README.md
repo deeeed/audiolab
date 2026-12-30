@@ -65,7 +65,7 @@ console.log(result.text, result.words, result.realTimeFactor);
 await model.unload();
 ```
 
-iOS and Android read 16 kHz WAV files. Web decodes any format the browser knows. `transcribeSamples` takes audio you already have in memory.
+iOS and Android read 16 kHz WAV files. Web decodes any format the browser knows. `transcribeSamples` takes audio you already have in memory. For more than about a minute of audio on a phone, use a file: samples are copied through JavaScript, which blocks it for about 0.2 seconds per minute.
 
 You choose the language; TinyASR doesn't guess it. `model.languages` has the codes. `context` makes names and rare words more likely:
 
@@ -123,6 +123,14 @@ Pass the languages you can recognize as candidates. `language` is `null` when th
 | `threads` in `loadModel` | Defaults to the number of fast cores, at most 4. Native only. |
 | `beam` | Beam width of the accurate passes. 4 by default; 1 is the fastest. |
 | `lowCpu` in `createSession` | Fewer re-decodes of the live text, for slow devices. |
+
+A live session decodes the open sentence again and again, so it needs much more CPU than a file, and up to about 450 MB of memory on the desktop. Use `transcribeFile` when you don't need live text.
+
+| 66 s of English speech, release build | File | Live, fed as fast as possible |
+| --- | --- | --- |
+| iPhone 12 | 77x real time | 3.3x |
+| Pixel 6a | 53x | 2.4x |
+| Chrome, Apple M5 Pro, one thread | 40x | 2.5x |
 
 [The benchmark](https://github.com/deeeed/audiolab/tree/main/benchmarks/audio-bench) has runners for TinyASR, Whisper and Moonshine.
 
