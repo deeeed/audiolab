@@ -720,7 +720,7 @@
       "pocket-short-start": {
         "action": "audiolab.query",
         "intent": "Pocket: speak with the default pauses.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{options:{extra:{seed:42}}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
@@ -759,7 +759,7 @@
       "pocket-long-start": {
         "action": "audiolab.query",
         "intent": "Pocket: speak with long pauses.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{config:{silenceScale:5}}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{config:{silenceScale:5},options:{extra:{seed:42}}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
