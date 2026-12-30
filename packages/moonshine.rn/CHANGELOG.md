@@ -18,7 +18,7 @@ From [#590](https://github.com/deeeed/audiolab/pull/590).
 - Android and iOS: paths can be `file:/x`, `file://x`, `file:///x` or `file://localhost/x`, in `saveInputWavPath` too. Before, some of these were reported as missing, and so was a URI with an unescaped space before iOS 17. A `%` that does not start an escape stays as it is.
 - Android and iOS: a very long `chunkDurationMs`, such as one minute at 48 kHz, works. Before, the number overflowed and the audio was sent one sample at a time.
 - Web: `transcribe()` rejects with `MOONSHINE_TRANSCRIBE_ERROR` when the model fails. Before, it returned an empty or incomplete text as if it had worked.
-- Web: `vadThreshold` no longer changes anything. It is a speech probability on Android and iOS, but web compared it with the loudness, so the README's `0.5` dropped all speech.
+- Web: `vadThreshold` no longer changes anything, except that `0` still counts all audio as speech. It is a speech probability on Android and iOS, but web compared it with the loudness, so the README's `0.5` dropped all speech.
 - Web: two models can load at the same time after the last one was released. Before, the parts of one model could end up in two workers, and it never returned text.
 - Web: `transcribe()` with `wordTimestamps` works for a transcriber made with `createTranscriberFromMemory()` while something listens for events. Before, it tried to download a model named `[memory]` and failed.
 - Web: `transcribe()` with `wordTimestamps` and `webDecoderUrl` works on audio over 9 seconds while something listens for events. Before, a failed draft failed the whole call.

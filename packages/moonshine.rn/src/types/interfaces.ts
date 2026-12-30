@@ -44,8 +44,8 @@ export interface MoonshineModelOptions {
   vadLookBehindSampleCount?: number;
   vadMaxSegmentDurationMs?: number;
   /**
-   * Native only: speech probability from 0 to 1. Web ignores it and uses a fixed
-   * loudness gate.
+   * Native only: speech probability from 0 to 1. Web uses a fixed loudness gate
+   * and ignores it, except that 0 counts all audio as speech on every platform.
    */
   vadThreshold?: number;
   /** Native only. Web ignores it. */
