@@ -115,6 +115,7 @@ def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
         },
         "reference": engine["reference"],
         "training_overlap": engine["training_overlap"],
+        "known_empty": engine.get("known_empty", []),
     }
     receipt.update(measure(receipt))
     receipt["receipt_sha256"] = digest(receipt)
@@ -175,8 +176,8 @@ def publish(receipt: dict[str, Any], results: Path = RESULTS) -> Path:
         failed = [f"{c['check']}: {c['detail']}" for c in receipt.get("gate", {}).get("checks", []) if not c["passed"]]
         raise ReceiptError("Not published: " + "; ".join(found + failed))
     engine = ENGINES.get(receipt["engine"]["id"])
-    if engine is None or receipt["reference"] != engine["reference"] or mode_of(receipt["engine"]) != mode_of(engine):
-        raise ReceiptError("Not published: the reference or the mode differs from engines.json")
+    if engine is None or receipt["reference"] != engine["reference"] or mode_of(receipt["engine"]) != mode_of(engine) or receipt["known_empty"] != engine.get("known_empty", []):
+        raise ReceiptError("Not published: the reference, the mode or the known empty clips differ from engines.json")
     path = results / file_name(receipt)
     with path.open("x") as output:  # never overwrite
         output.write(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n")

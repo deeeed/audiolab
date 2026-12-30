@@ -236,6 +236,13 @@
     "source": "Moonshine v2 paper, full test-clean",
     "url": "https://arxiv.org/abs/2602.12241"
    },
+   "known_empty": [
+    {
+     "clip": "672-122797-0049",
+     "text": "SQUEAK SQUEAK",
+     "note": "The model returns nothing for this 2 s clip when it gets the clip whole. Both words count as errors. With the default VAD it hears them"
+    }
+   ],
    "training_overlap": {
     "status": "unknown",
     "evidence": "The training data is not fully published"
@@ -418,6 +425,13 @@
     "source": "Moonshine v2 paper, full test-clean",
     "url": "https://arxiv.org/abs/2602.12241"
    },
+   "known_empty": [
+    {
+     "clip": "672-122797-0049",
+     "text": "SQUEAK SQUEAK",
+     "note": "The model returns nothing for this 2 s clip when it gets the clip whole. Both words count as errors. With the default VAD it hears them"
+    }
+   ],
    "training_overlap": {
     "status": "unknown",
     "evidence": "The training data is not fully published"
@@ -787,7 +801,52 @@
   },
   {
    "id": "moonshine-tiny-web",
-   "name": "Moonshine tiny",
+   "name": "Moonshine tiny, default VAD",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "web"
+   ],
+   "model": {
+    "name": "tiny-en, first generation",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "tiny",
+    "files": [
+     {
+      "name": "encoder_model.onnx",
+      "url": "https://download.moonshine.ai/model/tiny/quantized/encoder_model.onnx",
+      "bytes": 7937661,
+      "sha256": "c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a",
+      "md5": "cdbcf3f564bf74f587b6e8739ad0c5bf"
+     },
+     {
+      "name": "decoder_model_merged.onnx",
+      "url": "https://download.moonshine.ai/model/tiny/quantized/decoder_model_merged.onnx",
+      "bytes": 20243286,
+      "sha256": "eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367",
+      "md5": "0e4f766b4b3f15855e0a0e9ae3fe42c5"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 5.13,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-tiny-web-whole",
+   "name": "Moonshine tiny, whole clip",
    "family": "Moonshine",
    "package": "@siteed/moonshine.rn",
    "streaming": false,
@@ -836,7 +895,52 @@
   },
   {
    "id": "moonshine-base-web",
-   "name": "Moonshine base",
+   "name": "Moonshine base, default VAD",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "web"
+   ],
+   "model": {
+    "name": "base-en, first generation",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "base",
+    "files": [
+     {
+      "name": "encoder_model.onnx",
+      "url": "https://download.moonshine.ai/model/base/quantized/encoder_model.onnx",
+      "bytes": 20513063,
+      "sha256": "1dd9ab0a7f987113d30affcba5a068d11c8f90fa0223caa3e491ade431ad9751",
+      "md5": "a5b6957277cfa6e989df8efd46e67e02"
+     },
+     {
+      "name": "decoder_model_merged.onnx",
+      "url": "https://download.moonshine.ai/model/base/quantized/decoder_model_merged.onnx",
+      "bytes": 42498870,
+      "sha256": "cc9f3cd6698a369c6008b41aa60aa3fb3322e7f03c9bdf19d8e6b7200afca4f3",
+      "md5": "d45ae8985f5f6cac1cd256e35907773e"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.64,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-base-web-whole",
+   "name": "Moonshine base, whole clip",
    "family": "Moonshine",
    "package": "@siteed/moonshine.rn",
    "streaming": false,

@@ -278,8 +278,20 @@ const DISCLOSURE: Column[] = [
 ]
 
 export function Models(): ReactNode {
-  const rows = newest(useReceipts(), (receipt) => receipt.engine.id).sort((a, b) => a.model.bytes - b.model.bytes)
-  return <Table caption="What each engine ran" columns={DISCLOSURE} rows={rows} />
+  const receipts = useReceipts()
+  const rows = newest(receipts, (receipt) => receipt.engine.id).sort((a, b) => a.model.bytes - b.model.bytes)
+  return (
+    <>
+      <Table caption="What each engine ran" columns={DISCLOSURE} rows={rows} />
+      {newest(receipts.filter((r) => r.known_empty.length > 0), (r) => r.engine.id).map((r) =>
+        r.known_empty.map(({ clip, text, note }) => (
+          <p key={`${r.engine.id} ${clip}`}>
+            <strong>{r.engine.name}</strong> leaves one clip of {r.scores.file.clip_count} empty: "{text}" (<code>{clip}</code>). {note}.
+          </p>
+        )),
+      )}
+    </>
+  )
 }
 
 /** The npm package in the app. A Mac runs the same engine through other bindings, which name themselves. */

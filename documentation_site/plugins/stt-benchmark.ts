@@ -20,7 +20,9 @@ export default function sttBenchmark(context: LoadContext): Plugin<SttReceipt[]>
           if (receipt.schema_version !== 'stt-receipt-v1' || !receipt.gate?.passed) {
             throw new Error(`${name} is not a receipt that passed the sanity gate`)
           }
-          return { ...receipt, file_name: name } as SttReceipt
+          const silent = new Set(file.clips.filter((clip: { text: string }) => !clip.text.trim()).map((clip: { id: string }) => clip.id))
+          const known_empty = receipt.known_empty.filter(({ clip }: { clip: string }) => silent.has(clip))
+          return { ...receipt, known_empty, file_name: name } as SttReceipt
         }),
       )
     },

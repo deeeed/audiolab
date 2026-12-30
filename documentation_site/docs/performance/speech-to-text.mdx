@@ -34,7 +34,7 @@ A new engine version adds a bar, so a loss of accuracy shows up here.
 - **Read speech only.** LibriSpeech is clean English from audiobooks. Expect more errors with noise, accents or several speakers.
 - **Languages differ.** This benchmark tests English only. Whisper `.en`, Moonshine, Parakeet and the Zipformer here are English-only models. TinyASR has a separate file for each group of languages, and the one here covers English, Russian and Ukrainian. Its size is for those three languages, not for all the languages TinyASR supports. Don't compare it with one file that packs dozens of languages.
 - **Memory differs by system.** Macs and iPhones report `phys_footprint`, Android reports total PSS. Compare engines on one device, not devices with each other. In the app, the number includes the app itself. On Macs, every engine except TinyASR runs inside Python, which adds a little.
-- **MLX uses the GPU.** The `parakeet-mlx` row shows what an Apple Silicon Mac can do. Every other result is CPU only. AudioLab has no MLX package.
+- **MLX uses the GPU.** The `parakeet-mlx` row shows what an Apple Silicon Mac can do. Every other result is CPU only. AudioLab has no MLX package. Its peak memory is mostly buffers that MLX keeps for reuse, which `mx.set_cache_limit` can lower.
 - **Parakeet 110M comes in two forms.** TDT and CTC are two decoders of one model, exported as separate files.
 - **Web runs other Moonshine models.** The package uses the first generation tiny and base models there, not the streaming ones.
 
@@ -47,7 +47,7 @@ A new engine version adds a bar, so a loss of accuracy shows up here.
 - **Cold load** is the first load in a new process, with the engine library already in memory. The system may still have the model file in memory. In Chrome it includes fetching the engine's WebAssembly. On an iPhone, Whisper also compiles its graphics code the first time after an install.
 - **Moonshine has two modes.** By default it cuts audio at pauses, which costs accuracy on these clips. Its published figure is for whole clips, so only the whole-clip run is compared with it.
 - **Moonshine starts fresh for every clip** on phones and computers, and that time does not count. Without that, Moonshine 0.1.6 began some transcripts with a "Yeah" that nobody said. `@siteed/moonshine.rn` 0.5.2 fixes it for live sessions.
-- **A result is published only if it passes a check.** Its word errors must be within 1.5 points of the reference, and no invented first word may appear in more than 2 clips. An engine missing from a table failed that check or has not run on that device.
+- **A result is published only if it passes a check.** Its word errors must be within 1.5 points of the reference, no invented first word may appear in more than 2 clips, and no transcript may be empty, except the ones named above. An engine missing from a table failed that check or has not run on that device.
 
 The [suite](https://github.com/deeeed/audiolab/tree/main/benchmarks/stt) has the clip list, the scorer and the commands to run it.
 

@@ -120,6 +120,21 @@ class Gate(unittest.TestCase):
         yeah = lambda i, text: ("Yeah. " if i < 3 else "") + errors(i, text)
         self.assertEqual(failed(receipts.score_raw(raw_receipt(yeah))), ["file: no repeated phantom prefix"])
 
+    def test_only_the_named_clip_may_be_empty(self) -> None:
+        def raw(index: int) -> dict:
+            found = raw_receipt(lambda i, text: "" if i == index else text)
+            found["engine"] |= {"id": "moonshine-small-streaming-en-whole", "options": {"vad_threshold": 0, "vad_max_segment_s": 60}}
+            return found
+
+        squeak = next(i for i, clip in enumerate(MANIFEST["clips"]) if clip["id"] == "672-122797-0049")
+        # The other checks do not matter here: a perfect transcript is too far from the reference.
+        empty = "file: no unexpected empty transcripts"
+        self.assertNotIn(empty, failed(receipts.score_raw(raw(squeak))))
+        self.assertIn(empty, failed(receipts.score_raw(raw(0 if squeak else 1))))
+        other = raw(squeak)
+        other["engine"] |= {"id": "whisper-base.en", "options": None}
+        self.assertIn(empty, failed(receipts.score_raw(other)))
+
     def test_yeah_in_live_mode_fails(self) -> None:
         raw = raw_receipt(wrong_words(0.04))
         live = set(MANIFEST["live_clip_ids"])

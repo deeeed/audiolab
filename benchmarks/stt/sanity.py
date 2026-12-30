@@ -16,7 +16,9 @@ def check(name: str, passed: bool, detail: str) -> dict[str, Any]:
     return {"check": name, "passed": bool(passed), "detail": detail}
 
 
-def accuracy_checks(mode: str, scores: dict[str, Any], reference: dict[str, Any]) -> list[dict[str, Any]]:
+def accuracy_checks(mode: str, receipt: dict[str, Any], known_empty: set[str]) -> list[dict[str, Any]]:
+    scores, reference = receipt["scores"][mode], receipt["reference"]
+    empty = [clip["id"] for clip in receipt[mode]["clips"] if not clip["text"].strip()]
     prefixes = scores["leading_insertions"]
     worst = max(prefixes, key=prefixes.get, default=None)
     total = sum(prefixes.values())
@@ -38,26 +40,27 @@ def accuracy_checks(mode: str, scores: dict[str, Any], reference: dict[str, Any]
             total <= MAX_LEADING_INSERTIONS_SHARE * scores["clip_count"],
             f"{total} of {scores['clip_count']} clips",
         ),
-        check(f"{mode}: no empty transcripts", scores["empty_clips"] == 0, f"{scores['empty_clips']} empty"),
+        # engines.json names the clips an engine is known to leave empty. They count as word errors all the same.
+        check(f"{mode}: no unexpected empty transcripts", set(empty) <= known_empty, f"{len(empty)} empty" + (f": {', '.join(empty)}" if empty else "")),
     ]
 
 
 def run_gate(receipt: dict[str, Any], manifest: dict[str, Any], manifest_sha256: str) -> dict[str, Any]:
     wanted = {clip["id"]: clip["wav_sha256"] for clip in manifest["clips"]}
     got = {clip["id"]: clip["wav_sha256"] for clip in receipt["file"]["clips"]}
-    build, reference = receipt["build"], receipt["reference"]
+    build = receipt["build"]
     checks = [
         check("manifest matches", receipt["suite"]["manifest_sha256"] == manifest_sha256, manifest["manifest_id"]),
         check("every clip ran on the pinned audio", got == wanted, f"{len(got)} of {len(wanted)} clips"),
         check("real device", receipt["device"]["tier"] in ("phone", "desktop", "browser"), receipt["device"]["tier"]),
         check("release build", build["release"] is True, "debug builds are several times slower"),
         check("built from a clean commit", bool(build["commit"]) and not build["dirty"], str(build["commit"])),
-        *accuracy_checks("file", receipt["scores"]["file"], reference),
+        *accuracy_checks("file", receipt, {known["clip"] for known in receipt["known_empty"]}),
     ]
     if receipt["live"]:
         live = {clip["id"]: clip["wav_sha256"] for clip in receipt["live"]["clips"]}
         wanted_live = {clip_id: wanted[clip_id] for clip_id in manifest["live_clip_ids"]}
         checks.append(check("every live clip ran on the pinned audio", live == wanted_live, f"{len(live)} of {len(wanted_live)} clips"))
         # 40 clips say little about the WER, so only the prefix and empty checks apply to live text.
-        checks += accuracy_checks("live", receipt["scores"]["live"], reference)[1:]
+        checks += accuracy_checks("live", receipt, set())[1:]
     return {"passed": all(item["passed"] for item in checks), "checks": checks}

@@ -45,6 +45,8 @@ export interface SttReceipt {
   memory: { metric: string | null; file_peak_mib: number | null; live_peak_mib: number | null }
   reference: { wer_percent: number; kind: string; source: string; url: string }
   training_overlap: { status: string; evidence: string }
+  /** Clips this run left empty, which engines.json lists as known. */
+  known_empty: { clip: string; text: string; note: string }[]
   scores: { file: SttScores; live: SttScores | null }
   speed: { publishable: boolean; file: SttSpeed; live: SttSpeed | null }
 }
