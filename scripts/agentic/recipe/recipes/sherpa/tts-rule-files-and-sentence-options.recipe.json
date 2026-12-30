@@ -27,6 +27,11 @@
       "id": "whole-archive",
       "claim": "The engine applies the rules of whole archives of both kinds.",
       "proofMode": "state"
+    },
+    {
+      "id": "only-planned",
+      "claim": "The app logs the planned errors and no others.",
+      "proofMode": "state"
     }
   ],
   "workflow": {
@@ -904,6 +909,42 @@
           "cut-file"
         ],
         "intent": "The app still speaks.",
+        "next": "check-errors"
+      },
+      "check-errors": {
+        "action": "audiolab.query",
+        "intent": "The app has logged these five failures, word for word, and nothing else since it started.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.checkLoggedErrors([\"maxNumSentences must be -1 or a whole number from 1 to 10000\", \"silenceScale must be from 0.01 to 10\", \"ruleFstsFile 'cut.fst' is cut off or damaged\", \"ruleFarsFile 'table-cut.far' is cut off or damaged\", \"ruleFarsFile 'list-cut.far' is cut off or damaged\"].map(function(m){return 'Failed to initialize TTS: Error: '+(globalThis.__AGENTIC__.getState().platform==='ios'?'':'Failed to initialize TTS: ')+m;})))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "prove-errors"
+      },
+      "prove-errors": {
+        "action": "assert_output",
+        "source": "check-errors",
+        "assert": {
+          "path": "$.ok",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "only-planned"
+        ],
+        "intent": "No unplanned error was logged.",
+        "next": "dismiss"
+      },
+      "dismiss": {
+        "action": "audiolab.query",
+        "intent": "Close the error banner, now that its messages are checked.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.dismissErrorBanner())",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
         "next": "done"
       },
       "done": {
