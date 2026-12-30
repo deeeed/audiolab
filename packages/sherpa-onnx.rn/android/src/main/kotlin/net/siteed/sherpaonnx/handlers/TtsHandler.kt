@@ -685,7 +685,8 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
     
     private fun saveAudio(audio: FloatArray, filePath: String) {
         if (AudioUtils.saveAsWav(audio, currentSampleRate, filePath)) return
-        File(filePath).delete()
+        val file = File(filePath)
+        if (file.exists() && !file.delete()) Log.w(TAG, "Could not delete the incomplete file ${file.name}")
         throw Exception("Could not write $filePath")
     }
 
