@@ -1,0 +1,84 @@
+buildscript {
+  ext.getExtOrDefault = { name, fallback ->
+    rootProject.ext.has(name) ? rootProject.ext.get(name) : fallback
+  }
+
+  repositories {
+    google()
+    mavenCentral()
+  }
+
+  dependencies {
+    classpath "com.android.tools.build:gradle:${getExtOrDefault('agpVersion', '8.7.2')}"
+    classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${getExtOrDefault('kotlinVersion', '2.0.21')}"
+  }
+}
+
+apply plugin: "com.android.library"
+// Generates NativeTinyAsrSpec from src/NativeTinyAsr.ts.
+apply plugin: "com.facebook.react"
+// AGP 9 ships built-in Kotlin support and registers the `kotlin` extension
+// itself. Applying the Kotlin plugin on top of it fails configuration with
+// "Cannot add extension with name 'kotlin'". Only apply it when nothing has
+// registered that extension yet.
+if (project.extensions.findByName('kotlin') == null) {
+  apply plugin: "kotlin-android"
+}
+
+def tinyAsrAar = new File(projectDir, '../prebuilt/android/TinyAsr-Android.aar')
+def ensureTinyAsrScript = new File(projectDir, '../scripts/ensure-android-artifacts.sh')
+def tinyAsrJniDir = new File(buildDir, 'tinyasr-aar')
+
+def prepareTinyAsrAndroidArtifact = tasks.register('prepareTinyAsrAndroidArtifact', Exec) {
+  // Always run: the script returns at once when the pinned AAR or a local build is in place.
+  outputs.upToDateWhen { false }
+  commandLine 'bash', ensureTinyAsrScript.absolutePath
+}
+
+// AGP cannot package a library that depends on a local .aar, so take its native libraries.
+def unpackTinyAsrAar = tasks.register('unpackTinyAsrAar', Sync) {
+  dependsOn prepareTinyAsrAndroidArtifact
+  from { zipTree(tinyAsrAar) }
+  include 'jni/**'
+  into tinyAsrJniDir
+}
+tasks.named('preBuild') { dependsOn unpackTinyAsrAar }
+
+android {
+  namespace "net.siteed.tinyasr"
+  compileSdkVersion getExtOrDefault('compileSdkVersion', 36)
+
+  defaultConfig {
+    minSdkVersion getExtOrDefault('minSdkVersion', 24)
+    targetSdkVersion getExtOrDefault('targetSdkVersion', 36)
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+
+  sourceSets {
+    main {
+      jniLibs.srcDir new File(tinyAsrJniDir, 'jni')
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+// android.kotlinOptions only exists when the kotlin-android plugin is applied;
+// AGP 9 built-in Kotlin drops it. Set the JVM target on the compile tasks instead.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+  compilerOptions {
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+  }
+}
+
+repositories {
+  google()
+  mavenCentral()
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+}

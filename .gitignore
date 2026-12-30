@@ -94,6 +94,12 @@ packages/moonshine.rn/prebuilt/ios/Moonshine.xcframework.zip
 packages/moonshine.rn/lib/
 packages/moonshine.rn/*.tgz
 
+packages/tinyasr.rn/lib/
+packages/tinyasr.rn/build/
+packages/tinyasr.rn/prebuilt/*/*
+!packages/tinyasr.rn/prebuilt/*/build-metadata.json
+packages/tinyasr.rn/*.tgz
+
 packages/sherpa-onnx.rn/prebuilt/
 packages/sherpa-onnx.rn/lib/
 apps/sherpa-voice/public/sherpa-onnx-wasm-combined.js
