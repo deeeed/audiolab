@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import {
+    AudioStudioModule,
+    useSharedAudioRecorder,
+    type AudioDataEvent,
+    type RecordingConfig,
+} from '@siteed/audio-studio'
+import type { TinyAsrModel, TinyAsrSession } from '@siteed/tinyasr.rn'
+import { Asset } from 'expo-asset'
+import { Platform } from 'react-native'
+
+import { loadTinyAsrModel, SAMPLE_RATE } from '../sttBenchmark/engines'
+import { downloadModel } from '../sttBenchmark/files'
+import { ENGINES, type SttEngineInfo } from '../sttBenchmark/suite'
+import { decodeMonoPcm16Wav } from '../utils/wav'
+import { readFileAsArrayBuffer } from '../utils/fileUtils'
+
+const FEED_SAMPLES = SAMPLE_RATE / 10
+
+function tinyAsrEngine(): SttEngineInfo {
+    const engine = ENGINES.find((candidate) => candidate.family === 'TinyASR')
+    if (!engine) throw new Error('engines.json has no TinyASR entry')
+    return engine
+}
+
+const RECORDING_CONFIG: RecordingConfig = {
+    interval: 100,
+    sampleRate: SAMPLE_RATE,
+    channels: 1,
+    keepAwake: true,
+    showNotification: false,
+    encoding: 'pcm_32bit',
+    streamFormat: 'float32',
+    output: { primary: { enabled: false }, compressed: { enabled: false } },
+}
+
+export interface TinyAsrDemoResult {
+    source: 'file' | 'microphone' | 'live file'
+    text: string
+    audioMs: number
+    /** Audio seconds per second of compute. */
+    speed: number
+}
+
+type Phase = 'idle' | 'loading' | 'ready' | 'transcribing' | 'listening' | 'stopping'
+
+function message(error: unknown): string {
+    return error instanceof Error ? error.message : String(error)
+}
+
+export function useTinyAsrDemo() {
+    const { startRecording, stopRecording } = useSharedAudioRecorder()
+    const modelRef = useRef<TinyAsrModel | null>(null)
+    const sessionRef = useRef<TinyAsrSession | null>(null)
+    const feedingRef = useRef<Promise<void>>(Promise.resolve())
+    const heardMsRef = useRef(0)
+    const computeMsRef = useRef(0)
+    const mountedRef = useRef(true)
+    const recordingRef = useRef(false)
+    const [phase, setPhase] = useState<Phase>('idle')
+    const [status, setStatus] = useState<string | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [loadMs, setLoadMs] = useState<number | null>(null)
+    const [transcript, setTranscript] = useState('')
+    const [result, setResult] = useState<TinyAsrDemoResult | null>(null)
+
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+            if (recordingRef.current) void stopRecording().catch(() => null)
+            recordingRef.current = false
+            const session = sessionRef.current
+            const model = modelRef.current
+            sessionRef.current = null
+            modelRef.current = null
+            void (async () => {
+                await feedingRef.current.catch(() => undefined)
+                await session?.release().catch(() => undefined)
+                await model?.unload().catch(() => undefined)
+            })()
+        }
+    }, [stopRecording])
+
+    const load = useCallback(async () => {
+        if (modelRef.current) return
+        setPhase('loading')
+        setError(null)
+        try {
+            const engine = tinyAsrEngine()
+            setStatus('Downloading the model')
+            if (Platform.OS !== 'web') await downloadModel(engine, setStatus)
+            const loaded = await loadTinyAsrModel(engine)
+            if (!mountedRef.current) {
+                await loaded.model.unload()
+                return
+            }
+            modelRef.current = loaded.model
+            setLoadMs(loaded.loadMs)
+            setPhase('ready')
+        } catch (loadError) {
+            setError(message(loadError))
+            setPhase('idle')
+        } finally {
+            setStatus(null)
+        }
+    }, [])
+
+    const openSession = useCallback(async (model: TinyAsrModel): Promise<TinyAsrSession> => {
+        const session = await model.createSession('en')
+        session.addListener(() => setTranscript(session.getTranscript().text))
+        sessionRef.current = session
+        feedingRef.current = Promise.resolve()
+        heardMsRef.current = 0
+        computeMsRef.current = 0
+        setTranscript('')
+        setResult(null)
+        return session
+    }, [])
+
+    const feed = useCallback((session: TinyAsrSession, samples: Float32Array): Promise<void> => {
+        const previous = feedingRef.current
+        const next = (async () => {
+            await previous
+            const startedAt = performance.now()
+            await session.feedPcm(samples)
+            computeMsRef.current += performance.now() - startedAt
+            heardMsRef.current += (samples.length / SAMPLE_RATE) * 1000
+        })()
+        feedingRef.current = next
+        return next
+    }, [])
+
+    const closeSession = useCallback(async (session: TinyAsrSession, source: TinyAsrDemoResult['source']) => {
+        await feedingRef.current
+        const startedAt = performance.now()
+        const final = await session.finish()
+        computeMsRef.current += performance.now() - startedAt
+        sessionRef.current = null
+        setTranscript(final.text)
+        setResult({
+            source,
+            text: final.text,
+            audioMs: heardMsRef.current,
+            speed: heardMsRef.current / Math.max(1, computeMsRef.current),
+        })
+    }, [])
+
+    const dropSession = useCallback(async () => {
+        const session = sessionRef.current
+        sessionRef.current = null
+        await session?.release().catch(() => undefined)
+    }, [])
+
+    const transcribeSample = useCallback(
+        async (live: boolean) => {
+            const model = modelRef.current
+            if (!model) return
+            setPhase('transcribing')
+            setError(null)
+            setResult(null)
+            try {
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                const asset = Asset.fromModule(require('../../public/audio_samples/jfk.wav'))
+                await asset.downloadAsync()
+                const wav = decodeMonoPcm16Wav(await readFileAsArrayBuffer(asset.localUri ?? asset.uri))
+                const samples = Float32Array.from(wav.samples)
+                if (live) {
+                    const session = await openSession(model)
+                    for (let start = 0; start < samples.length; start += FEED_SAMPLES) {
+                        await feed(session, samples.slice(start, start + FEED_SAMPLES))
+                    }
+                    await closeSession(session, 'live file')
+                } else {
+                    const startedAt = performance.now()
+                    const output = await model.transcribeSamples(samples, { language: 'en' })
+                    const elapsed = performance.now() - startedAt
+                    setTranscript(output.text)
+                    setResult({ source: 'file', text: output.text, audioMs: output.audioMs, speed: output.audioMs / elapsed })
+                }
+            } catch (runError) {
+                setError(message(runError))
+                await dropSession()
+            } finally {
+                setPhase('ready')
+            }
+        },
+        [closeSession, dropSession, feed, openSession],
+    )
+
+    const startListening = useCallback(async () => {
+        const model = modelRef.current
+        if (!model) return
+        setPhase('listening')
+        setError(null)
+        try {
+            const permission = await AudioStudioModule.requestPermissionsAsync()
+            if (permission.status !== 'granted') throw new Error('Microphone permission was not granted')
+            const session = await openSession(model)
+            await startRecording({
+                ...RECORDING_CONFIG,
+                onAudioStream: async (event: AudioDataEvent) => {
+                    const { data } = event
+                    if (!(data instanceof Float32Array) || sessionRef.current !== session) return
+                    await feed(session, data).catch((feedError: unknown) => setError(message(feedError)))
+                },
+            })
+            recordingRef.current = true
+            if (!mountedRef.current) await stopRecording()
+        } catch (startError) {
+            setError(message(startError))
+            await dropSession()
+            setPhase('ready')
+        }
+    }, [dropSession, feed, openSession, startRecording, stopRecording])
+
+    const stopListening = useCallback(async () => {
+        const session = sessionRef.current
+        if (!session) return
+        setPhase('stopping')
+        try {
+            recordingRef.current = false
+            await stopRecording()
+            await closeSession(session, 'microphone')
+        } catch (stopError) {
+            setError(message(stopError))
+            await dropSession()
+        } finally {
+            setPhase('ready')
+        }
+    }, [closeSession, dropSession, stopRecording])
+
+    return { error, load, loadMs, phase, result, startListening, status, stopListening, transcribeSample, transcript }
+}

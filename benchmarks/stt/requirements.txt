@@ -1,0 +1,5 @@
+-r ../audio-bench/requirements.txt
+moonshine-voice==0.1.6
+numpy>=2,<3
+pywhispercpp==1.5.3
+sherpa-onnx==2.0.4

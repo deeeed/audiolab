@@ -1,0 +1,125 @@
+"""Receipt files: one engine on one device, raw from the runner, then scored once and never changed."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import statistics
+from pathlib import Path
+from typing import Any
+
+import sanity
+import scoring
+
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE / "results"
+MANIFEST_BYTES = (HERE / "manifest.json").read_bytes()
+MANIFEST = json.loads(MANIFEST_BYTES)
+MANIFEST_SHA256 = hashlib.sha256(MANIFEST_BYTES).hexdigest()
+ENGINES = {engine["id"]: engine for engine in json.loads((HERE / "engines.json").read_text())["engines"]}
+SCHEMA = "stt-receipt-v1"
+# Load average per core above which speed is not worth publishing.
+MAX_LOAD_PER_CORE = 0.35
+PRIVATE = re.compile(r"/Users/|/home/|\.local\b|[\w.+-]+@[\w-]+\.\w+")
+
+
+class ReceiptError(ValueError):
+    pass
+
+
+def digest(receipt: dict[str, Any]) -> str:
+    body = {key: value for key, value in receipt.items() if key != "receipt_sha256"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+def speed(part: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not part:
+        return None
+    durations = {clip["id"]: clip["duration_s"] for clip in MANIFEST["clips"]}
+    audio = sum(durations[clip["id"]] for clip in part["clips"])
+    wall = sum(clip["wall_ms"] for clip in part["clips"]) / 1000
+    first = [clip["first_text_ms"] for clip in part["clips"] if clip.get("first_text_ms") is not None]
+    return {
+        "audio_s": round(audio, 3),
+        "wall_s": round(wall, 3),
+        "rtfx": round(audio / wall, 2),
+        "median_first_text_ms": round(statistics.median(first)) if first else None,
+    }
+
+
+def quiet(conditions: dict[str, Any]) -> bool | None:
+    """Whether other work could have slowed the run. None when the platform does not say."""
+    if conditions.get("load_avg_1m") is None:
+        return None
+    return conditions["load_avg_1m"] <= MAX_LOAD_PER_CORE * conditions["cpu_count"]
+
+
+def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
+    if raw.get("schema_version") != SCHEMA or raw.get("stage") != "raw":
+        raise ReceiptError("Not a raw stt-receipt-v1 file")
+    engine = ENGINES.get(raw["engine"]["id"])
+    if engine is None:
+        raise ReceiptError(f"Unknown engine {raw['engine']['id']}")
+    known = {clip["id"]: clip for clip in MANIFEST["clips"]}
+    for mode in ("file", "live"):
+        ids = [clip["id"] for clip in (raw[mode] or {"clips": []})["clips"]]
+        if len(set(ids)) != len(ids) or not set(ids) <= set(known):
+            raise ReceiptError(f"{mode} has unknown or repeated clips")
+        if mode == "file" and not ids:
+            raise ReceiptError("No clips")
+
+    def scores(mode: str) -> dict[str, Any] | None:
+        if not raw[mode]:
+            return None
+        texts = {clip["id"]: clip["text"] for clip in raw[mode]["clips"]}
+        return scoring.score([known[clip_id] for clip_id in texts], texts)
+
+    receipt = {
+        **raw,
+        "stage": "scored",
+        "engine": {**raw["engine"], **{key: engine[key] for key in ("name", "family", "package", "streaming")}},
+        "model": {
+            **{key: engine["model"][key] for key in ("name", "quantization", "languages", "files")},
+            "bytes": sum(file["bytes"] for file in engine["model"]["files"]),
+        },
+        "reference": engine["reference"],
+        "training_overlap": engine["training_overlap"],
+        "scores": {"scorer": "whisper-normalizer 1.0.1, jiwer 4.0.0", "file": scores("file"), "live": scores("live")},
+        "speed": {
+            "publishable": quiet(raw["conditions"]) is not False,
+            "file": speed(raw["file"]),
+            "live": speed(raw["live"]),
+        },
+    }
+    receipt["gate"] = sanity.run_gate(receipt, MANIFEST, MANIFEST_SHA256)
+    receipt["receipt_sha256"] = digest(receipt)
+    return receipt
+
+
+def file_name(receipt: dict[str, Any]) -> str:
+    parts = [receipt["created_at"][:10], receipt["device"]["slug"], receipt["engine"]["id"], receipt["receipt_sha256"][:8]]
+    return "_".join(parts) + ".json"
+
+
+def problems(receipt: dict[str, Any], name: str | None = None) -> list[str]:
+    """Why a receipt must not be in results/. Empty when it is fine."""
+    found = []
+    if receipt.get("receipt_sha256") != digest(receipt):
+        return ["the content does not match receipt_sha256; receipts are never edited"]
+    if receipt["stage"] != "scored" or not receipt["gate"]["passed"]:
+        found.append("the sanity gate did not pass")
+    if name and name != file_name(receipt):
+        found.append(f"expected the name {file_name(receipt)}")
+    if private := PRIVATE.search(json.dumps(receipt)):
+        found.append(f"private data: {private.group()}")
+    return found
+
+
+def publish(receipt: dict[str, Any], results: Path = RESULTS) -> Path:
+    if found := problems(receipt):
+        failed = [f"{c['check']}: {c['detail']}" for c in receipt.get("gate", {}).get("checks", []) if not c["passed"]]
+        raise ReceiptError("Not published: " + "; ".join(found + failed))
+    path = results / file_name(receipt)
+    with path.open("x") as output:  # never overwrite
+        output.write(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n")
+    return path

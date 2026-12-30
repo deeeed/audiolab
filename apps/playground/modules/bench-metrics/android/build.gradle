@@ -1,0 +1,14 @@
+apply plugin: 'com.android.library'
+
+group = 'net.siteed.benchmetrics'
+version = '1.0.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useDefaultAndroidSdkVersions()
+
+android {
+  namespace "net.siteed.benchmetrics"
+}

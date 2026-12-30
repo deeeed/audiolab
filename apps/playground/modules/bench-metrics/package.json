@@ -1,0 +1,7 @@
+{
+  "name": "bench-metrics",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Memory, thermal and battery readings for the STT benchmark screen",
+  "main": "src/index.ts"
+}
