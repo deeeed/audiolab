@@ -108,7 +108,7 @@ def verify(args: argparse.Namespace) -> int:
 
 
 def make_server(root: Path, out: Path, host: str, port: int) -> http.server.ThreadingHTTPServer:
-    known = {clip["id"] for clip in receipts.MANIFEST["clips"]}
+    clips = {f"/clips/{clip['id']}.wav": clip_path(root, clip["id"]) for clip in receipts.MANIFEST["clips"]}
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def reply(self, status: int, body: bytes = b"", kind: str = "text/plain") -> None:
@@ -116,6 +116,7 @@ def make_server(root: Path, out: Path, host: str, port: int) -> http.server.Thre
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.send_header("Content-Type", kind)
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -124,10 +125,9 @@ def make_server(root: Path, out: Path, host: str, port: int) -> http.server.Thre
             self.reply(204)
 
         def do_GET(self) -> None:
-            name = self.path.removeprefix("/clips/").removesuffix(".wav")
-            if name not in known:
+            if (clip := clips.get(self.path)) is None:
                 return self.reply(404)
-            self.reply(200, clip_path(root, name).read_bytes(), "audio/wav")
+            self.reply(200, clip.read_bytes(), "audio/wav")
 
         def do_POST(self) -> None:
             length = int(self.headers.get("Content-Length", 0))

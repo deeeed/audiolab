@@ -8,7 +8,7 @@
  * --dist is the output of `expo export -p web`. rerun.sh builds it.
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import os from 'node:os'
@@ -41,10 +41,16 @@ for (const id of wanted) if (!web.includes(id)) throw new Error(`${id} does not 
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css' }
 const dist = path.resolve(args.dist)
+// Only files found here are served, so no request can reach another folder.
+const pages = new Map(
+    readdirSync(dist, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(entry.parentPath, entry.name))
+        .map((file) => [`/${path.relative(dist, file).split(path.sep).join('/')}`, file]),
+)
 const site = http.createServer((request, response) => {
     const name = decodeURIComponent(new URL(request.url, 'http://localhost').pathname).replace(args['base-path'], '')
-    let file = path.join(dist, path.normalize(name))
-    if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) file = path.join(dist, 'index.html')
+    const file = pages.get(name) ?? pages.get('/index.html')
     response.setHeader('Content-Type', TYPES[path.extname(file)] ?? 'application/octet-stream')
     response.end(readFileSync(file))
 })
