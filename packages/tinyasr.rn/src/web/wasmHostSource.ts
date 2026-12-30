@@ -22,8 +22,12 @@ function createTinyAsrHost(emit) {
   var sessions = new Map();
   var detectors = new Map();
   var jobs = new Map();
+  // Tells the ids of this worker from those of one that failed before it.
+  var worker = Math.random().toString(36).slice(2, 10);
   var nextId = 1;
   var compiled = null;
+
+  function newId(kind) { return kind + '-' + worker + '-' + nextId++; }
 
   function fail(code, message) {
     var error = new Error(message);
@@ -190,7 +194,7 @@ function createTinyAsrHost(emit) {
       for (var i = 0; i < x.tinyasr_lang_count(handle); i += 1) {
         languages.push(runtime.text(x.tinyasr_lang(handle, i)));
       }
-      var modelId = 'model-' + nextId++;
+      var modelId = newId('model');
       models.set(modelId, { runtime: runtime, handle: handle });
       return {
         modelId: modelId,
@@ -216,7 +220,7 @@ function createTinyAsrHost(emit) {
         });
       });
       setContext(runtime, x.tinyasr_session_set_context, handle, params.context);
-      var sessionId = 'session-' + nextId++;
+      var sessionId = newId('session');
       sessions.set(sessionId, { runtime: runtime, handle: handle, finished: false });
       return { sessionId: sessionId, language: runtime.text(x.tinyasr_session_lang(handle)) };
     },
@@ -258,6 +262,12 @@ function createTinyAsrHost(emit) {
         var pieces = [];
         var processingMs = 0;
         var started = performance.now();
+        var pause = async function () {
+          processingMs += performance.now() - started;
+          await breathe();
+          started = performance.now();
+          if (job.cancelled) fail('CANCELLED', 'The transcription was cancelled.');
+        };
         x = runtime.x;
         file = runtime.checked('INVALID_LANGUAGE', function (error, errorLength) {
           return runtime.withText(params.language, function (language) {
@@ -284,12 +294,10 @@ function createTinyAsrHost(emit) {
                 words: pieces[pieces.length - 1],
               });
             }
-            processingMs += performance.now() - started;
-            await breathe();
-            started = performance.now();
-            if (job.cancelled) fail('CANCELLED', 'The transcription was cancelled.');
+            await pause();
           }
-          if (job.cancelled) fail('CANCELLED', 'The transcription was cancelled.');
+          // Silence has no pieces, so also let messages in here.
+          await pause();
         }
         processingMs += performance.now() - started;
         return { language: language, pieces: pieces, audioMs: durationMs, processingMs: processingMs };
@@ -323,7 +331,7 @@ function createTinyAsrHost(emit) {
       for (var i = 0; i < x.tinylid_num_languages(handle); i += 1) {
         languages.push(runtime.text(x.tinylid_language(handle, i)));
       }
-      var detectorId = 'detector-' + nextId++;
+      var detectorId = newId('detector');
       detectors.set(detectorId, { runtime: runtime, handle: handle });
       return { detectorId: detectorId, languages: languages, loadMs: performance.now() - started };
     },

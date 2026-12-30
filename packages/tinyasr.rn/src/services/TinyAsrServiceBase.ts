@@ -129,9 +129,12 @@ class Session implements TinyAsrSession {
 
   finish(): Promise<TinyAsrTranscription> {
     return call(async () => {
-      this.apply(await this.backend.finishSession(this.id));
-      await this.backend.releaseSession(this.id);
-      this.listeners.clear();
+      try {
+        this.apply(await this.backend.finishSession(this.id));
+      } finally {
+        // Also when a listener throws.
+        await this.release();
+      }
       return toTranscription(
         this.language,
         this.committedRaw,
@@ -177,10 +180,11 @@ class Session implements TinyAsrSession {
   }
 }
 
+// Shared by all services, because on iOS and Android they share one engine.
+let nextJob = 1;
+
 /** The API that iOS, Android and web share. Each platform passes its backend. */
 export class TinyAsrServiceBase {
-  private nextJob = 1;
-
   constructor(private readonly backend: TinyAsrBackend) {}
 
   getEngineInfo(): Promise<TinyAsrEngineInfo> {
@@ -280,8 +284,8 @@ export class TinyAsrServiceBase {
       if (signal?.aborted) {
         throw new TinyAsrError('CANCELLED', 'The transcription was cancelled.');
       }
-      const jobId = `job-${this.nextJob}`;
-      this.nextJob += 1;
+      const jobId = `job-${nextJob}`;
+      nextJob += 1;
       const running = work({
         ...toRequest(modelId, options.language, options),
         jobId,

@@ -76,11 +76,13 @@ def main() -> None:
             stream = recognizer.create_stream()
             stream.accept_waveform(rate, samples)
             recognizer.decode_stream(stream)
+            wall_time_s = time.perf_counter() - started
+            cpu_time_s = usage()[1] - cpu
             row = {
                 "clip_id": clip["id"],
                 "audio_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                "wall_time_s": time.perf_counter() - started,
-                "cpu_time_s": usage()[1] - cpu,
+                "wall_time_s": wall_time_s,
+                "cpu_time_s": cpu_time_s,
                 "ttft_ms": None,
                 "text": stream.result.text.strip(),
             }

@@ -25,6 +25,8 @@ lib/commonjs/NativeTinyAsr.js
 lib/commonjs/NativeTinyAsr.js.map
 lib/commonjs/index.js
 lib/commonjs/index.js.map
+lib/commonjs/index.web.js
+lib/commonjs/index.web.js.map
 lib/commonjs/models/catalog.js
 lib/commonjs/models/catalog.js.map
 lib/commonjs/models/index.js
@@ -35,6 +37,8 @@ lib/commonjs/services/TinyAsrService.web.js
 lib/commonjs/services/TinyAsrService.web.js.map
 lib/commonjs/services/TinyAsrServiceBase.js
 lib/commonjs/services/TinyAsrServiceBase.js.map
+lib/commonjs/shared.js
+lib/commonjs/shared.js.map
 lib/commonjs/types/backend.js
 lib/commonjs/types/backend.js.map
 lib/commonjs/types/interfaces.js
@@ -59,6 +63,8 @@ lib/module/NativeTinyAsr.js
 lib/module/NativeTinyAsr.js.map
 lib/module/index.js
 lib/module/index.js.map
+lib/module/index.web.js
+lib/module/index.web.js.map
 lib/module/models/catalog.js
 lib/module/models/catalog.js.map
 lib/module/models/index.js
@@ -69,6 +75,8 @@ lib/module/services/TinyAsrService.web.js
 lib/module/services/TinyAsrService.web.js.map
 lib/module/services/TinyAsrServiceBase.js
 lib/module/services/TinyAsrServiceBase.js.map
+lib/module/shared.js
+lib/module/shared.js.map
 lib/module/types/backend.js
 lib/module/types/backend.js.map
 lib/module/types/interfaces.js
@@ -93,6 +101,8 @@ lib/typescript/commonjs/NativeTinyAsr.d.ts
 lib/typescript/commonjs/NativeTinyAsr.d.ts.map
 lib/typescript/commonjs/index.d.ts
 lib/typescript/commonjs/index.d.ts.map
+lib/typescript/commonjs/index.web.d.ts
+lib/typescript/commonjs/index.web.d.ts.map
 lib/typescript/commonjs/models/catalog.d.ts
 lib/typescript/commonjs/models/catalog.d.ts.map
 lib/typescript/commonjs/models/index.d.ts
@@ -104,6 +114,8 @@ lib/typescript/commonjs/services/TinyAsrService.web.d.ts
 lib/typescript/commonjs/services/TinyAsrService.web.d.ts.map
 lib/typescript/commonjs/services/TinyAsrServiceBase.d.ts
 lib/typescript/commonjs/services/TinyAsrServiceBase.d.ts.map
+lib/typescript/commonjs/shared.d.ts
+lib/typescript/commonjs/shared.d.ts.map
 lib/typescript/commonjs/types/backend.d.ts
 lib/typescript/commonjs/types/backend.d.ts.map
 lib/typescript/commonjs/types/interfaces.d.ts
@@ -128,6 +140,8 @@ lib/typescript/module/NativeTinyAsr.d.ts
 lib/typescript/module/NativeTinyAsr.d.ts.map
 lib/typescript/module/index.d.ts
 lib/typescript/module/index.d.ts.map
+lib/typescript/module/index.web.d.ts
+lib/typescript/module/index.web.d.ts.map
 lib/typescript/module/models/catalog.d.ts
 lib/typescript/module/models/catalog.d.ts.map
 lib/typescript/module/models/index.d.ts
@@ -139,6 +153,8 @@ lib/typescript/module/services/TinyAsrService.web.d.ts
 lib/typescript/module/services/TinyAsrService.web.d.ts.map
 lib/typescript/module/services/TinyAsrServiceBase.d.ts
 lib/typescript/module/services/TinyAsrServiceBase.d.ts.map
+lib/typescript/module/shared.d.ts
+lib/typescript/module/shared.d.ts.map
 lib/typescript/module/types/backend.d.ts
 lib/typescript/module/types/backend.d.ts.map
 lib/typescript/module/types/interfaces.d.ts
@@ -172,11 +188,13 @@ scripts/ensure-ios-artifacts.sh
 setup.sh
 src/NativeTinyAsr.ts
 src/index.ts
+src/index.web.ts
 src/models/catalog.ts
 src/models/index.ts
 src/services/TinyAsrService.ts
 src/services/TinyAsrService.web.ts
 src/services/TinyAsrServiceBase.ts
+src/shared.ts
 src/types/backend.ts
 src/types/interfaces.ts
 src/utils/errors.ts

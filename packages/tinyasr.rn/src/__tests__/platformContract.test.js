@@ -107,3 +107,11 @@ test('the catalog lists the official packs', () => {
   expect(findTinyAsrModelPacks('sr-latn')[0]?.id).toBe('bg-sr-hr-bs-sl-mk');
   expect(findTinyAsrModelPacks('xx')).toEqual([]);
 });
+
+test('bundlers for browsers get the web entry', () => {
+  for (const entry of ['import', 'require']) {
+    const conditions = packageJson.exports['.'][entry];
+    expect(Object.keys(conditions)).toEqual(['types', 'browser', 'default']);
+    expect(conditions.browser).toMatch(/\/index\.web\.js$/);
+  }
+});

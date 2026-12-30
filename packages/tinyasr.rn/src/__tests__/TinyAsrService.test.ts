@@ -225,3 +225,30 @@ test('rejects a bad beam width before it reaches the engine', async () => {
     code: 'INVALID_ARGUMENT',
   });
 });
+
+test('frees a session when a listener throws while it finishes', async () => {
+  const session = await (await loadModel()).createSession('en');
+  session.addListener(() => {
+    throw new Error('listener');
+  });
+  mockNative.finishSession!.mockReturnValueOnce(
+    json({
+      events: [{ type: 'commit', words: [word('Hi.', 0)] }],
+      processingMs: 1,
+    })
+  );
+  await expect(session.finish()).rejects.toThrow('listener');
+  expect(mockNative.releaseSession).toHaveBeenCalledWith('s-1');
+});
+
+test('gives every transcription its own job, also across services', async () => {
+  mockNative.transcribeSamples!.mockImplementation(() =>
+    json({ language: 'en', pieces: [], audioMs: 0, processingMs: 0 })
+  );
+  for (const each of [new TinyAsrService(), new TinyAsrService()]) {
+    const model = await each.loadModel({ model: '/m', vad: '/v' });
+    await model.transcribeSamples([0], { language: 'en' });
+  }
+  const [first, second] = mockNative.transcribeSamples!.mock.calls;
+  expect(first![1]).not.toBe(second![1]);
+});

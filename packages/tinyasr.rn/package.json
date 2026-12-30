@@ -10,10 +10,12 @@
     ".": {
       "import": {
         "types": "./lib/typescript/module/index.d.ts",
+        "browser": "./lib/module/index.web.js",
         "default": "./lib/module/index.js"
       },
       "require": {
         "types": "./lib/typescript/commonjs/index.d.ts",
+        "browser": "./lib/commonjs/index.web.js",
         "default": "./lib/commonjs/index.js"
       }
     },
