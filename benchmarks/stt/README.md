@@ -9,6 +9,7 @@ It reuses the `clean-en` clips and the punctuation scorer of [`../audio-bench`](
 | `manifest.json` | 200 LibriSpeech test-clean clips with checksums, lengths and texts |
 | `engines.json` | Every engine with its model files, checksums and published word error rate |
 | `rerun.sh` | Runs the benchmark on this Mac, in Chrome or on a phone |
+| `run_phone.py` | Drives a phone over USB, one app launch per engine |
 | `stt.py` | Scores, publishes and checks receipts |
 | `sanity.py` | The check between a run and publication |
 
@@ -20,7 +21,7 @@ Nothing runs on a schedule. The first run downloads the audio and models to `~/.
 ./rerun.sh host
 ./rerun.sh web
 ./rerun.sh android SERIAL
-./rerun.sh ios LAN_ADDRESS
+./rerun.sh ios UDID
 ```
 
 `host` needs the TinyASR command line tool: run `packages/tinyasr.rn/setup.sh`, then `packages/tinyasr.rn/scripts/build-host-tool.sh`.
@@ -31,7 +32,7 @@ Phones need a release build of `apps/playground` that knows its commit:
 export EXPO_PUBLIC_GIT_COMMIT=$(git rev-parse HEAD) EXPO_PUBLIC_GIT_DIRTY=0
 ```
 
-The receipt records whether the phone was charging. Set `STT_BENCH_SCHEME` for another app variant, for example `audioplayground-development`.
+Each engine gets its own app launch, after five minutes of rest. The receipt records whether the phone was charging. For another app variant, set `STT_BENCH_APP` to its ID and `STT_BENCH_SCHEME` to its link scheme.
 
 ## Publish
 

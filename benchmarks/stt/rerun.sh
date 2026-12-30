@@ -3,8 +3,8 @@
 #
 #   rerun.sh host                     every engine on this Mac
 #   rerun.sh web                      the web engines in headless Chrome, release build
-#   rerun.sh android SERIAL           starts the run in the installed release app, over USB
-#   rerun.sh ios LAN_ADDRESS          prints the link to open on the iPhone
+#   rerun.sh android SERIAL           every engine in the installed release app, over USB
+#   rerun.sh ios UDID                 the same on an iPhone
 #
 # Afterwards: stt.py score RUN/*.raw.json, then stt.py publish RUN/*.scored.json.
 # STT_BENCH_HOME (default ~/.cache/audiolab-stt-bench) keeps audio, models and the Python environment.
@@ -18,7 +18,6 @@ PYTHON="$HOME_DIR/venv/bin/python"
 COOLDOWN="${STT_BENCH_COOLDOWN:-60}"
 TARGET="${1:-}"
 RUN="$HERE/runs/$(date +%Y%m%d-%H%M%S)-$TARGET"
-SCHEME="${STT_BENCH_SCHEME:-audioplayground}"
 
 setup() {
   if [[ ! -x "$PYTHON" ]]; then
@@ -37,12 +36,6 @@ git_state() {
   export EXPO_PUBLIC_GIT_COMMIT EXPO_PUBLIC_GIT_DIRTY
 }
 
-link() { # address of `stt.py serve` as the phone sees it
-  local engines
-  engines="$("$PYTHON" -c "import json; print(','.join(e['id'] for e in json.load(open('$HERE/engines.json'))['engines'] if '$TARGET' in e['platforms']))")"
-  echo "$SCHEME://stt-benchmark?autorun=1&clips=200&live=1&cooldown=$COOLDOWN&engines=$engines&clipsUrl=$1/clips&collect=$1"
-}
-
 case "$TARGET" in
   host)
     setup
@@ -57,21 +50,11 @@ case "$TARGET" in
     (cd "$REPO/apps/playground" && APP_VARIANT=production EXPO_WEB=true yarn expo export -p web --clear --output-dir "$RUN/dist")
     node "$HERE/run_web.mjs" --dist "$RUN/dist" --root "$HOME_DIR/data" --out "$RUN" --python "$PYTHON" --cooldown "$COOLDOWN" "${@:2}"
     ;;
-  android)
-    SERIAL="${2:?Usage: rerun.sh android SERIAL}"
+  android | ios)
+    DEVICE="${2:?Usage: rerun.sh $TARGET DEVICE}"
     setup
-    adb -s "$SERIAL" reverse tcp:8634 tcp:8634
-    # Release builds allow plain HTTP to localhost, not to 127.0.0.1.
-    # The quotes are for the shell on the phone, which would otherwise split the link at &.
-    adb -s "$SERIAL" shell am start -a android.intent.action.VIEW -d "'$(link http://localhost:8634)'"
-    "$PYTHON" "$HERE/stt.py" serve --root "$HOME_DIR/data" --out "$RUN"
-    ;;
-  ios)
-    ADDRESS="${2:?Usage: rerun.sh ios LAN_ADDRESS}"
-    setup
-    echo "Open on the iPhone, for example with: xcrun devicectl device process launch --payload-url"
-    link "http://$ADDRESS:8634"
-    "$PYTHON" "$HERE/stt.py" serve --root "$HOME_DIR/data" --out "$RUN" --host "$ADDRESS"
+    "$PYTHON" "$HERE/run_phone.py" "$TARGET" "$DEVICE" --root "$HOME_DIR/data" --out "$RUN" \
+      --app "${STT_BENCH_APP:-net.siteed.audioplayground}" --scheme "${STT_BENCH_SCHEME:-audioplayground}" --cooldown "${STT_BENCH_COOLDOWN:-300}" "${@:3}"
     ;;
   *)
     sed -n '2,13p' "$0" >&2
