@@ -24,7 +24,7 @@ describe('checkKeywords', () => {
   it('names a score or threshold that is not a number', () => {
     expect(check('▁HE : 1.5')).toThrow("has ':', which needs a number after ':'");
     expect(check('▁HE #high')).toThrow("has '#high', which needs a number after '#'");
-    for (const number of [':1e999', ':-1e999', ':1e-999', '#4e38']) {
+    for (const number of [':1e999', ':-1e999', ':1e-999', '#4e38', ':0x1p999']) {
       expect(check(`Y ${number}`)).toThrow(`has '${number}', which needs a number`);
     }
   });

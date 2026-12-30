@@ -27,11 +27,11 @@ enum KeywordsFile {
     }
 
     /// The number a word starts with is enough for the engine. It also ends the app on a number that
-    /// does not fit in a 32-bit float.
+    /// does not fit in a 32-bit float. Hexadecimal ones are refused.
     private static func startsWithFloat(_ text: String) -> Bool {
         let options: String.CompareOptions = [.regularExpression, .caseInsensitive]
         guard let found = text.range(
-            of: "^[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)(e[+-]?[0-9]+)?", options: options) else {
+            of: "^[+-]?(?!0x)([0-9]+\\.?[0-9]*|\\.[0-9]+)(e[+-]?[0-9]+)?", options: options) else {
             return text.range(of: "^[+-]?(inf|nan)", options: options) != nil
         }
         let number = text[found].lowercased()

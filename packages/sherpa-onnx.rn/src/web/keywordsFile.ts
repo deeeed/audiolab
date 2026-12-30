@@ -3,10 +3,10 @@ const words = (line: string) => line.split(/[ \t\v\f\r]+/).filter(Boolean);
 
 /**
  * The engine reads the number a word starts with. It also stops on a number that does not fit in a
- * 32-bit float.
+ * 32-bit float. Hexadecimal ones are refused.
  */
 function startsWithFloat(text: string): boolean {
-  const number = /^[+-]?(?:((?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)|inf|nan)/i.exec(text);
+  const number = /^[+-]?(?!0x)(?:((?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)|inf|nan)/i.exec(text);
   if (!number) return false;
   const digits = number[1];
   if (!digits) return true;

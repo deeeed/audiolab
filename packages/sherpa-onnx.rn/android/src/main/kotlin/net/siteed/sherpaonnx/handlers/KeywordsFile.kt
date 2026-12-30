@@ -7,8 +7,8 @@ import java.io.File
  * KeywordsFile.swift and keywordsFile.ts.
  */
 internal object KeywordsFile {
-    /** The number a word starts with is enough for the engine. */
-    private val NUMBER = Regex("^[+-]?(?:((?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?)|inf|nan)", RegexOption.IGNORE_CASE)
+    /** The number a word starts with is enough for the engine. Hexadecimal ones are refused. */
+    private val NUMBER = Regex("^[+-]?(?!0x)(?:((?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?)|inf|nan)", RegexOption.IGNORE_CASE)
 
     fun check(keywords: File, tokens: File) {
         val known = lines(tokens).filter { it.size > 1 }.map { it.first() }.toHashSet()

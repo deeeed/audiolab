@@ -34,7 +34,7 @@ class KeywordsFileTest {
     @Test fun `names a score or threshold that is not a number`() {
         assertEquals("Line 1 of keywords.txt has ':', which needs a number after ':': ▁HE : 1.5", errorOf("▁HE : 1.5"))
         assertEquals("Line 1 of keywords.txt has '#high', which needs a number after '#': ▁HE #high", errorOf("▁HE #high"))
-        for (number in listOf(":1e999", ":-1e999", ":1e-999", "#4e38")) {
+        for (number in listOf(":1e999", ":-1e999", ":1e-999", "#4e38", ":0x1p999")) {
             assertEquals("Line 1 of keywords.txt has '$number', which needs a number after '${number[0]}': Y $number", errorOf("Y $number"))
         }
     }

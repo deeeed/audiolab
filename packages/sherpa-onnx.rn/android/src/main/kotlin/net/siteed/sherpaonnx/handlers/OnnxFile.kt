@@ -6,7 +6,7 @@ import java.io.RandomAccessFile
 /**
  * Finds an .onnx file that was cut off or is something else. For VAD, keyword spotting and audio
  * tagging the engine ends the app on such a file. Only the outer protobuf fields are read, so a
- * damaged part inside one of them is not found.
+ * damaged part inside one of them, or a file that lacks only its last metadata, is not found.
  */
 internal object OnnxFile {
     private const val GRAPH = 7L
