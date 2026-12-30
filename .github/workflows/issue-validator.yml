@@ -33,9 +33,12 @@ jobs:
           script: |
             // The issue stays open either way: a report in another format can be right.
             const target = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number };
-            // The template is filled in when a version follows its hint.
-            const body = (context.payload.issue.body || '').replace(/<!--.*?-->/gs, '');
-            const complete = /version:[ \t]*\S/.test(body);
+            // Read the issue now: it may have been edited since it was opened.
+            const { data: issue } = await github.rest.issues.get(target);
+            const body = (issue.body || '').replace(/<!--.*?-->/gs, '');
+            const complete = ['expo-audio-studio version', 'Platform & OS version'].every(
+              field => new RegExp(`${field}:[ \\t]*\\S`).test(body)
+            );
             if (!complete) {
               await github.rest.issues.createComment({
                 ...target,
