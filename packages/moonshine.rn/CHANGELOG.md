@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-31
+
+From [#590](https://github.com/deeeed/audiolab/pull/590).
+
 ### Fixed
 
 - iOS: `transcribe()` frees its audio when it ends. Before, every call kept its samples in memory, and `release()` kept the model of a transcriber made with `createTranscriberFromMemory()`.
