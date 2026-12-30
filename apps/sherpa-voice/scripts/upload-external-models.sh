@@ -13,7 +13,8 @@
 #   ./scripts/upload-external-models.sh [--repo REPO_ID] [--dry-run]
 #
 # Required CDN file structure after upload:
-#   asr/encoder.onnx, decoder.onnx, joiner.onnx, tokens.txt
+#   asr/{encoder,joiner}-epoch-99-avg-1-chunk-16-left-128.int8.onnx,
+#       decoder-epoch-99-avg-1-chunk-16-left-128.onnx, tokens.txt, test_wavs/
 #   language-id/tiny-encoder.onnx, tiny-decoder.onnx
 #   vad/silero_vad_v5.onnx
 #   tts/model.onnx, tokens.txt, lexicon-en-us.txt
@@ -31,7 +32,7 @@ DRY_RUN=false
 WORK_DIR=$(mktemp -d)
 
 # Source URLs
-ASR_ARCHIVE="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2"
+ASR_ARCHIVE="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2"
 LANGID_ARCHIVE="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2"
 VAD_MODEL="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad_v5.onnx"
 TTS_ARCHIVE="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-icefall-en_US-ljspeech-low.tar.bz2"
@@ -66,10 +67,12 @@ curl -L --progress-bar "$ASR_ARCHIVE" -o "$WORK_DIR/asr-archive.tar.bz2"
 echo "Extracting ASR model files..."
 mkdir -p "$WORK_DIR/asr-extract"
 tar -xjf "$WORK_DIR/asr-archive.tar.bz2" -C "$WORK_DIR/asr-extract"
-find "$WORK_DIR/asr-extract" -name "*encoder*.onnx" -exec cp {} "$WORK_DIR/asr/encoder.onnx" \;
-find "$WORK_DIR/asr-extract" -name "*decoder*.onnx" ! -name "*encoder*" -exec cp {} "$WORK_DIR/asr/decoder.onnx" \;
-find "$WORK_DIR/asr-extract" -name "*joiner*.onnx" -exec cp {} "$WORK_DIR/asr/joiner.onnx" \;
-find "$WORK_DIR/asr-extract" -name "tokens.txt" -exec cp {} "$WORK_DIR/asr/tokens.txt" \;
+# webFeatures.ts loads these exact names (MODEL_CONFIGS['streaming-zipformer-en-general']).
+ASR_SUFFIX="epoch-99-avg-1-chunk-16-left-128"
+for file in "encoder-$ASR_SUFFIX.int8.onnx" "decoder-$ASR_SUFFIX.onnx" "joiner-$ASR_SUFFIX.int8.onnx" tokens.txt; do
+  cp "$WORK_DIR"/asr-extract/*/"$file" "$WORK_DIR/asr/$file"
+done
+cp -R "$WORK_DIR"/asr-extract/*/test_wavs "$WORK_DIR/asr/"
 echo "ASR files:" && ls -lh "$WORK_DIR/asr/"
 
 # --- Language ID ---

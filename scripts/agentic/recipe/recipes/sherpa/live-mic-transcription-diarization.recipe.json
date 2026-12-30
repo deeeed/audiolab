@@ -20,7 +20,7 @@
           "field": "status",
           "value": "pending"
         },
-        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.testLiveMicTranscriptionDiarization||!A.getLastResult){return {status:'error',error:'agentic bridge missing testLiveMicTranscriptionDiarization/getLastResult'};}return A.testLiveMicTranscriptionDiarization({durationMs:10000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-20m-mobile',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'});})())"
+        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.testLiveMicTranscriptionDiarization||!A.getLastResult){return {status:'error',error:'agentic bridge missing testLiveMicTranscriptionDiarization/getLastResult'};}return A.testLiveMicTranscriptionDiarization({durationMs:10000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-general',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'});})())"
       },
       "wait-live-mic-result": {
         "action": "audiolab.query",

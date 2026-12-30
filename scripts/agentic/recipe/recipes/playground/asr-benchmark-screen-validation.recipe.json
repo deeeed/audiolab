@@ -29,7 +29,7 @@
         "assert": {
           "operator": "gte",
           "field": "benchmarkModelCount",
-          "value": 3
+          "value": 2
         },
         "ref": "asr-benchmark-state"
       },

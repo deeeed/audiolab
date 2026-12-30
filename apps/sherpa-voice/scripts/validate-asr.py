@@ -9,7 +9,7 @@ Usage:
   python3 scripts/validate-asr.py whisper assets/audio/jfk.wav
 
 Model types:
-  streaming  — sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile (transducer, online)
+  streaming  — sherpa-onnx-streaming-zipformer-en-2023-06-26 (transducer, online)
   offline    — alias for whisper
   whisper    — sherpa-onnx-whisper-small (offline)
 
@@ -32,7 +32,7 @@ MODEL_BASE = os.environ.get(
 
 STREAMING_MODEL_DIR = os.path.join(
     MODEL_BASE,
-    'sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile'
+    'sherpa-onnx-streaming-zipformer-en-2023-06-26'
 )
 
 WHISPER_MODEL_DIR = os.environ.get(
@@ -80,9 +80,9 @@ def read_wav_samples(path: str) -> tuple[list[float], int]:
 def run_streaming(wav_path: str) -> dict:
     import sherpa_onnx
 
-    encoder = os.path.join(STREAMING_MODEL_DIR, 'encoder-epoch-99-avg-1.int8.onnx')
-    decoder = os.path.join(STREAMING_MODEL_DIR, 'decoder-epoch-99-avg-1.onnx')
-    joiner  = os.path.join(STREAMING_MODEL_DIR, 'joiner-epoch-99-avg-1.int8.onnx')
+    encoder = os.path.join(STREAMING_MODEL_DIR, 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx')
+    decoder = os.path.join(STREAMING_MODEL_DIR, 'decoder-epoch-99-avg-1-chunk-16-left-128.onnx')
+    joiner  = os.path.join(STREAMING_MODEL_DIR, 'joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx')
     tokens  = os.path.join(STREAMING_MODEL_DIR, 'tokens.txt')
 
     for f in [encoder, decoder, joiner, tokens]:
@@ -127,7 +127,7 @@ def run_streaming(wav_path: str) -> dict:
         'transcript': text.strip(),
         'init_ms': init_ms,
         'infer_ms': infer_ms,
-        'model': 'streaming-zipformer-en-20M',
+        'model': 'streaming-zipformer-en-general',
     }
 
 

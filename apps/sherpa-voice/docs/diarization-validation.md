@@ -502,7 +502,7 @@ Representative command:
 ```bash
 cd apps/sherpa-voice
 (sleep 2; say -r 180 'This is a controlled live microphone validation. Speaker one is talking now. The live transcription should hear this sentence and keep up with the audio stream.') &
-node scripts/agentic/cdp-bridge.mjs --device 'Pixel 6a' eval "JSON.stringify(globalThis.__AGENTIC__?.testLiveMicTranscriptionDiarization?.({durationMs:18000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-20m-mobile',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'}))"
+node scripts/agentic/cdp-bridge.mjs --device 'Pixel 6a' eval "JSON.stringify(globalThis.__AGENTIC__?.testLiveMicTranscriptionDiarization?.({durationMs:18000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-general',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'}))"
 ```
 
 ### Mobile defaults and tuning guidance
@@ -512,8 +512,10 @@ Use two separate defaults: one for **offline quality diarization** and one for *
 | Use case | Mid-range default (Pixel 6 / Pixel 6a class, iPhone 12 class) | New/high-end tuning |
 | --- | --- | --- |
 | Offline long diarization quality | 5-minute native file windows, fixed `numClusters` when known, `pyannote-segmentation-3-0/model.onnx`, `speaker-id-3dspeaker-eres2net-en`, 2 threads | Same quality profile first; optionally benchmark larger embeddings such as `speaker-id-nemo-titanet-large` before exposing as a user default |
-| Live transcription + turn attribution | `streaming-zipformer-en-20m-mobile`, `silero-vad-v5`, `speaker-id-en-voxceleb`, 100 ms chunks, `minTurnDurationMs=1000`, `speechPadMs=120`, `speakerThreshold=0.55`, 1-2 ASR/Speaker threads and VAD single-threaded | Try larger streaming ASR / extra ASR threads only if recipe evidence keeps average chunk processing below the chunk duration and queue depth <= 2 |
+| Live transcription + turn attribution | `streaming-zipformer-en-general`, `silero-vad-v5`, `speaker-id-en-voxceleb`, 100 ms chunks, `minTurnDurationMs=1000`, `speechPadMs=120`, `speakerThreshold=0.55`, 1-2 ASR/Speaker threads and VAD single-threaded | Try larger streaming ASR / extra ASR threads only if recipe evidence keeps average chunk processing below the chunk duration and queue depth <= 2 |
 | Live validation threshold | Replay realtime factor <= 1.0, mic max queue depth <= 2, drops = 0, final transcript count > 0 for controlled speech | Same pass criteria; higher quality models must still pass keep-up before becoming defaults |
+
+The Pixel 6a results above used `streaming-zipformer-en-20m-mobile`, which the app no longer offers because it [drops the first words after every start](../../../docs/ASR_ZIPFORMER_INVESTIGATION.md#why-the-20m-model-fails). `streaming-zipformer-en-general` needs more compute. Rerun both recipes on a phone before relying on the keep-up figures.
 
 Do **not** default live UX to the offline diarization quality stack. The PyAnnote segmentation + ERes2Net profile is accurate for file/windowed diarization, but the live path uses VAD boundaries plus per-turn speaker embeddings so it can stream partial/final transcripts and speaker updates with bounded memory.
 

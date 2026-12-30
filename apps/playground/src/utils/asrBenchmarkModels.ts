@@ -16,7 +16,6 @@ export interface MoonshineBenchmarkDescriptor {
     modelArch: MoonshineModelArch
     slug: string
     updateIntervalMs: number
-    webWordTimestampsSupported?: boolean
 }
 
 export interface WhisperBenchmarkDescriptor {
@@ -144,7 +143,6 @@ export const ASR_BENCHMARK_MODELS: AsrBenchmarkModel[] = [
             modelArch: 'small-streaming',
             slug: 'small-streaming-en',
             updateIntervalMs: 250,
-            webWordTimestampsSupported: true,
         },
     },
     {
@@ -163,7 +161,6 @@ export const ASR_BENCHMARK_MODELS: AsrBenchmarkModel[] = [
             modelArch: 'medium-streaming',
             slug: 'medium-streaming-en',
             updateIntervalMs: 250,
-            webWordTimestampsSupported: false,
         },
     },
     {
@@ -299,6 +296,40 @@ export const ASR_BENCHMARK_MODELS: AsrBenchmarkModel[] = [
     },
 ]
 
+/**
+ * `@siteed/moonshine.rn` has no small or medium model on web. It maps those
+ * names to first-generation tiny and base, so a web run is listed under the
+ * model that really runs.
+ */
+export const ASR_BENCHMARK_WEB_MODELS: AsrBenchmarkModel[] = [
+    {
+        id: 'moonshine-tiny-web',
+        name: 'Moonshine Tiny (web)',
+        description: 'First-generation offline Moonshine tiny-en model, run in the browser.',
+        engine: 'moonshine',
+        estimatedSizeLabel: '~28 MB download',
+        liveCapable: true,
+        recommendedUse: 'Browser runs only; phones run other Moonshine models',
+        rationale: 'The smaller of the two English models that Moonshine runs on web.',
+        moonshine: { modelArch: 'tiny', slug: 'tiny', updateIntervalMs: 250 },
+    },
+    {
+        id: 'moonshine-base-web',
+        name: 'Moonshine Base (web)',
+        description: 'First-generation offline Moonshine base-en model, run in the browser.',
+        engine: 'moonshine',
+        estimatedSizeLabel: '~63 MB download',
+        liveCapable: true,
+        recommendedUse: 'Browser runs only; phones run other Moonshine models',
+        rationale: 'The larger of the two English models that Moonshine runs on web.',
+        moonshine: { modelArch: 'base', slug: 'base', updateIntervalMs: 250 },
+    },
+]
+
+export function getAsrBenchmarkModels(platform: string): AsrBenchmarkModel[] {
+    return platform === 'web' ? ASR_BENCHMARK_WEB_MODELS : ASR_BENCHMARK_MODELS
+}
+
 export const ASR_BENCHMARK_MODEL_IDS = ASR_BENCHMARK_MODELS.map((model) => model.id)
 // Shared source for the on-device recommendation matrix. The direct Android
 // runner in apps/playground/scripts/agentic/direct-asr-benchmark.mjs reads the
@@ -328,7 +359,9 @@ export const ASR_BENCHMARK_SAMPLES: AsrBenchmarkSample[] = [
 ]
 
 export function getAsrBenchmarkModel(modelId: string): AsrBenchmarkModel | undefined {
-    return ASR_BENCHMARK_MODELS.find((model) => model.id === modelId)
+    return [...ASR_BENCHMARK_MODELS, ...ASR_BENCHMARK_WEB_MODELS].find(
+        (model) => model.id === modelId,
+    )
 }
 
 export function getMoonshineDownloadFiles(modelId: string): MoonshineBenchmarkDownloadFile[] {

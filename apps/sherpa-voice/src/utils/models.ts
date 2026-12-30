@@ -72,21 +72,11 @@ const REFERENCE_VOICE: DependencyMetadata = {
   description: 'Recording whose voice Pocket copies (10 s)',
 };
 
+/** Models that earlier versions offered. Their files are deleted at startup. */
+export const RETIRED_MODEL_IDS = ['streaming-zipformer-en-20m-mobile'];
+
 export const AVAILABLE_MODELS: ModelMetadata[] = [
   // ASR Models
-  {
-    id: 'streaming-zipformer-en-20m-mobile',
-    name: 'Streaming Zipformer (Mobile)',
-    description:
-      'Compact streaming model for real-time English transcription, optimized for mobile devices.',
-    type: 'asr',
-    size: 103 * 1024 * 1024, // 103 MB
-    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile.tar.bz2',
-    version: '2023-02-17',
-    language: 'en',
-    webPreloaded: true
-  },
-
   {
     id: 'streaming-zipformer-en-general',
     name: 'Streaming Zipformer (General)',
@@ -97,6 +87,7 @@ export const AVAILABLE_MODELS: ModelMetadata[] = [
     url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2',
     version: '2023-06-26',
     language: 'en',
+    webPreloaded: true,
   },
   {
     id: 'streaming-zipformer-ctc-small-2024-03-18',
@@ -104,7 +95,7 @@ export const AVAILABLE_MODELS: ModelMetadata[] = [
     description:
       'Upstream streaming English CTC model included as a serious live candidate, not just a demo baseline.',
     type: 'asr',
-    size: 64 * 1024 * 1024, // approximate compressed archive size
+    size: 184604253, // 176 MB
     url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18.tar.bz2',
     version: '2024-03-18',
     language: 'en',

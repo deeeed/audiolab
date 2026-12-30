@@ -136,25 +136,6 @@ const MODEL_CONFIGS: Record<string, PredefinedModelConfig> = {
         },
         ttsReferenceAudio: '0a67_enhanced.wav',
     },
-    'streaming-zipformer-en-20m-mobile': {
-        id: 'streaming-zipformer-en-20m-mobile',
-        modelType: 'asr',
-        asrConfig: {
-            modelType: 'zipformer',
-            numThreads: DEFAULT_NUM_THREADS,
-            decodingMethod: 'greedy_search',
-            maxActivePaths: DEFAULT_MAX_ACTIVE_PATHS,
-            streaming: true,
-            debug: false,
-            provider: 'cpu',
-            modelFiles: {
-                encoder: 'encoder-epoch-99-avg-1.int8.onnx',
-                decoder: 'decoder-epoch-99-avg-1.onnx',
-                joiner: 'joiner-epoch-99-avg-1.int8.onnx',
-                tokens: 'tokens.txt',
-            },
-        },
-    },
     'streaming-zipformer-en-general': {
         id: 'streaming-zipformer-en-general',
         modelType: 'asr',
@@ -164,7 +145,7 @@ const MODEL_CONFIGS: Record<string, PredefinedModelConfig> = {
             decodingMethod: 'greedy_search',
             maxActivePaths: DEFAULT_MAX_ACTIVE_PATHS,
             streaming: true,
-            debug: true,
+            debug: false,
             provider: 'cpu',
             modelFiles: {
                 encoder: 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx',

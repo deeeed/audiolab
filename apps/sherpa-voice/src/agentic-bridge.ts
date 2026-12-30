@@ -1182,7 +1182,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string)
 async function initializeLiveTranscriptionDiarizationServices(
     options: LiveTranscriptionDiarizationOptions
 ) {
-    const asrModelId = options.asrModelId ?? 'streaming-zipformer-en-20m-mobile'
+    const asrModelId = options.asrModelId ?? 'streaming-zipformer-en-general'
     const vadModelId = options.vadModelId ?? 'silero-vad-v5'
     const speakerIdModelId = options.speakerIdModelId ?? 'speaker-id-en-voxceleb'
 
@@ -2789,7 +2789,7 @@ if (__DEV__) {
             const BASE = FileSystem.documentDirectory + 'models/speaker-id/'
             const MODEL_FILE = BASE + 'campplus_en.onnx'
             // Use the zipformer test wav (16kHz speech) since no dedicated test wav for speaker ID
-            const ZIPFORMER_DIR = `${MODELS_BASE}/streaming-zipformer-en-20m-mobile/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile`
+            const ZIPFORMER_DIR = `${MODELS_BASE}/streaming-zipformer-en-general/sherpa-onnx-streaming-zipformer-en-2023-06-26`
             const wav = wavPath ?? ZIPFORMER_DIR + '/test_wavs/0.wav'
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {
@@ -3095,7 +3095,7 @@ if (__DEV__) {
 
         // One-shot ASR test: init + recognize + release
         // testASR('whisper', wavPath?) — use whisper-small-multilingual
-        // testASR('streaming', wavPath?) — use streaming-zipformer-en-20m-mobile
+        // testASR('streaming', wavPath?) — use streaming-zipformer-en-general
         // testASR('qwen3', wavPath?) — use Qwen3-ASR 0.6B int8 (Mandarin test wav)
         // testASR('cohere', wavPath?, language?) — use Cohere Transcribe 14-lang
         //   (`language` defaults to 'en'; bundled test wavs: en.wav, de.wav, zh.wav)
@@ -3113,7 +3113,7 @@ if (__DEV__) {
                     let defaultWav: string
 
                     if (isStreaming) {
-                        const dir = `${MODELS_BASE}/streaming-zipformer-en-20m-mobile/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile`
+                        const dir = `${MODELS_BASE}/streaming-zipformer-en-general/sherpa-onnx-streaming-zipformer-en-2023-06-26`
                         defaultWav = dir + '/test_wavs/1.wav'
                         config = {
                             modelDir: dir,
@@ -3125,9 +3125,9 @@ if (__DEV__) {
                             debug: false,
                             provider: 'cpu',
                             modelFiles: {
-                                encoder: 'encoder-epoch-99-avg-1.int8.onnx',
-                                decoder: 'decoder-epoch-99-avg-1.onnx',
-                                joiner: 'joiner-epoch-99-avg-1.int8.onnx',
+                                encoder: 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
+                                decoder: 'decoder-epoch-99-avg-1-chunk-16-left-128.onnx',
+                                joiner: 'joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
                                 tokens: 'tokens.txt',
                             },
                         }
@@ -3215,9 +3215,8 @@ if (__DEV__) {
                         if (backend.modelFiles) {
                             // The web backend may host a different variant of
                             // the same architecture than the native testASR
-                            // config (e.g. general Zipformer vs mobile) —
-                            // merge filenames so we fetch what's actually at
-                            // the registered modelBaseUrl.
+                            // config — merge filenames so we fetch what's
+                            // actually at the registered modelBaseUrl.
                             config.modelFiles = {
                                 ...config.modelFiles,
                                 ...backend.modelFiles,
@@ -3346,7 +3345,7 @@ if (__DEV__) {
 
         testStreamingPrimitives: (modelDir?: string, wavPath?: string) => {
             const op = 'streamingPrimitives'
-            const defaultModelDir = `${MODELS_BASE}/streaming-zipformer-en-20m-mobile/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile`
+            const defaultModelDir = `${MODELS_BASE}/streaming-zipformer-en-general/sherpa-onnx-streaming-zipformer-en-2023-06-26`
             const defaultWav = defaultModelDir + '/test_wavs/1.wav'
             const dir = modelDir ?? defaultModelDir
             const wav = wavPath ?? defaultWav
@@ -3366,9 +3365,9 @@ if (__DEV__) {
                         debug: false,
                         provider: 'cpu',
                         modelFiles: {
-                            encoder: 'encoder-epoch-99-avg-1.int8.onnx',
-                            decoder: 'decoder-epoch-99-avg-1.onnx',
-                            joiner: 'joiner-epoch-99-avg-1.int8.onnx',
+                            encoder: 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
+                            decoder: 'decoder-epoch-99-avg-1-chunk-16-left-128.onnx',
+                            joiner: 'joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
                             tokens: 'tokens.txt',
                         },
                     })
@@ -3435,9 +3434,9 @@ if (__DEV__) {
                         debug: false,
                         provider: 'cpu',
                         modelFiles: {
-                            encoder: 'encoder-epoch-99-avg-1.int8.onnx',
-                            decoder: 'decoder-epoch-99-avg-1.onnx',
-                            joiner: 'joiner-epoch-99-avg-1.int8.onnx',
+                            encoder: 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
+                            decoder: 'decoder-epoch-99-avg-1-chunk-16-left-128.onnx',
+                            joiner: 'joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
                             tokens: 'tokens.txt',
                         },
                     })
@@ -3483,7 +3482,7 @@ if (__DEV__) {
 
         testASRFull: (modelDir?: string, wavPath?: string) => {
             const op = 'asrFull'
-            const defaultModelDir = `${MODELS_BASE}/streaming-zipformer-en-20m-mobile/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile`
+            const defaultModelDir = `${MODELS_BASE}/streaming-zipformer-en-general/sherpa-onnx-streaming-zipformer-en-2023-06-26`
             const defaultWav = defaultModelDir + '/test_wavs/0.wav'
             const dir = modelDir ?? defaultModelDir
             const wav = wavPath ?? defaultWav
@@ -3503,9 +3502,9 @@ if (__DEV__) {
                         debug: false,
                         provider: 'cpu',
                         modelFiles: {
-                            encoder: 'encoder-epoch-99-avg-1.int8.onnx',
-                            decoder: 'decoder-epoch-99-avg-1.onnx',
-                            joiner: 'joiner-epoch-99-avg-1.int8.onnx',
+                            encoder: 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
+                            decoder: 'decoder-epoch-99-avg-1-chunk-16-left-128.onnx',
+                            joiner: 'joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx',
                             tokens: 'tokens.txt',
                         },
                     })
@@ -3852,7 +3851,7 @@ if (__DEV__) {
             const MODEL_ID = 'silero-vad-v5'
             const modelDir = `${MODELS_BASE}/${MODEL_ID}`
             // Use a bundled ASR test wav as default (has speech + silence)
-            const defaultWav = `${MODELS_BASE}/streaming-zipformer-en-20m-mobile/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile/test_wavs/1.wav`
+            const defaultWav = `${MODELS_BASE}/streaming-zipformer-en-general/sherpa-onnx-streaming-zipformer-en-2023-06-26/test_wavs/1.wav`
             const wav = wavPath ?? defaultWav
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {

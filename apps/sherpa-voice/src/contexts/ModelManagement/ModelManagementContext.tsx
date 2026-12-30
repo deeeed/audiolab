@@ -27,7 +27,7 @@ import {
   createWebVadModelState,
   isWebModelEnabled,
 } from '../../utils/constants';
-import { AVAILABLE_MODELS, ModelType, type ModelMetadata } from '../../utils/models';
+import { AVAILABLE_MODELS, RETIRED_MODEL_IDS, ModelType, type ModelMetadata } from '../../utils/models';
 import { isModelAvailableInCurrentApp } from '../../utils/modelSupport';
 import type { ModelManagementContextType, ModelManagementProviderProps, ModelState, ModelStatus } from './types';
 import { baseLogger } from '../../config';
@@ -299,6 +299,16 @@ export function ModelManagementProvider({
   }, [storageKey]); // Include storageKey dependency
 
   // Load saved model states on mount
+  // The app no longer lists retired models, so people can't free this space themselves.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    for (const id of RETIRED_MODEL_IDS) {
+      FileSystem.deleteAsync(getModelDirectoryPath(id), { idempotent: true }).catch(e => {
+        logger.warn(`Failed to delete retired model ${id}: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    }
+  }, []);
+
   useEffect(() => {
     logger.info(`Platform: ${Platform.OS}, documentDirectory: ${FileSystem.documentDirectory}`);
     loadSavedModelStates();
