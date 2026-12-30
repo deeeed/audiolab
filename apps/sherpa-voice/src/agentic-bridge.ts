@@ -2460,6 +2460,10 @@ if (__DEV__) {
             overrides: {
                 config?: Record<string, unknown>
                 options?: TtsOptions
+                /** Writes `base64`, or the first `bytes` of the model file `from`, to `to`. */
+                writeFile?:
+                    | { to: string; base64: string }
+                    | { to: string; from: string; bytes: number }
             } = {}
         ) => {
             const op = 'ttsModel'
@@ -2478,6 +2482,24 @@ if (__DEV__) {
                 const timing: Record<string, number> = {}
                 const modelDir = `${MODELS_BASE}/${modelId}`
                 try {
+                    const file = overrides.writeFile
+                    if (file) {
+                        const encoding = FileSystem.EncodingType.Base64
+                        await FileSystem.writeAsStringAsync(
+                            `file://${modelDir}/${file.to}`,
+                            'base64' in file
+                                ? file.base64
+                                : await FileSystem.readAsStringAsync(
+                                      `file://${modelDir}/${file.from}`,
+                                      {
+                                          encoding,
+                                          position: 0,
+                                          length: file.bytes,
+                                      }
+                                  ),
+                            { encoding }
+                        )
+                    }
                     const t0 = Date.now()
                     const initResult = await TTS.initialize({
                         ...ttsConfig,

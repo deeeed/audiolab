@@ -1,8 +1,6 @@
 package net.siteed.sherpaonnx.handlers
 
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -19,10 +17,8 @@ class TtsModelFilesTest {
         createNewFile()
     }.absolutePath
 
-    /** A file that starts like an OpenFst file or archive. */
-    private fun rule(path: String, format: Int = TtsModelFiles.FST) = touch(path).also {
-        File(it).writeBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(format).array())
-    }
+    private fun rule(path: String, content: ByteArray = FstBytes().vector().toByteArray()) =
+        touch(path).also { File(it).writeBytes(content) }
 
     private fun files(vararg config: Pair<String, String>) =
         TtsModelFiles(folder.root.path) { mapOf(*config)[it] }
@@ -70,9 +66,9 @@ class TtsModelFilesTest {
         touch("model.onnx")
         val date = rule("date-zh.fst")
         val number = rule("number-zh.fst")
-        fun rules(value: String) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).rules("ruleFstsFile", setOf(TtsModelFiles.FST))
+        fun rules(value: String) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).rules("ruleFstsFile", archive = false)
         assertEquals("$date,$number", rules("date-zh.fst, $number"))
-        assertEquals("", files("modelFile" to "model.onnx").rules("ruleFstsFile", setOf(TtsModelFiles.FST)))
+        assertEquals("", files("modelFile" to "model.onnx").rules("ruleFstsFile", archive = false))
         // The model in the folder of its archive, one rule file next to that folder.
         File(folder.root, "model.onnx").delete()
         touch("archive/model.onnx")
@@ -86,28 +82,32 @@ class TtsModelFilesTest {
 
     @Test fun rejectsFilesThatAreNotRules() {
         touch("model.onnx")
-        fun rules(name: String, formats: Set<Int>) =
-            files("modelFile" to "model.onnx", "ruleFile" to name).rules("ruleFile", formats)
-        val table = rule("table.far", 2125656924)
-        val list = rule("list.far", 5656924)
+        fun rules(name: String, archive: Boolean) =
+            files("modelFile" to "model.onnx", "ruleFile" to name).rules("ruleFile", archive)
+        val content = FstBytes().vector().toByteArray()
+        val table = rule("table.far", FstBytes.table(content))
+        val list = rule("list.far", FstBytes.list(content))
         val fst = rule("number.fst")
-        assertEquals("$table,$list,$fst", rules("table.far,list.far,number.fst", TtsModelFiles.FAR))
+        assertEquals("$table,$list,$fst", rules("table.far,list.far,number.fst", archive = true))
+        rule("cut.far", content.copyOf(content.size - 1))
+        val cut = assertThrows(Exception::class.java) { rules("table.far,cut.far", archive = true) }
+        assertEquals("ruleFile 'cut.far' is cut off or damaged", cut.message)
         touch("empty")
         File(folder.root, "page.html").writeText("<html>")
-        for ((name, formats) in listOf("empty" to TtsModelFiles.FAR, "page.html" to TtsModelFiles.FAR, "table.far" to setOf(TtsModelFiles.FST))) {
-            val error = assertThrows(Exception::class.java) { rules(name, formats) }
+        for ((name, archive) in listOf("empty" to true, "page.html" to true, "table.far" to false)) {
+            val error = assertThrows(Exception::class.java) { rules(name, archive) }
             assertEquals("ruleFile '$name' is not a rule file the engine can read", error.message)
         }
         for (name in listOf("echo hi |", "number.fst:12")) {
             val path = rule(name)
-            val error = assertThrows(Exception::class.java) { rules(name, setOf(TtsModelFiles.FST)) }
+            val error = assertThrows(Exception::class.java) { rules(name, archive = false) }
             assertEquals("ruleFile '$path' is a path the engine cannot open", error.message)
         }
         // The app names the file, but its folder has a comma.
         touch("a,b/model.onnx")
         val inFolder = rule("a,b/number.fst")
         val folder = TtsModelFiles(File(folder.root, "a,b").path) { mapOf("modelFile" to "model.onnx", "ruleFile" to "number.fst")[it] }
-        val error = assertThrows(Exception::class.java) { folder.rules("ruleFile", setOf(TtsModelFiles.FST)) }
+        val error = assertThrows(Exception::class.java) { folder.rules("ruleFile", archive = false) }
         assertEquals("ruleFile '$inFolder' is a path the engine cannot open", error.message)
     }
 
@@ -129,6 +129,17 @@ class TtsModelFilesTest {
         for (bad in listOf(0.0, -1.0, 2.5, 2147483648.0, 1e12, Double.NaN, Double.POSITIVE_INFINITY)) {
             val error = assertThrows(IllegalArgumentException::class.java) { checkedNumSteps(bad) }
             assertEquals("numSteps must be a whole number from 1 to 2147483647", error.message)
+        }
+    }
+
+    @Test fun acceptsOnlySentenceOptionsTheEngineCanUse() {
+        assertEquals(listOf(-1, 1, 10_000), listOf(-1.0, 1.0, 10_000.0).map(::checkedMaxNumSentences))
+        assertEquals(listOf(0.01f, 0.2f, 10f), listOf(0.01, 0.2, 10.0).map(::checkedSilenceScale))
+        for (bad in listOf(0.0, -2.0, 2.5, 10_001.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertThrows(IllegalArgumentException::class.java) { checkedMaxNumSentences(bad) }
+        }
+        for (bad in listOf(0.0, -1.0, 10.1, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertThrows(IllegalArgumentException::class.java) { checkedSilenceScale(bad) }
         }
     }
 }

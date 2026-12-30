@@ -129,6 +129,7 @@ export interface OfflineTtsInstance {
     sid: number;
     speed: number;
     phonemeCodepoints?: number[][];
+    silenceScale?: number;
   }) => {
     samples: Float32Array;
     sampleRate: number;
@@ -226,7 +227,13 @@ export interface SherpaOnnxTtsModule {
       type: string;
       files: Record<string, string>;
     },
-    options?: { numThreads?: number; debug?: boolean | number }
+    options?: {
+      numThreads?: number;
+      debug?: boolean | number;
+      ruleFsts?: string;
+      ruleFars?: string;
+      maxNumSentences?: number;
+    }
   ) => OfflineTtsInstance;
 }
 

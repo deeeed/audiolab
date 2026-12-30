@@ -19,6 +19,8 @@ import CSherpaOnnx
     private var needsReferenceAudio = false
     /// Lexicon files of a Kitten model, or nil when another model is loaded.
     private var kittenText: KittenText?
+    /// Goes with every generation, because most models ignore the one in the engine config.
+    private var silenceScale: Float = 0.2
     private var sampleRate: Int = 16000
     private var audioPlayer: AVAudioPlayer?
     private var isGenerating: Bool = false
@@ -58,7 +60,9 @@ import CSherpaOnnx
             var cTtsConfig = sherpaOnnxOfflineTtsConfig(
                 model: model,
                 ruleFsts: try TtsModels.rules(config, "ruleFstsFile"),
-                ruleFars: try TtsModels.rules(config, "ruleFarsFile"))
+                ruleFars: try TtsModels.rules(config, "ruleFarsFile"),
+                maxNumSentences: try TtsModels.maxNumSentences(config))
+            silenceScale = try TtsModels.silenceScale(config)
 
             needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
             kittenText = config["ttsModelType"] as? String == "kitten" ? try KittenText(lexicon: String(cString: model.kitten.lexicon)) : nil
@@ -157,7 +161,7 @@ import CSherpaOnnx
             
             // Generate speech
             var options = SherpaOnnxGenerationConfigSwift(
-                speed: speakingRate, sid: speakerId, phonemeCodepoints: phonemeCodepoints)
+                silenceScale: silenceScale, speed: speakingRate, sid: speakerId, phonemeCodepoints: phonemeCodepoints)
             if let numSteps = config["numSteps"] as? NSNumber {
                 // The engine takes a 32-bit step count. A JS number can be a fraction or out of range.
                 guard let steps = Int32(exactly: numSteps.doubleValue), steps >= 1 else {
