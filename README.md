@@ -33,6 +33,7 @@ Audio processing monorepo for React Native and Expo — recording, analysis, vis
 | [`@siteed/react-native-essentia`](packages/react-native-essentia/) | Audio feature extraction via Essentia; deprecated: no longer maintained, kept for reference |
 | [`@siteed/sherpa-onnx.rn`](packages/sherpa-onnx.rn/) | On-device speech-to-text and text-to-speech |
 | [`@siteed/moonshine.rn`](packages/moonshine.rn/) | Moonshine speech transcription and intent recognition for iOS, Android, and web |
+| [`@siteed/tinyasr.rn`](packages/tinyasr.rn/) | TinyASR speech transcription and language identification for iOS, Android, and web |
 
 ## Apps
 

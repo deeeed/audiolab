@@ -11,6 +11,7 @@ Audio processing monorepo for React Native, Expo, and Web (recording, analysis, 
   - `@siteed/audio-ui` (`packages/audio-ui`) — React Native Skia audio visualizations (waveforms, spectrograms).
   - `@siteed/sherpa-onnx.rn` (`packages/sherpa-onnx.rn`) — On-device speech-to-text, TTS, and diarization.
   - `@siteed/moonshine.rn` (`packages/moonshine.rn`) — Moonshine speech transcription and intent recognition (iOS, Android, web).
+  - `@siteed/tinyasr.rn` (`packages/tinyasr.rn`) — TinyASR speech transcription and language identification (iOS, Android, web).
   - `@siteed/react-native-essentia` (`packages/react-native-essentia`) — Deprecated; kept for reference only. Do not release or publish.
 - **Applications:**
   - `apps/playground` (`audio-playground`) — Main demo and validation app showcasing all packages.
@@ -30,6 +31,7 @@ yarn workspace @siteed/audio-studio build           # Also: typecheck, test, lin
 yarn workspace @siteed/audio-ui build               # Also: typecheck, lint
 yarn workspace @siteed/moonshine.rn typecheck       # Also: test
 yarn workspace @siteed/sherpa-onnx.rn typecheck     # Also: test, lint
+yarn workspace @siteed/tinyasr.rn typecheck         # Also: test, lint
 yarn workspace audio-playground typecheck           # Also: lint, test:config
 
 # Run playground app (always build workspace deps first)

@@ -6,6 +6,9 @@ One format and one scorer for speech-to-text and speaker detection on phones, Ma
 - `prepare_dataset.py` downloads the public audio and checks it.
 - `score_audio_bench.py` computes every accuracy and speed number from raw output. Devices never report their own scores.
 - `runners/sherpa_asr.py` is a small runner that shows the format.
+- `runners/tinyasr_asr.py` runs the C++ core of `@siteed/tinyasr.rn`. Build it first with `packages/tinyasr.rn/scripts/build-host-tool.sh`.
+- `runners/moonshine_asr.py` runs the `moonshine-voice` Python package.
+- `score_punctuation.py` scores punctuation and capital letters of LibriSpeech runs. It needs `test-clean.json` from [LibriSpeech-PC](https://www.openslr.org/145/).
 
 ## Setup
 

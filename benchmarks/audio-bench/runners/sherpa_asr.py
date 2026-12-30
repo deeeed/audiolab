@@ -28,6 +28,12 @@ def now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
+def usage() -> tuple[float, float]:
+    """Peak RSS in MiB and CPU seconds of this process."""
+    used = resource.getrusage(resource.RUSAGE_SELF)
+    return used.ru_maxrss / (1024 * 1024 if sys.platform == "darwin" else 1024), used.ru_utime + used.ru_stime
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model-dir", type=Path, required=True)
@@ -36,6 +42,7 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--host", required=True, help="Public name for this machine, for example 'MacBook Pro M5 Max'")
     parser.add_argument("--num-threads", type=int, default=4)
+    parser.add_argument("--precision", choices=("fp32", "int8"), default="fp32")
     parser.add_argument("--limit", type=int, help="Only the first N clips, for a trial")
     parser.add_argument("--overlap-status", default="unknown")
     parser.add_argument("--overlap-evidence", default="The training data is not fully published")
@@ -46,11 +53,13 @@ def main() -> None:
     clips = data["clips"][: args.limit]
     if not clips:
         raise SystemExit(f"{args.slice} has no clips")
-    (encoder,) = args.model_dir.glob("*-encoder.onnx")
-    (decoder,) = args.model_dir.glob("*-decoder.onnx")
+    suffix = ".int8.onnx" if args.precision == "int8" else ".onnx"
+    (encoder,) = args.model_dir.glob(f"*-encoder{suffix}")
+    (decoder,) = args.model_dir.glob(f"*-decoder{suffix}")
     (tokens,) = args.model_dir.glob("*-tokens.txt")
 
     started_at = now()
+    rss_before_load, _ = usage()
     started = time.perf_counter()
     recognizer = sherpa_onnx.OfflineRecognizer.from_whisper(
         encoder=str(encoder), decoder=str(decoder), tokens=str(tokens), num_threads=args.num_threads
@@ -62,6 +71,7 @@ def main() -> None:
         for clip in clips:
             path = args.dataset_root / clip["audio"]["path"]
             samples, rate = soundfile.read(path, dtype="float32")
+            _, cpu = usage()
             started = time.perf_counter()
             stream = recognizer.create_stream()
             stream.accept_waveform(rate, samples)
@@ -70,6 +80,7 @@ def main() -> None:
                 "clip_id": clip["id"],
                 "audio_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                 "wall_time_s": time.perf_counter() - started,
+                "cpu_time_s": usage()[1] - cpu,
                 "ttft_ms": None,
                 "text": stream.result.text.strip(),
             }
@@ -78,8 +89,7 @@ def main() -> None:
     digest = hashlib.sha256()
     for path in (encoder, decoder, tokens):
         digest.update(path.read_bytes())
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak_mib = peak / (1024 * 1024 if sys.platform == "darwin" else 1024)
+    peak_mib, _ = usage()
     run = {
         "schema_version": "audio-bench-v1",
         "run_id": args.out_dir.name,
@@ -98,7 +108,7 @@ def main() -> None:
         "model": {
             "asr_id": args.model_dir.name,
             "asr_revision": f"sha256:{digest.hexdigest()}",
-            "asr_precision": "fp32",
+            "asr_precision": args.precision,
             "diar_id": None,
             "runtime": f"sherpa-onnx=={sherpa_onnx.__version__}",
             "streaming": False,
@@ -120,6 +130,7 @@ def main() -> None:
                 "memory_model": "unified_lpddr5x" if sys.platform == "darwin" else None,
                 "rank_scope": "within_device_class_only",
                 "peak_process_rss_mib": peak_mib,
+                "rss_before_load_mib": rss_before_load,
             },
             "power": {"source": "unavailable", "joules_per_audio_min": None},
         },
