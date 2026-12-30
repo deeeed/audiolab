@@ -1,0 +1,1533 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice TTS: Kitten text over the model's limit",
+  "description": "Android and iOS. Kitten takes 512 tokens at a time and used to end the app above that. Speaks 14 sentences, one very long sentence and one long phoneme sentence, transcribes each WAV on the device and compares every word in its place. A lost, added or moved word fails. A word that is heard as one with at most two other letters, such as tree for trees, counts as misheard. Two more inputs hide their length: words between ideographic spaces, and a lexicon with 33 phonemes for one short word, in both of its line formats. A single word over the limit must return an error. Then speaks a short text with Kitten, Pocket and VITS and compares every word. Last, the app never restarted. Start it in a freshly launched app.",
+  "proofTargets": [
+    {
+      "id": "full-text",
+      "claim": "Kitten speaks the 897-character text that crashed, in full and in order, and the app does not restart.",
+      "proofMode": "state"
+    },
+    {
+      "id": "long-sentence",
+      "claim": "One sentence over the limit is spoken in full. One word over the limit returns an error that says to add spaces. Neither ends the app.",
+      "proofMode": "state"
+    },
+    {
+      "id": "long-phonemes",
+      "claim": "phonemeCodepoints over the limit are spoken in full and do not end the app.",
+      "proofMode": "state"
+    },
+    {
+      "id": "short-text",
+      "claim": "Kitten, Pocket and a VITS model still speak short text in full.",
+      "proofMode": "state"
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "clean-start"
+      },
+      "clean-start": {
+        "action": "audiolab.query",
+        "intent": "The app has logged no error since it started.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.checkLoggedErrors())",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "download-kitten-nano-en"
+      },
+      "download-kitten-nano-en": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "kitten-nano-en"
+        },
+        "intent": "Make sure kitten-nano-en is on the device.",
+        "next": "download-pocket-en"
+      },
+      "download-pocket-en": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "pocket-en"
+        },
+        "intent": "Make sure pocket-en is on the device.",
+        "next": "download-vits-icefall-en-low"
+      },
+      "download-vits-icefall-en-low": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "vits-icefall-en-low"
+        },
+        "intent": "Make sure vits-icefall-en-low is on the device.",
+        "next": "download-zipformer-en-general"
+      },
+      "download-zipformer-en-general": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "zipformer-en-general"
+        },
+        "intent": "Make sure zipformer-en-general is on the device.",
+        "next": "remember"
+      },
+      "remember": {
+        "action": "audiolab.query",
+        "intent": "Leave a mark in the running app. A restart would erase it.",
+        "expression": "(function(){var words=function(t){return t.toLowerCase().replace(/every one/g,'everyone').replace(/[^a-z ]/g,' ').split(/ +/).filter(Boolean);};var alike=function(x,y){var p=[];for(var j=0;j<=y.length;j++)p[j]=j;for(var i=1;i<=x.length;i++){var r=[i];for(var k=1;k<=y.length;k++)r[k]=Math.min(p[k]+1,r[k-1]+1,p[k-1]+(x[i-1]===y[k-1]?0:1));p=r;}return p[y.length]<=2&&p[y.length]<Math.max(x.length,y.length);};globalThis.__kittenLongText={texts:{full:\"The quick brown fox jumps over the lazy dog near the river bank. The old man sat by the window and watched the rain. A small boat moved slowly across the lake while the children played on the shore. In the evening everyone walked home together. The next morning they found fresh snow on the hills. A dog ran ahead of them and barked at the birds. They stopped for warm bread and tea in the village, then took the long road back before it grew dark. The quick brown fox jumps over the lazy dog near the river bank. The old man sat by the window and watched the rain. A small boat moved slowly across the lake while the children played on the shore. In the evening everyone walked home together. The next morning they found fresh snow on the hills. A dog ran ahead of them and barked at the birds. They stopped for warm bread and tea in the village, then took the long road back before it grew dark.\",sentence:\"The old man who lived beside the river walked slowly down the narrow road past the quiet school and the empty market and the little church where his brother once worked and then he turned toward the hills because the evening light was warm and the birds were singing in the tall trees above the water while the children from the village carried bread and apples and fresh milk to the farmers who were still working in the fields near the old stone bridge that the soldiers built many years ago when the river was much wider and the winters were so cold that nobody could travel between the towns until the snow had melted and the first boats came back with letters and news from another distant city on the coast\",phonemes:\"The old man who lived beside the river walked slowly down the narrow road past the quiet school and the empty market and the little church where his brother once worked and then he turned toward the hills because the evening light was warm and the birds were singing in the tall trees above the water while the children from the village carried bread and apples and fresh milk to the farmers who were still working in the fields near the old stone bridge that the soldiers built many years ago when the river was much wider and the winters were so cold that nobody could travel between the towns until the snow had melted and the first boats came back with letters and news from another distant city on the coast\",short:\"Please open the window and let some fresh air into the kitchen this morning.\"},ipa:\"ðə ˈoʊld mˈæn hˈuː lˈɪvd bᵻsˈaɪd ðə ɹˈɪvɚ wˈɔːkt slˈoʊli dˈaʊn ðə nˈæɹoʊ ɹˈoʊd pˈæst ðə kwˈaɪət skˈuːl ænd ðə ˈɛmpti mˈɑːɹkɪt ænd ðə lˈɪɾəl tʃˈɜːtʃ wˈɛɹ hˈɪz bɹˈʌðɚ wˈʌns wˈɜːkt ænd ðˈɛn hiː tˈɜːnd təwˈɔːɹd ðə hˈɪlz bɪkˈʌz ðə ˈiːvnɪŋ lˈaɪt wʌz wˈɔːɹm ænd ðə bˈɜːdz wɜː sˈɪŋɪŋ ˈɪn ðə tˈɔːl tɹˈiːz əbˈʌv ðə wˈɔːɾɚ wˈaɪl ðə tʃˈɪldɹən fɹʌm ðə vˈɪlɪdʒ kˈæɹid bɹˈɛd ænd ˈæpəlz ænd fɹˈɛʃ mˈɪlk tuː ðə fˈɑːɹmɚz hˈuː wɜː stˈɪl wˈɜːkɪŋ ˈɪn ðə fˈiːldz nˈɪɹ ðə ˈoʊld stˈoʊn bɹˈɪdʒ ðˈæt ðə sˈoʊldʒɚz bˈɪlt mˈɛni jˈɪɹz ɐɡˈoʊ wˌɛn ðə ɹˈɪvɚ wʌz mˈʌtʃ wˈaɪdɚ ænd ðə wˈɪntɚz wɜː sˈoʊ kˈoʊld ðˈæt nˈoʊbɑːdi kˈʊd tɹˈævəl bᵻtwˈiːn ðə tˈaʊnz ʌntˈɪl ðə snˈoʊ hˌæd mˈɛltᵻd ænd ðə fˈɜːst bˈoʊts kˈeɪm bˈæk wɪð lˈɛɾɚz ænd nˈuːz fɹʌm ɐnˈʌðɚ dˈɪstənt sˈɪɾi ˈɔn ðə kˈoʊst\",audio:{},compare:function(id){var heard=globalThis.__AGENTIC__.getLastResult().result.transcript;var a=words(this.texts[id]);var b=words(heard);var prev=b.map(function(){return 0;}).concat(0);for(var i=1;i<=a.length;i++){var row=[0];for(var j=1;j<=b.length;j++){row[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],row[j-1]);}prev=row;}var same=prev[b.length];var misheard=a.length-same;var inPlace=a.length===b.length&&a.every(function(w,i){return w===b[i]||(alike(w,b[i])&&b[i]!==a[i-1]&&b[i]!==a[i+1]&&!a.some(function(v,j){return v===b[i]&&b[j]!==v;}));});return {transcript:heard,expected:a.length,heard:b.length,exact:same,misheard:inPlace?misheard:0,missing:inPlace?0:a.length-same,extra:inPlace?0:b.length-same};}};return JSON.stringify({ok:true,characters:globalThis.__kittenLongText.texts.full.length});})()",
+        "assert": {
+          "operator": "eq",
+          "field": "characters",
+          "value": 897
+        },
+        "next": "full-speak"
+      },
+      "full-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak 897 characters, 14 sentences, with Kitten.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en',globalThis.__kittenLongText.texts.full))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "full-wait"
+      },
+      "full-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 600000,
+        "next": "full-audio"
+      },
+      "full-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "full-min-length"
+      },
+      "full-min-length": {
+        "action": "assert_output",
+        "source": "full-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 40
+        },
+        "proves": [
+          "full-text"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "full-max-length"
+      },
+      "full-max-length": {
+        "action": "assert_output",
+        "source": "full-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 65
+        },
+        "proves": [
+          "full-text"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "full-transcribe"
+      },
+      "full-transcribe": {
+        "action": "audiolab.query",
+        "intent": "Transcribe the WAV on the device.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.benchmarkAsrFile('zipformer-en-general','{{outputs.full-audio.filePath}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "full-heard"
+      },
+      "full-heard": {
+        "action": "audiolab.query",
+        "intent": "Wait for the transcript.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "benchmarkAsrFile"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 180000,
+        "next": "full-words"
+      },
+      "full-words": {
+        "action": "audiolab.query",
+        "intent": "Compare the transcript with the text, word by word and in order.",
+        "expression": "JSON.stringify(globalThis.__kittenLongText.compare('full'))",
+        "assert": {
+          "operator": "not_null",
+          "field": "transcript"
+        },
+        "next": "full-nothing-missing"
+      },
+      "full-nothing-missing": {
+        "action": "assert_output",
+        "source": "full-words",
+        "assert": {
+          "path": "$.missing",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "full-text"
+        ],
+        "intent": "Every word of the text is there, in its place.",
+        "next": "full-nothing-extra"
+      },
+      "full-nothing-extra": {
+        "action": "assert_output",
+        "source": "full-words",
+        "assert": {
+          "path": "$.extra",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "full-text"
+        ],
+        "intent": "No word was added or repeated.",
+        "next": "full-misheard"
+      },
+      "full-misheard": {
+        "action": "assert_output",
+        "source": "full-words",
+        "assert": {
+          "path": "$.misheard",
+          "operator": "lt",
+          "value": 5
+        },
+        "proves": [
+          "full-text"
+        ],
+        "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
+        "next": "sentence-speak"
+      },
+      "sentence-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak one sentence of 712 characters with Kitten.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en',globalThis.__kittenLongText.texts.sentence))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "sentence-wait"
+      },
+      "sentence-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 600000,
+        "next": "sentence-audio"
+      },
+      "sentence-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "sentence-min-length"
+      },
+      "sentence-min-length": {
+        "action": "assert_output",
+        "source": "sentence-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 32
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "sentence-max-length"
+      },
+      "sentence-max-length": {
+        "action": "assert_output",
+        "source": "sentence-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 60
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "sentence-transcribe"
+      },
+      "sentence-transcribe": {
+        "action": "audiolab.query",
+        "intent": "Transcribe the WAV on the device.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.benchmarkAsrFile('zipformer-en-general','{{outputs.sentence-audio.filePath}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "sentence-heard"
+      },
+      "sentence-heard": {
+        "action": "audiolab.query",
+        "intent": "Wait for the transcript.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "benchmarkAsrFile"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 180000,
+        "next": "sentence-words"
+      },
+      "sentence-words": {
+        "action": "audiolab.query",
+        "intent": "Compare the transcript with the text, word by word and in order.",
+        "expression": "JSON.stringify(globalThis.__kittenLongText.compare('sentence'))",
+        "assert": {
+          "operator": "not_null",
+          "field": "transcript"
+        },
+        "next": "sentence-nothing-missing"
+      },
+      "sentence-nothing-missing": {
+        "action": "assert_output",
+        "source": "sentence-words",
+        "assert": {
+          "path": "$.missing",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "Every word of the text is there, in its place.",
+        "next": "sentence-nothing-extra"
+      },
+      "sentence-nothing-extra": {
+        "action": "assert_output",
+        "source": "sentence-words",
+        "assert": {
+          "path": "$.extra",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "No word was added or repeated.",
+        "next": "sentence-misheard"
+      },
+      "sentence-misheard": {
+        "action": "assert_output",
+        "source": "sentence-words",
+        "assert": {
+          "path": "$.misheard",
+          "operator": "lt",
+          "value": 5
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
+        "next": "phonemes-speak"
+      },
+      "phonemes-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak one sentence of 742 phonemes with Kitten.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en','.',{options:{phonemeCodepoints:[Array.from(globalThis.__kittenLongText.ipa).map(function(c){return c.codePointAt(0);})]}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "phonemes-wait"
+      },
+      "phonemes-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 600000,
+        "next": "phonemes-audio"
+      },
+      "phonemes-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "phonemes-min-length"
+      },
+      "phonemes-min-length": {
+        "action": "assert_output",
+        "source": "phonemes-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 32
+        },
+        "proves": [
+          "long-phonemes"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "phonemes-max-length"
+      },
+      "phonemes-max-length": {
+        "action": "assert_output",
+        "source": "phonemes-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 60
+        },
+        "proves": [
+          "long-phonemes"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "phonemes-transcribe"
+      },
+      "phonemes-transcribe": {
+        "action": "audiolab.query",
+        "intent": "Transcribe the WAV on the device.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.benchmarkAsrFile('zipformer-en-general','{{outputs.phonemes-audio.filePath}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "phonemes-heard"
+      },
+      "phonemes-heard": {
+        "action": "audiolab.query",
+        "intent": "Wait for the transcript.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "benchmarkAsrFile"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 180000,
+        "next": "phonemes-words"
+      },
+      "phonemes-words": {
+        "action": "audiolab.query",
+        "intent": "Compare the transcript with the text, word by word and in order.",
+        "expression": "JSON.stringify(globalThis.__kittenLongText.compare('phonemes'))",
+        "assert": {
+          "operator": "not_null",
+          "field": "transcript"
+        },
+        "next": "phonemes-nothing-missing"
+      },
+      "phonemes-nothing-missing": {
+        "action": "assert_output",
+        "source": "phonemes-words",
+        "assert": {
+          "path": "$.missing",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "long-phonemes"
+        ],
+        "intent": "Every word of the text is there, in its place.",
+        "next": "phonemes-nothing-extra"
+      },
+      "phonemes-nothing-extra": {
+        "action": "assert_output",
+        "source": "phonemes-words",
+        "assert": {
+          "path": "$.extra",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "long-phonemes"
+        ],
+        "intent": "No word was added or repeated.",
+        "next": "phonemes-misheard"
+      },
+      "phonemes-misheard": {
+        "action": "assert_output",
+        "source": "phonemes-words",
+        "assert": {
+          "path": "$.misheard",
+          "operator": "lt",
+          "value": 5
+        },
+        "proves": [
+          "long-phonemes"
+        ],
+        "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
+        "next": "ideographic-speak"
+      },
+      "ideographic-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak 100 words with an ideographic space between them. The engine takes each as a word.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en',Array(100).fill('window').join('\\u3000')))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "ideographic-wait"
+      },
+      "ideographic-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 600000,
+        "next": "ideographic-audio"
+      },
+      "ideographic-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "ideographic-min-length"
+      },
+      "ideographic-min-length": {
+        "action": "assert_output",
+        "source": "ideographic-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 25
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "ideographic-max-length"
+      },
+      "ideographic-max-length": {
+        "action": "assert_output",
+        "source": "ideographic-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 80
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "dense-lexicon"
+      },
+      "dense-lexicon": {
+        "action": "audiolab.query",
+        "intent": "Write a lexicon that gives 33 phonemes for rx, and for ry in an indented line of the older format.",
+        "expression": "(function(){var f=globalThis.expo.modules.ExponentFileSystem;var p=globalThis.__AGENTIC__.getState().models.statuses['kitten-nano-en'].localPath+'/dense-lexicon.txt';globalThis.__kittenLexicon={path:p,written:false};f.writeAsStringAsync(p,'rx || '+Array(5).fill('w ɪ n d o ʊ').join(' ')+' w ɪ n\\n\\try '+Array(5).fill('w ɪ n d o ʊ').join(' ')+' w ɪ n\\n',{encoding:'utf8'}).then(function(){globalThis.__kittenLexicon.written=true;},function(e){globalThis.__kittenLexicon.error=String(e);});return JSON.stringify({ok:true});})()",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "dense-lexicon-written"
+      },
+      "dense-lexicon-written": {
+        "action": "audiolab.query",
+        "intent": "The lexicon is on the device.",
+        "expression": "JSON.stringify(globalThis.__kittenLexicon)",
+        "assert": {
+          "operator": "eq",
+          "field": "written",
+          "value": true
+        },
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 15000,
+        "next": "dense-speak"
+      },
+      "dense-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak 47 characters that are 528 phonemes in this lexicon.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en',Array(16).fill('rx').join(' '),{config:{lexiconFile:'dense-lexicon.txt'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "dense-wait"
+      },
+      "dense-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 600000,
+        "next": "dense-audio"
+      },
+      "dense-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "dense-min-length"
+      },
+      "dense-min-length": {
+        "action": "assert_output",
+        "source": "dense-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 10
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "dense-max-length"
+      },
+      "dense-max-length": {
+        "action": "assert_output",
+        "source": "dense-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 80
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "indented-speak"
+      },
+      "indented-speak": {
+        "action": "audiolab.query",
+        "intent": "The same with the word from the indented line.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en',Array(16).fill('ry').join(' '),{config:{lexiconFile:'dense-lexicon.txt'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "indented-wait"
+      },
+      "indented-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 600000,
+        "next": "indented-audio"
+      },
+      "indented-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "indented-min-length"
+      },
+      "indented-min-length": {
+        "action": "assert_output",
+        "source": "indented-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 10
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "indented-max-length"
+      },
+      "indented-max-length": {
+        "action": "assert_output",
+        "source": "indented-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 80
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "dense-lexicon-delete"
+      },
+      "dense-lexicon-delete": {
+        "action": "audiolab.query",
+        "intent": "Delete the lexicon again.",
+        "expression": "(function(){globalThis.expo.modules.ExponentFileSystem.deleteAsync(globalThis.__kittenLexicon.path,{}).then(function(){globalThis.__kittenLexicon.deleted=true;},function(e){globalThis.__kittenLexicon.error=String(e);});return JSON.stringify({ok:true});})()",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "dense-lexicon-deleted"
+      },
+      "dense-lexicon-deleted": {
+        "action": "audiolab.query",
+        "intent": "The lexicon is gone.",
+        "expression": "JSON.stringify(globalThis.__kittenLexicon)",
+        "assert": {
+          "operator": "eq",
+          "field": "deleted",
+          "value": true
+        },
+        "poll": true,
+        "poll_ms": 500,
+        "timeout_ms": 15000,
+        "next": "word-speak"
+      },
+      "word-speak": {
+        "action": "audiolab.query",
+        "intent": "Ask for one hyphenated word that is over the limit.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en','Say '+Array(200).fill('window').join('-')+' now.'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "word-wait"
+      },
+      "word-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "word-error"
+      },
+      "word-error": {
+        "action": "assert_output",
+        "source": "word-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "Put spaces in 'window-window"
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The error says what to do.",
+        "next": "planned-error"
+      },
+      "planned-error": {
+        "action": "audiolab.query",
+        "intent": "The app logged exactly that one error.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.checkLoggedErrors([\"Failed to generate speech: Error: Kitten cannot speak a word of more than 512 tokens. Put spaces in 'window-window-window-window-window-windo...'\"]))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "dismiss"
+      },
+      "dismiss": {
+        "action": "audiolab.query",
+        "intent": "Close the banner of the planned error.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.dismissErrorBanner())",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "short-kitten-speak"
+      },
+      "short-kitten-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak one short sentence with Kitten.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en',globalThis.__kittenLongText.texts.short))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "short-kitten-wait"
+      },
+      "short-kitten-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "short-kitten-audio"
+      },
+      "short-kitten-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "short-kitten-min-length"
+      },
+      "short-kitten-min-length": {
+        "action": "assert_output",
+        "source": "short-kitten-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 2
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "short-kitten-max-length"
+      },
+      "short-kitten-max-length": {
+        "action": "assert_output",
+        "source": "short-kitten-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 8
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "short-kitten-transcribe"
+      },
+      "short-kitten-transcribe": {
+        "action": "audiolab.query",
+        "intent": "Transcribe the WAV on the device.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.benchmarkAsrFile('zipformer-en-general','{{outputs.short-kitten-audio.filePath}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "short-kitten-heard"
+      },
+      "short-kitten-heard": {
+        "action": "audiolab.query",
+        "intent": "Wait for the transcript.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "benchmarkAsrFile"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 180000,
+        "next": "short-kitten-words"
+      },
+      "short-kitten-words": {
+        "action": "audiolab.query",
+        "intent": "Compare the transcript with the text, word by word and in order.",
+        "expression": "JSON.stringify(globalThis.__kittenLongText.compare('short'))",
+        "assert": {
+          "operator": "not_null",
+          "field": "transcript"
+        },
+        "next": "short-kitten-nothing-missing"
+      },
+      "short-kitten-nothing-missing": {
+        "action": "assert_output",
+        "source": "short-kitten-words",
+        "assert": {
+          "path": "$.missing",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "Every word of the text is there, in its place.",
+        "next": "short-kitten-nothing-extra"
+      },
+      "short-kitten-nothing-extra": {
+        "action": "assert_output",
+        "source": "short-kitten-words",
+        "assert": {
+          "path": "$.extra",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "No word was added or repeated.",
+        "next": "short-kitten-misheard"
+      },
+      "short-kitten-misheard": {
+        "action": "assert_output",
+        "source": "short-kitten-words",
+        "assert": {
+          "path": "$.misheard",
+          "operator": "lt",
+          "value": 5
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
+        "next": "short-pocket-speak"
+      },
+      "short-pocket-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak one short sentence with Pocket.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('pocket-en',globalThis.__kittenLongText.texts.short,{options:{extra:{seed:42}}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "short-pocket-wait"
+      },
+      "short-pocket-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "short-pocket-audio"
+      },
+      "short-pocket-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "short-pocket-min-length"
+      },
+      "short-pocket-min-length": {
+        "action": "assert_output",
+        "source": "short-pocket-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 2
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "short-pocket-max-length"
+      },
+      "short-pocket-max-length": {
+        "action": "assert_output",
+        "source": "short-pocket-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 8
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "short-pocket-transcribe"
+      },
+      "short-pocket-transcribe": {
+        "action": "audiolab.query",
+        "intent": "Transcribe the WAV on the device.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.benchmarkAsrFile('zipformer-en-general','{{outputs.short-pocket-audio.filePath}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "short-pocket-heard"
+      },
+      "short-pocket-heard": {
+        "action": "audiolab.query",
+        "intent": "Wait for the transcript.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "benchmarkAsrFile"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 180000,
+        "next": "short-pocket-words"
+      },
+      "short-pocket-words": {
+        "action": "audiolab.query",
+        "intent": "Compare the transcript with the text, word by word and in order.",
+        "expression": "JSON.stringify(globalThis.__kittenLongText.compare('short'))",
+        "assert": {
+          "operator": "not_null",
+          "field": "transcript"
+        },
+        "next": "short-pocket-nothing-missing"
+      },
+      "short-pocket-nothing-missing": {
+        "action": "assert_output",
+        "source": "short-pocket-words",
+        "assert": {
+          "path": "$.missing",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "Every word of the text is there, in its place.",
+        "next": "short-pocket-nothing-extra"
+      },
+      "short-pocket-nothing-extra": {
+        "action": "assert_output",
+        "source": "short-pocket-words",
+        "assert": {
+          "path": "$.extra",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "No word was added or repeated.",
+        "next": "short-pocket-misheard"
+      },
+      "short-pocket-misheard": {
+        "action": "assert_output",
+        "source": "short-pocket-words",
+        "assert": {
+          "path": "$.misheard",
+          "operator": "lt",
+          "value": 5
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
+        "next": "short-vits-speak"
+      },
+      "short-vits-speak": {
+        "action": "audiolab.query",
+        "intent": "Speak one short sentence with VITS.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low',globalThis.__kittenLongText.texts.short))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "short-vits-wait"
+      },
+      "short-vits-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech. Nothing here starts it.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "short-vits-audio"
+      },
+      "short-vits-audio": {
+        "action": "audiolab.query",
+        "intent": "Read the length and level of the WAV.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult().result;return JSON.stringify({filePath:r.genResult.filePath,durationSec:r.audio.durationSec,samples:Math.round(r.audio.durationSec*r.audio.sampleRate),rms:Number(r.audio.rms.toFixed(5)),timing:r.timing,released:r.released});})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "filePath"
+        },
+        "next": "short-vits-min-length"
+      },
+      "short-vits-min-length": {
+        "action": "assert_output",
+        "source": "short-vits-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "gt",
+          "value": 2
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The speech is long enough to be complete.",
+        "next": "short-vits-max-length"
+      },
+      "short-vits-max-length": {
+        "action": "assert_output",
+        "source": "short-vits-audio",
+        "assert": {
+          "path": "$.durationSec",
+          "operator": "lt",
+          "value": 8
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The speech does not run on.",
+        "next": "short-vits-transcribe"
+      },
+      "short-vits-transcribe": {
+        "action": "audiolab.query",
+        "intent": "Transcribe the WAV on the device.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.benchmarkAsrFile('zipformer-en-general','{{outputs.short-vits-audio.filePath}}'))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "short-vits-heard"
+      },
+      "short-vits-heard": {
+        "action": "audiolab.query",
+        "intent": "Wait for the transcript.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "benchmarkAsrFile"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 180000,
+        "next": "short-vits-words"
+      },
+      "short-vits-words": {
+        "action": "audiolab.query",
+        "intent": "Compare the transcript with the text, word by word and in order.",
+        "expression": "JSON.stringify(globalThis.__kittenLongText.compare('short'))",
+        "assert": {
+          "operator": "not_null",
+          "field": "transcript"
+        },
+        "next": "short-vits-nothing-missing"
+      },
+      "short-vits-nothing-missing": {
+        "action": "assert_output",
+        "source": "short-vits-words",
+        "assert": {
+          "path": "$.missing",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "Every word of the text is there, in its place.",
+        "next": "short-vits-nothing-extra"
+      },
+      "short-vits-nothing-extra": {
+        "action": "assert_output",
+        "source": "short-vits-words",
+        "assert": {
+          "path": "$.extra",
+          "operator": "eq",
+          "value": 0
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "No word was added or repeated.",
+        "next": "short-vits-misheard"
+      },
+      "short-vits-misheard": {
+        "action": "assert_output",
+        "source": "short-vits-words",
+        "assert": {
+          "path": "$.misheard",
+          "operator": "lt",
+          "value": 5
+        },
+        "proves": [
+          "short-text"
+        ],
+        "intent": "The recognizer took at most 4 words for one that sounds alike, as many as in 20 launches of the old build. The noise in the speech differs at every launch.",
+        "next": "still-running"
+      },
+      "still-running": {
+        "action": "audiolab.query",
+        "intent": "The mark is still there: the app did not restart.",
+        "expression": "JSON.stringify({same:!!globalThis.__kittenLongText})",
+        "assert": {
+          "operator": "not_null",
+          "field": "same"
+        },
+        "next": "no-restart-full"
+      },
+      "no-restart-full": {
+        "action": "assert_output",
+        "source": "still-running",
+        "assert": {
+          "path": "$.same",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "full-text"
+        ],
+        "intent": "The app never restarted.",
+        "next": "no-restart-sentence"
+      },
+      "no-restart-sentence": {
+        "action": "assert_output",
+        "source": "still-running",
+        "assert": {
+          "path": "$.same",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "long-sentence"
+        ],
+        "intent": "The app never restarted.",
+        "next": "no-restart-phonemes"
+      },
+      "no-restart-phonemes": {
+        "action": "assert_output",
+        "source": "still-running",
+        "assert": {
+          "path": "$.same",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "long-phonemes"
+        ],
+        "intent": "The app never restarted.",
+        "next": "clean-end"
+      },
+      "clean-end": {
+        "action": "audiolab.query",
+        "intent": "The app has logged no other error.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.checkLoggedErrors([\"Failed to generate speech: Error: Kitten cannot speak a word of more than 512 tokens. Put spaces in 'window-window-window-window-window-windo...'\"]))",
+        "assert": {
+          "operator": "eq",
+          "field": "ok",
+          "value": true
+        },
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}

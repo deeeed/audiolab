@@ -17,9 +17,16 @@ import CSherpaOnnx
     private var tts: OpaquePointer?
     private var isInitialized: Bool = false
     private var needsReferenceAudio = false
+    /// Lexicon files of a Kitten model, or nil when another model is loaded.
+    private var kittenText: KittenText?
     private var sampleRate: Int = 16000
     private var audioPlayer: AVAudioPlayer?
     private var isGenerating: Bool = false
+    /// Requests get a number before they are queued, so that a stop reaches the ones made
+    /// before it, also those still in the queue, and none made after it.
+    private let requestLock = NSLock()
+    private var newestRequest = 0
+    private var cancelledThrough = 0
     
     @objc public override init() {
         super.init()
@@ -47,9 +54,11 @@ import CSherpaOnnx
 
         do {
             // Create the final TTS config for the C API
-            var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: try TtsModels.build(config))
+            let model = try TtsModels.build(config)
+            var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: model)
 
             needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
+            kittenText = config["ttsModelType"] as? String == "kitten" ? try KittenText(lexicon: String(cString: model.kitten.lexicon)) : nil
 
             // Log and Create TTS instance
             NSLog("--> Calling SherpaOnnxCreateOfflineTts...")
@@ -93,7 +102,7 @@ import CSherpaOnnx
      * @param config Dictionary containing generation parameters
      * @return Dictionary with generation result
      */
-    @objc public func generateTts(_ config: NSDictionary) -> NSDictionary {
+    @objc public func generateTts(_ config: NSDictionary, request: Int) -> NSDictionary {
         if tts == nil || !isInitialized {
             return [
                 "success": false,
@@ -118,7 +127,9 @@ import CSherpaOnnx
             let playAudio = config["playAudio"] as? Bool ?? true
             let fileNamePrefix = config["fileNamePrefix"] as? String
             // Pre-phonemized input (sherpa-onnx v2.0+); when present it replaces `text`.
-            let phonemeCodepoints = (config["phonemeCodepoints"] as? [[NSNumber]])?.map { $0.map { $0.int32Value } } ?? []
+            // The engine skips an empty sentence, and with only those it would speak the text.
+            var phonemeCodepoints = (config["phonemeCodepoints"] as? [[NSNumber]])?.map { $0.map { $0.int32Value } } ?? []
+            if kittenText != nil { phonemeCodepoints.removeAll { $0.isEmpty } }
             
             // Apply custom parameters if provided
             if config["lengthScale"] as? NSNumber != nil { // Use _ to ignore the value
@@ -156,39 +167,22 @@ import CSherpaOnnx
                 (options.referenceAudio, options.referenceSampleRate) =
                     try readReferenceAudio(config["referenceAudioFile"] as? String)
             }
-            let generationConfig = SherpaOnnxGenerationConfigC(options)
-            let result = withUnsafePointer(to: &generationConfig.cConfig) { configPtr in
-                SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
-            }
-            
-            if result == nil {
-                // The C API returns NULL for empty audio, which is what v2.0+ produces
-                // when a VITS/Piper, Kokoro or Matcha model has no lexicon.
-                throw NSError(domain: "SherpaOnnx", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to generate speech. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints."])
-            }
-            
-            // Get samples from result
-            let numSamples = Int(result!.pointee.n)
-            guard let samples = result!.pointee.samples else {
-                throw NSError(domain: "SherpaOnnx", code: 5, userInfo: [NSLocalizedDescriptionKey: "Generated speech contains no samples"])
-            }
-            
             // Create filename
-            let fileName = fileNamePrefix != nil ? "\(fileNamePrefix!)_\(Int(Date().timeIntervalSince1970))" : "generated_audio_\(Int(Date().timeIntervalSince1970))"
+            // Milliseconds, so that two requests do not get the same file.
+            let time = Int(Date().timeIntervalSince1970 * 1000)
+            let fileName = "\(fileNamePrefix ?? "generated_audio")_\(time)"
             let fileManager = FileManager.default
             let cacheDir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
             let filePath = cacheDir.appendingPathComponent("\(fileName).wav")
             
-            // Save audio to file
-            let saved = saveAudioToFile(samples, numSamples: numSamples, sampleRate: sampleRate, filePath: filePath)
-            
-            if playAudio {
-                // Play audio
-                try playAudioFile(filePath: filePath.path)
+            let (numSamples, saved): (Int, Bool)
+            do {
+                (numSamples, saved) = try generate(text, options, to: filePath, request: request)
+                if playAudio { try playAudioFile(filePath: filePath.path, request: request) }
+            } catch {
+                try? fileManager.removeItem(at: filePath)
+                throw error
             }
-            
-            // Free the result
-            SherpaOnnxDestroyOfflineTtsGeneratedAudio(result)
             
             isGenerating = false
             
@@ -254,8 +248,95 @@ import CSherpaOnnx
         return ["released": true]
     }
     
+    /// Call on the thread of the caller, before the generation is queued.
+    @objc public func claimRequest() -> Int {
+        requestLock.lock()
+        defer { requestLock.unlock() }
+        newestRequest += 1
+        return newestRequest
+    }
+
+    /// Call on the thread of the caller: the queue is busy until the generation ends.
+    @objc public func cancelRequests() {
+        requestLock.lock()
+        defer { requestLock.unlock() }
+        cancelledThrough = newestRequest
+    }
+
     // MARK: - Private Helper Methods
+
+    /// Other models are one engine call, which cannot stop halfway.
+    private func checkActive(_ request: Int) throws {
+        if kittenText == nil { return }
+        requestLock.lock()
+        defer { requestLock.unlock() }
+        if request <= cancelledThrough { throw TtsConfigError("TTS generation was cancelled") }
+    }
     
+    /// Runs the engine, more than once when the input is too long for one Kitten run, and
+    /// writes each part to the WAV file before the next one. Returns the number of samples and,
+    /// for other models, whether the file was saved. With Kitten a file that cannot be saved is an error.
+    private func generate(_ text: String, _ options: SherpaOnnxGenerationConfigSwift, to filePath: URL, request: Int) throws -> (numSamples: Int, saved: Bool) {
+        try checkActive(request)
+        var numSamples = 0
+        var saved = true
+        func save(_ write: () throws -> Void) throws {
+            do { try write() } catch {
+                if kittenText != nil { throw error }
+                NSLog("Error saving audio file: \(error.localizedDescription)")
+                saved = false
+            }
+        }
+        let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
+        var file: AVAudioFile?
+        try save {
+            if kittenText != nil {
+                try FileManager.default.createDirectory(at: filePath.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
+            file = try AVAudioFile(forWriting: filePath, settings: format.settings)
+        }
+        func run(_ text: String, _ options: SherpaOnnxGenerationConfigSwift) throws {
+            try checkActive(request)
+            let generationConfig = SherpaOnnxGenerationConfigC(options)
+            // NULL when the engine finds nothing to speak.
+            guard let audio = withUnsafePointer(to: &generationConfig.cConfig, { configPtr in
+                SherpaOnnxOfflineTtsGenerateWithConfig(tts, toCPointer(text), configPtr, nil, nil)
+            }) else { return }
+            defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio) }
+            guard let samples = audio.pointee.samples, audio.pointee.n > 0 else { return }
+            let count = AVAudioFrameCount(audio.pointee.n)
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count) else {
+                throw TtsConfigError("Not enough memory for the speech")
+            }
+            buffer.frameLength = count
+            buffer.floatChannelData![0].update(from: samples, count: Int(count))
+            try save { try file?.write(from: buffer) }
+            numSamples += Int(count)
+        }
+
+        if kittenText != nil, !options.phonemeCodepoints.isEmpty {
+            for sentences in try KittenText.split(options.phonemeCodepoints) {
+                var part = options
+                part.phonemeCodepoints = sentences
+                try run(text, part)
+            }
+        } else if let kittenText {
+            for part in try kittenText.split(text, customSentences: KittenText.hasCustomSentences(options.extra)) {
+                try run(part, options)
+            }
+        } else {
+            try run(text, options)
+        }
+
+        try checkActive(request)
+        if numSamples == 0 {
+            // Empty audio is what v2.0+ produces when a VITS/Piper, Kokoro or Matcha
+            // model has no lexicon.
+            throw NSError(domain: "SherpaOnnx", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to generate speech. Since sherpa-onnx v2.0 this model may need a lexicon file or phonemeCodepoints."])
+        }
+        return (numSamples, saved)
+    }
+
     /// Decodes the voice to clone, or says why it cannot be used.
     private func readReferenceAudio(_ path: String?) throws -> ([Float], Int) {
         guard let path, !path.isEmpty else {
@@ -288,49 +369,9 @@ import CSherpaOnnx
             SherpaOnnxDestroyOfflineTts(ttsPtr)
             tts = nil
         }
+        kittenText = nil
         
         isInitialized = false
-    }
-    
-    /**
-     * Save audio to WAV file
-     * 
-     * @param samples Float array of audio samples
-     * @param numSamples Number of samples
-     * @param sampleRate Sample rate
-     * @param filePath Output file path
-     * @return Boolean indicating success
-     */
-    private func saveAudioToFile(_ samples: UnsafePointer<Float>?, numSamples: Int, sampleRate: Int, filePath: URL) -> Bool {
-        guard let samples = samples else {
-            NSLog("Error: samples pointer is nil")
-            return false
-        }
-        
-        do {
-            // Create a WAV file
-            let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)
-            let file = try AVAudioFile(forWriting: filePath, settings: format!.settings)
-            
-            // Create a buffer
-            let buffer = AVAudioPCMBuffer(pcmFormat: format!, frameCapacity: AVAudioFrameCount(numSamples))
-            buffer!.frameLength = AVAudioFrameCount(numSamples)
-            
-            // Copy samples to buffer
-            let samplesPtr = UnsafeMutablePointer<Float>(mutating: samples)
-            for i in 0..<numSamples {
-                buffer!.floatChannelData![0][i] = samplesPtr[i]
-            }
-            
-            // Write buffer to file
-            try file.write(from: buffer!)
-            
-            NSLog("Saved audio file to: \(filePath.path)")
-            return true
-        } catch {
-            NSLog("Error saving audio file: \(error.localizedDescription)")
-            return false
-        }
     }
     
     /**
@@ -339,10 +380,11 @@ import CSherpaOnnx
      * @param filePath Path to audio file
      * @throws Error if playback fails
      */
-    private func playAudioFile(filePath: String) throws {
+    private func playAudioFile(filePath: String, request: Int) throws {
         let url = URL(fileURLWithPath: filePath)
         audioPlayer = try AVAudioPlayer(contentsOf: url)
         audioPlayer?.prepareToPlay()
+        try checkActive(request)
         audioPlayer?.play()
     }
 }
