@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The model catalog has the size and SHA-256 of the files it links to. Before, 17 of the 41 were wrong, including the language detector and the paragraph model, so an app that checks its downloads refused them.
 - iOS with CocoaPods before 1.13: a build after a package update links the new library. Before, it could keep the old one.
 - iOS: an `.xcode.env` file that reads an unset variable no longer stops the build.
+- iOS: an error while cleaning up after a transcription no longer ends the app. Android gets this with the next TinyASR library build.
 
 ## [0.1.0] - 2026-12-30
 

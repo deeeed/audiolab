@@ -116,7 +116,7 @@ function SpeakerTimeline({ segments, totalDuration }: { segments: DiarizationSeg
 
       {/* Legend */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-        {Array.from(new Set(segments.map(s => s.speaker))).sort().map(spk => (
+        {Array.from(new Set(segments.map(s => s.speaker))).sort((a, b) => a - b).map(spk => (
           <View key={spk} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: SPEAKER_COLORS[spk % SPEAKER_COLORS.length] }} />
             <Text variant="bodySmall" style={{ color: theme.colors.onSurface }}>Speaker {spk}</Text>

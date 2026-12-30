@@ -437,7 +437,14 @@ namespace {
 // Forgets a job however its work ends.
 struct JobGuard {
   std::function<void()> end;
-  ~JobGuard() { end(); }
+  ~JobGuard() noexcept {
+    try {
+      end();
+    } catch (...) {
+      // Only locking the mutex can fail. An exception from here would end the app.
+      std::fputs("TinyASR could not clean up after a transcription.\n", stderr);
+    }
+  }
 };
 
 }  // namespace
