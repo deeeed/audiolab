@@ -32,8 +32,10 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         ensure(int() == 1)
         at = end - 8
         val count = long()
-        ensure(count >= 1 && count <= (end - 16) / 8)
+        ensure(count >= 0 && count <= (end - 16) / 8)
         val index = end - 8 * (count + 1)
+        // A cut file can end in zeros, which look like a count of none.
+        ensure(count > 0 || index == 8L)
         end = index
         for (i in 0 until count) {
             at = data.getLong((index + 8 * i).toInt())
@@ -47,7 +49,6 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
     private fun list() {
         ensure(int() == 1)
         var name = string()
-        ensure(name.isNotEmpty())
         while (name.isNotEmpty()) {
             fst()
             name = string()
@@ -66,6 +67,7 @@ internal class RuleFile private constructor(private val data: ByteBuffer) {
         if (type !in listOf("vector", "const") || arc != "standard") {
             throw Exception("has rules of type '$type' with '$arc' arcs, expected vector or const with standard arcs")
         }
+        ensure(version >= if (type == "vector") 2 else 1)
         if (flags and 1 != 0) symbols()
         if (flags and 2 != 0) symbols()
         if (type == "const") {

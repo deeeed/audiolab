@@ -6,6 +6,8 @@ import CSherpaOnnx
 enum TtsModels {
     /// Models that copy the voice in referenceAudioFile and cannot speak without it.
     static let needsReferenceAudio: Set<String> = ["pocket"]
+    /// Models that can speak several sentences in one run. Kokoro crashes on -1.
+    private static let runsSentencesTogether: Set<String> = ["vits", "matcha"]
 
     static func build(_ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {
         let type = config["ttsModelType"] as? String ?? "vits"
@@ -30,13 +32,13 @@ enum TtsModels {
             .rules(key, archive: key == "ruleFarsFile")
     }
 
-    /// Sentences per engine run. The engine crashes on a negative or very large number.
+    /// Sentences per engine run, -1 for all. The engine crashes on a very large number.
     static func maxNumSentences(_ config: NSDictionary) throws -> Int {
         guard let value = (config["maxNumSentences"] as? NSNumber)?.doubleValue else { return 1 }
-        guard value >= 1, value <= 10_000, value == value.rounded() else {
-            throw TtsConfigError("maxNumSentences must be a whole number from 1 to 10000")
+        guard value == -1 || (value >= 1 && value <= 10_000 && value == value.rounded()) else {
+            throw TtsConfigError("maxNumSentences must be -1 or a whole number from 1 to 10000")
         }
-        return Int(value)
+        return runsSentencesTogether.contains(config["ttsModelType"] as? String ?? "") ? Int(value) : 1
     }
 
     /// How much of each pause is kept, in the range the engine accepts.

@@ -42,8 +42,10 @@ struct RuleFile {
         try ensure(int() == 1)
         at = end - 8
         let count = try long()
-        try ensure(count >= 1 && count <= (end - 16) / 8)
+        try ensure(count >= 0 && count <= (end - 16) / 8)
         let index = end - 8 * (count + 1)
+        // A cut file can end in zeros, which look like a count of none.
+        try ensure(count > 0 || index == 8)
         end = index
         for i in 0..<count {
             at = Int(data.loadUnaligned(fromByteOffset: index + 8 * i, as: Int64.self))
@@ -57,7 +59,6 @@ struct RuleFile {
     private mutating func list() throws {
         try ensure(int() == 1)
         var name = try string()
-        try ensure(!name.isEmpty)
         while !name.isEmpty {
             try fst()
             name = try string()
@@ -73,6 +74,7 @@ struct RuleFile {
         guard ["vector", "const"].contains(type), arc == "standard" else {
             throw TtsConfigError("has rules of type '\(type)' with '\(arc)' arcs, expected vector or const with standard arcs")
         }
+        try ensure(version >= (type == "vector" ? 2 : 1))
         if flags & 1 != 0 { try symbols() }
         if flags & 2 != 0 { try symbols() }
         if type == "const" {

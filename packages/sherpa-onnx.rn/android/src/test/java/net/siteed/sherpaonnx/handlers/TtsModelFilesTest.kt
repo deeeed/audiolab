@@ -133,9 +133,9 @@ class TtsModelFilesTest {
     }
 
     @Test fun acceptsOnlySentenceOptionsTheEngineCanUse() {
-        assertEquals(listOf(1, 10_000), listOf(1.0, 10_000.0).map(::checkedMaxNumSentences))
+        assertEquals(listOf(-1, 1, 10_000), listOf(-1.0, 1.0, 10_000.0).map(::checkedMaxNumSentences))
         assertEquals(listOf(0.01f, 0.2f, 10f), listOf(0.01, 0.2, 10.0).map(::checkedSilenceScale))
-        for (bad in listOf(0.0, -1.0, 2.5, 10_001.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+        for (bad in listOf(0.0, -2.0, 2.5, 10_001.0, Double.NaN, Double.POSITIVE_INFINITY)) {
             assertThrows(IllegalArgumentException::class.java) { checkedMaxNumSentences(bad) }
         }
         for (bad in listOf(0.0, -1.0, 10.1, Double.NaN, Double.POSITIVE_INFINITY)) {

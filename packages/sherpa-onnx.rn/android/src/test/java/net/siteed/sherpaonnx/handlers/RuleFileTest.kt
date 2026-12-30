@@ -28,8 +28,8 @@ internal class FstBytes {
     private fun arc() = int(65).int(66).int(0).int(1)
 
     /** Two states and two arcs. */
-    fun vector(type: String = "vector", arc: String = "standard", flags: Int = 0, states: Long = 2, symbols: Int = 0) = apply {
-        header(type, arc, 2, flags, states)
+    fun vector(type: String = "vector", arc: String = "standard", flags: Int = 0, states: Long = 2, symbols: Int = 0, version: Int = 2) = apply {
+        header(type, arc, version, flags, states)
         repeat(symbols) { int(2125658996).string("names").long(2).long(2).string("a").long(0).string("b").long(1) }
         int(0).long(2).arc().arc().int(0).long(0)
     }
@@ -99,7 +99,11 @@ class RuleFileTest {
         val damaged = "is cut off or damaged"
         assertEquals(damaged, problem(FstBytes().vector(states = Long.MAX_VALUE).toByteArray()))
         assertEquals(damaged, problem(FstBytes().int(RuleFile.TABLE).int(1).long(Long.MAX_VALUE).toByteArray()))
-        assertEquals(damaged, problem(FstBytes().int(RuleFile.TABLE).int(1).long(0).toByteArray()))
+        assertEquals(damaged, problem(FstBytes.table(FstBytes().vector().toByteArray()) + ByteArray(8)))
+        assertEquals(damaged, problem(FstBytes().vector(version = 1).toByteArray()))
+        // Archives without rules are complete.
+        assertEquals(null, problem(FstBytes.table()))
+        assertEquals(null, problem(FstBytes.list()))
         // Written to a pipe: the number of states is not known.
         assertEquals(null, problem(FstBytes().vector(states = -1).toByteArray()))
         assertEquals(

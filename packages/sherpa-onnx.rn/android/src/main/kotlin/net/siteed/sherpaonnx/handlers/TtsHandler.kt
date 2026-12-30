@@ -134,7 +134,10 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 ttsConfig.ruleFsts = TtsModels.rules(modelConfig, "ruleFstsFile")
                 ttsConfig.ruleFars = TtsModels.rules(modelConfig, "ruleFarsFile")
                 if (modelConfig.hasKey("maxNumSentences")) {
-                    ttsConfig.maxNumSentences = checkedMaxNumSentences(modelConfig.getDouble("maxNumSentences"))
+                    val sentences = checkedMaxNumSentences(modelConfig.getDouble("maxNumSentences"))
+                    if (modelConfig.getString("ttsModelType") in TtsModels.RUNS_SENTENCES_TOGETHER) {
+                        ttsConfig.maxNumSentences = sentences
+                    }
                 }
                 if (modelConfig.hasKey("silenceScale")) {
                     ttsConfig.silenceScale = checkedSilenceScale(modelConfig.getDouble("silenceScale"))

@@ -14,9 +14,11 @@ internal fun checkedNumSteps(value: Double): Int {
     return steps
 }
 
-/** Sentences per engine run. The engine crashes on a negative or very large number. */
+/** Sentences per engine run, -1 for all. The engine crashes on a very large number. */
 internal fun checkedMaxNumSentences(value: Double): Int {
-    require(value in 1.0..10_000.0 && value % 1 == 0.0) { "maxNumSentences must be a whole number from 1 to 10000" }
+    require(value == -1.0 || value in 1.0..10_000.0 && value % 1 == 0.0) {
+        "maxNumSentences must be -1 or a whole number from 1 to 10000"
+    }
     return value.toInt()
 }
 
@@ -37,6 +39,9 @@ internal object TtsModels {
 
     /** Models that copy the voice in referenceAudioFile and cannot speak without it. */
     val NEEDS_REFERENCE_AUDIO = setOf("pocket")
+
+    /** Models that can speak several sentences in one run. Kokoro crashes on -1. */
+    val RUNS_SENTENCES_TOGETHER = setOf("vits", "matcha")
 
     fun build(config: ReadableMap): OfflineTtsModelConfig {
         val modelDir = AssetUtils.cleanFilePath(config.getString("modelDir").orEmpty())

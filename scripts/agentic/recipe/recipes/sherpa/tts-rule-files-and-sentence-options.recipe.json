@@ -119,7 +119,7 @@
       "vits-all-start": {
         "action": "audiolab.query",
         "intent": "Speak them again in one engine run.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{config:{maxNumSentences:10}}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{config:{maxNumSentences:-1}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
@@ -428,7 +428,7 @@
         "assert": {
           "path": "$.error",
           "operator": "matches",
-          "value": "maxNumSentences must be a whole number from 1 to 10000"
+          "value": "maxNumSentences must be -1 or a whole number from 1 to 10000"
         },
         "proves": [
           "bad-values"
@@ -492,7 +492,7 @@
       "cut-fst-file-start": {
         "action": "audiolab.query",
         "intent": "Load a rule file that is cut off, as ruleFstsFile.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-int8-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFstsFile:'cut.fst'}}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFstsFile:'cut.fst'}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
@@ -545,7 +545,7 @@
       "cut-far-file-start": {
         "action": "audiolab.query",
         "intent": "Load a rule file that is cut off, as ruleFarsFile.",
-        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-int8-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFarsFile:'cut.fst'}}))",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFarsFile:'cut.fst'}}))",
         "assert": {
           "operator": "eq",
           "field": "status",
