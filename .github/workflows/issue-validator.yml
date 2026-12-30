@@ -12,6 +12,10 @@ permissions:
   contents: read
   issues: write
 
+# One run at a time for an issue, so the newest edit decides.
+concurrency:
+  group: issue-validator-${{ github.event.issue.number }}
+
 jobs:
   validate:
     # Only validate issues from people without write access. The template this enforces
@@ -34,96 +38,40 @@ jobs:
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
-            const issue = context.payload.issue;
-            const title = issue.title;
+            const target = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number };
+            // The event can be older than the issue: read it as it is now.
+            const { data: issue } = await github.rest.issues.get(target);
             const body = issue.body || '';
-            
-            let needsInfo = false;
-            let reason = '';
-            
-            // Check title format and length
-            if (!title.startsWith('[BUG]')) {
-              needsInfo = true;
-              reason = 'Issue title must start with [BUG]';
-            } else if (title.replace('[BUG]', '').trim().length < 10) {
-              needsInfo = true;
-              reason = 'Issue title is too short. Please provide a descriptive title that clearly explains the issue.';
+            const missing = [];
+
+            if (!issue.title.startsWith('[BUG]')) {
+              missing.push('A title that starts with [BUG]');
+            } else if (issue.title.replace('[BUG]', '').trim().length < 10) {
+              missing.push('A title that says what is wrong');
             }
-            
-            // Required sections
-            const requiredSections = [
-              { pattern: '## Environment', message: 'Environment section is required' },
-              { pattern: '## Description', message: 'Description of the issue is required' },
-              { pattern: 'expo-audio-studio version:', message: 'expo-audio-studio version is required' },
-              { pattern: 'Platform & OS version:', message: 'Platform & OS version is required' }
-            ];
-            
-            // Check for required sections
-            for (const section of requiredSections) {
-              if (!body.includes(section.pattern)) {
-                needsInfo = true;
-                reason = section.message;
-                break;
-              }
+            for (const section of ['## Environment', '## Description']) {
+              if (!body.includes(section)) missing.push(`The section "${section}"`);
             }
-            
-            // Check that placeholders are replaced
-            if (!needsInfo) {
-              const placeholders = [
-                { pattern: 'expo-audio-studio version: <!-- e.g., 1.2.0 -->', message: 'Please specify your expo-audio-studio version' },
-                { pattern: 'Platform & OS version: <!-- e.g., iOS 16.5, Android 13, Web Chrome 115 -->', message: 'Please specify your Platform & OS version' }
-              ];
-              
-              for (const placeholder of placeholders) {
-                if (body.includes(placeholder.pattern)) {
-                  needsInfo = true;
-                  reason = placeholder.message;
-                  break;
-                }
-              }
-              
-              // Check if description is too short
-              const descriptionMatch = body.match(/## Description\s+(.*?)(?=\s*##|$)/s);
-              if (descriptionMatch && descriptionMatch[1].trim().length < 20) {
-                needsInfo = true;
-                reason = 'Description is too short. Please provide a detailed description of the issue.';
-              }
+            for (const field of ['expo-audio-studio version:', 'Platform & OS version:']) {
+              // Not filled in when the comment of the template is still there.
+              if (!body.includes(field) || body.includes(`${field} <!--`)) missing.push(field.slice(0, -1));
             }
-            
-            // Ask for what is missing. The issue stays open: a report in another format can be right.
-            if (needsInfo) {
-              // Edits run this again, so ask only once.
-              const asked = issue.labels.some((label) => label.name === 'incomplete');
-              if (!asked) {
-                await github.rest.issues.createComment({
-                  issue_number: issue.number,
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  body: `Thanks for the report. Something from the template is missing: **${reason}**.\n\nYou can add it by editing the issue. It helps us reproduce the problem:\n- Package and version\n- Platform and OS version\n- What happens, and what you expected`
-                });
-              }
-              
-              // Add an 'incomplete' label
-              await github.rest.issues.addLabels({
-                issue_number: issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                labels: ['incomplete']
-              });
-            } else {
-              if (issue.labels.some((label) => label.name === 'incomplete')) {
-                await github.rest.issues.removeLabel({
-                  issue_number: issue.number,
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  name: 'incomplete'
-                });
-              }
-              // Add a 'triage' label for valid issues that need review
-              await github.rest.issues.addLabels({
-                issue_number: issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                labels: ['triage']
-              });
-            } 
+            const description = body.match(/## Description\s+(.*?)(?=\s*##|$)/s);
+            if (description && description[1].trim().length < 20) {
+              missing.push('A longer description');
+            }
+
+            const incomplete = issue.labels.some((label) => label.name === 'incomplete');
+            if (missing.length === 0) {
+              if (incomplete) await github.rest.issues.removeLabel({ ...target, name: 'incomplete' });
+              await github.rest.issues.addLabels({ ...target, labels: ['triage'] });
+              return;
+            }
+
+            // Ask once for all of it. The issue stays open: a report in another format can be right.
+            if (incomplete) return;
+            await github.rest.issues.addLabels({ ...target, labels: ['incomplete'] });
+            await github.rest.issues.createComment({
+              ...target,
+              body: `Thanks for the report. The template also asks for:\n${missing.map((item) => `- ${item}`).join('\n')}\n\nIf it helps to reproduce the problem, please add it by editing the issue.`
+            });
