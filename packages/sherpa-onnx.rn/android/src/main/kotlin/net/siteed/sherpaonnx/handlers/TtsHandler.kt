@@ -135,7 +135,7 @@ class TtsHandler(private val reactContext: ReactApplicationContext) {
                 ttsConfig.ruleFars = TtsModels.rules(modelConfig, "ruleFarsFile")
                 if (modelConfig.hasKey("maxNumSentences")) {
                     val sentences = checkedMaxNumSentences(modelConfig.getDouble("maxNumSentences"))
-                    if (modelConfig.getString("ttsModelType") in TtsModels.RUNS_SENTENCES_TOGETHER) {
+                    if ((modelConfig.getString("ttsModelType") ?: "vits") in TtsModels.RUNS_SENTENCES_TOGETHER) {
                         ttsConfig.maxNumSentences = sentences
                     }
                 }

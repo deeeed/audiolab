@@ -47,7 +47,7 @@ enum TtsModels {
         guard value == -1 || (value >= 1 && value <= 10_000 && value == value.rounded()) else {
             throw TtsConfigError("maxNumSentences must be -1 or a whole number from 1 to 10000")
         }
-        return runsSentencesTogether.contains(config["ttsModelType"] as? String ?? "") ? Int(value) : 1
+        return runsSentencesTogether.contains(config["ttsModelType"] as? String ?? "vits") ? Int(value) : 1
     }
 
     /// How much of each pause is kept, in the range the engine accepts.
