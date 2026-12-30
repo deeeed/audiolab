@@ -5,9 +5,9 @@ One format and one scorer for speech-to-text and speaker detection on phones, Ma
 - `dataset_manifest.json` lists every clip with its checksum.
 - `prepare_dataset.py` downloads the public audio and checks it.
 - `score_audio_bench.py` computes every accuracy and speed number from raw output. Devices never report their own scores.
-- `runners/sherpa_asr.py` is a small runner that shows the format.
+- `runners/sherpa_asr.py` is a small runner that shows the format. It refuses clips over 30 seconds, because Sherpa's Whisper drops the rest.
 - `runners/tinyasr_asr.py` runs the C++ core of `@siteed/tinyasr.rn`. Build it first with `packages/tinyasr.rn/scripts/build-host-tool.sh`.
-- `runners/moonshine_asr.py` runs the `moonshine-voice` Python package.
+- `runners/moonshine_asr.py` runs the `moonshine-voice` Python package. `--mode file` and `--mode stream` score the library with its default settings, which split a clip at pauses. `--mode whole` decodes each clip in one pass, as the model cards do. Compare a run only with runs in the same mode.
 - `score_punctuation.py` scores punctuation and capital letters of LibriSpeech runs. It needs `test-clean.json` from [LibriSpeech-PC](https://www.openslr.org/145/).
 
 ## Setup
@@ -80,4 +80,11 @@ Add `--allow-partial` for a short trial. The result then says `"complete": false
 
 ```bash
 .venv/bin/python -m unittest test_score_audio_bench
+```
+
+`test_moonshine_runner` runs the real Moonshine model. It also needs `moonshine-voice==0.1.6`, the `clean-en` clips and the model files:
+
+```bash
+MOONSHINE_MODEL_DIR=~/models/small-streaming-en AUDIO_BENCH_DATA=~/audio-bench-data \
+  .venv/bin/python -m unittest test_moonshine_runner
 ```

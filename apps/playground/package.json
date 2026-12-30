@@ -28,6 +28,7 @@
         "typecheck": "bash scripts/typecheck.sh",
         "test:config": "TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' node -r ts-node/register --test config/validate-env.test.ts config/build-deps.test.ts src/utils/moonshineDiarizationRuntime.test.ts src/utils/moonshineIntentModelFiles.test.ts src/utils/recordingAudioStream.test.ts src/agentic/sherpaTtsProbe.test.ts src/agentic/streamCapture.test.ts plugins/withCustomGradleConfig.test.cjs",
         "lint": "eslint src",
+        "test:asr-models": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' node -r ts-node/register --test src/utils/asrBenchmarkModels.test.ts",
         "lint:fix": "eslint src --fix",
         "lint:fix-nullish": "bash scripts/fix-nullish-coalescing.sh",
         "lint:fix-imports": "bash scripts/fix-unused-imports.sh",

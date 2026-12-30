@@ -285,6 +285,11 @@ def check_run(run: dict[str, Any], manifest: dict[str, Any]) -> dict[str, Any]:
     require(run.get("schema_version") == "audio-bench-v1", "schema_version must be audio-bench-v1")
     for key in ("run_id", "host", "model", "dataset"):
         require(bool(run.get(key)), f"{key} is required")
+    ids = [run["model"][key] for key in ("asr_id", "diar_id") if run["model"].get(key) is not None]
+    require(
+        bool(ids) and all(isinstance(model_id, str) and model_id.strip() for model_id in ids),
+        "model needs asr_id, diar_id or both as names, otherwise nothing is scored",
+    )
     require(
         run["dataset"].get("manifest_sha256") == sha256(MANIFEST_PATH),
         "dataset.manifest_sha256 does not match dataset_manifest.json",

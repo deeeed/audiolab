@@ -1,11 +1,11 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Playground Moonshine JFK transcription",
-  "description": "Transcribes the bundled JFK sample with Moonshine small streaming through the ASR benchmark screen and asserts the transcript text and timings.",
+  "description": "Transcribes the bundled JFK sample with Moonshine through the ASR benchmark screen and asserts the model id, transcript text and timings. Phones run small streaming and web runs tiny.",
   "proofTargets": [
     {
       "id": "start-state",
-      "claim": "The benchmark screen starts from sample mode with Moonshine small streaming, the JFK sample and no results."
+      "claim": "The benchmark screen starts from sample mode with the chosen Moonshine model, the JFK sample and no results."
     },
     {
       "id": "transcript",
@@ -36,12 +36,19 @@
         "action": "ui.press",
         "test_id": "asr-benchmark-mode-sample",
         "intent": "Switch the benchmark to sample-file mode.",
+        "next": "platform-model"
+      },
+      "platform-model": {
+        "action": "audiolab.query",
+        "expression": "JSON.stringify({modelId: typeof document === \"undefined\" ? \"moonshine-small-streaming-en\" : \"moonshine-tiny-web\"})",
+        "assert": { "field": "modelId", "operator": "not_null" },
+        "intent": "Pick the smallest Moonshine model of this platform.",
         "next": "select-model"
       },
       "select-model": {
         "action": "ui.press",
-        "test_id": "asr-benchmark-model-moonshine-small-streaming-en",
-        "intent": "Select the Moonshine small streaming English model.",
+        "test_id": "asr-benchmark-model-{{outputs.platform-model.modelId}}",
+        "intent": "Select the Moonshine model.",
         "next": "select-sample"
       },
       "select-sample": {
@@ -76,20 +83,20 @@
           "all": [
             { "path": "$.route", "operator": "eq", "value": "/asr-benchmark" },
             { "path": "$.mode", "operator": "eq", "value": "sample" },
-            { "path": "$.selectedModelId", "operator": "eq", "value": "moonshine-small-streaming-en" },
+            { "path": "$.selectedModelId", "operator": "eq", "value": "{{outputs.platform-model.modelId}}" },
             { "path": "$.selectedSampleId", "operator": "eq", "value": "jfk-public-wav" },
             { "path": "$.resultsCount", "operator": "eq", "value": 0 },
             { "path": "$.processing", "operator": "eq", "value": false }
           ]
         },
         "proves": ["start-state"],
-        "intent": "Verify the run starts with Moonshine small, the JFK sample and an empty result list.",
+        "intent": "Verify the run starts with the chosen Moonshine model, the JFK sample and an empty result list.",
         "next": "prepare-model"
       },
       "prepare-model": {
         "action": "ui.press",
         "test_id": "asr-benchmark-prepare-model",
-        "intent": "Download or locate the Moonshine small model files.",
+        "intent": "Download or locate the Moonshine model files.",
         "next": "wait-model-ready"
       },
       "wait-model-ready": {
@@ -135,7 +142,7 @@
         "source": "wait-result",
         "assert": {
           "all": [
-            { "path": "$.latestResult.modelId", "operator": "eq", "value": "moonshine-small-streaming-en" },
+            { "path": "$.latestResult.modelId", "operator": "eq", "value": "{{outputs.platform-model.modelId}}" },
             { "path": "$.latestResult.sampleName", "operator": "eq", "value": "JFK Speech" },
             { "path": "$.latestResult.transcript", "operator": "matches", "value": "[Mm]y fellow Americans" },
             { "path": "$.latestResult.transcript", "operator": "matches", "value": "[Aa]sk not\\W+[Ww]hat your country can do for you" },

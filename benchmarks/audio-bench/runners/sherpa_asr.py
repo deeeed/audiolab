@@ -21,6 +21,8 @@ from pathlib import Path
 import sherpa_onnx
 import soundfile
 
+# Sherpa drops everything after this and only prints a warning.
+WHISPER_MAX_S = 30
 MANIFEST_PATH = Path(__file__).resolve().parent.parent / "dataset_manifest.json"
 
 
@@ -53,6 +55,9 @@ def main() -> None:
     clips = data["clips"][: args.limit]
     if not clips:
         raise SystemExit(f"{args.slice} has no clips")
+    longest = max(clip["duration_s"] for clip in clips)
+    if longest > WHISPER_MAX_S:
+        raise SystemExit(f"Whisper reads {WHISPER_MAX_S} s at most; the longest clip is {longest:.0f} s")
     suffix = ".int8.onnx" if args.precision == "int8" else ".onnx"
     (encoder,) = args.model_dir.glob(f"*-encoder{suffix}")
     (decoder,) = args.model_dir.glob(f"*-decoder{suffix}")

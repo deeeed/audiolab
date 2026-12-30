@@ -2,7 +2,12 @@
 """Run a Moonshine streaming model over one slice and write an audio-bench-v1 run.
 
 Needs moonshine-voice, soundfile and numpy. --mode file transcribes each clip at once;
---mode stream feeds 100 ms at a time as fast as possible.
+--mode stream feeds 100 ms at a time as fast as possible. Both use the library's default
+voice detector, which splits a clip into lines. --mode whole decodes each clip in one pass,
+as the model card's numbers were measured.
+
+Every clip gets its own transcriber: moonshine-voice 0.1.6 keeps voice detector state between
+file calls, which adds a false first line (moonshine-ai/moonshine#231).
 """
 from __future__ import annotations
 
@@ -28,6 +33,12 @@ ARCHITECTURES = {
     "medium-streaming-en": ModelArch.MEDIUM_STREAMING,
 }
 FEED_SAMPLES = 1600
+OPTIONS = {"identify_speakers": "false"}
+# No voice detector and no length limit. File calls never flush the encoder's lookahead, so
+# whole mode adds silence to get the last words out.
+WHOLE_OPTIONS = {**OPTIONS, "vad_threshold": "0.0", "vad_max_segment_duration": "60"}
+MODE_OPTIONS = {"file": OPTIONS, "stream": OPTIONS, "whole": WHOLE_OPTIONS}
+WHOLE_PADDING = numpy.zeros(12800, dtype="float32")
 
 
 def cpu_s() -> float:
@@ -95,10 +106,25 @@ def transcribe_stream(transcriber: Transcriber, samples: numpy.ndarray) -> dict[
     }
 
 
+def transcribe_clip(
+    model_dir: Path, samples: numpy.ndarray, mode: str
+) -> tuple[dict[str, Any], float]:
+    """The result row and the model load time in ms, from a transcriber used for this clip only."""
+    if mode == "whole":
+        samples = numpy.concatenate([samples, WHOLE_PADDING])
+    started = time.perf_counter()
+    with Transcriber(
+        str(model_dir), ARCHITECTURES[model_dir.name], options=MODE_OPTIONS[mode]
+    ) as transcriber:
+        load_ms = 1000 * (time.perf_counter() - started)
+        run = transcribe_stream if mode == "stream" else transcribe_file
+        return run(transcriber, samples), load_ms
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model-dir", type=Path, required=True, help=f"One of {sorted(ARCHITECTURES)}")
-    parser.add_argument("--mode", choices=("file", "stream"), default="file")
+    parser.add_argument("--mode", choices=tuple(MODE_OPTIONS), default="file")
     parser.add_argument("--slice", required=True)
     parser.add_argument("--dataset-root", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
@@ -107,17 +133,18 @@ def main() -> None:
     args = parser.parse_args()
 
     clips = load_clips(args.slice, args.dataset_root, args.limit)
+    if args.mode == "whole":
+        longest = max(soundfile.info(clip["file"]).duration for clip in clips)
+        if longest > 39:
+            parser.error(f"--mode whole splits audio over 39 s; the longest clip is {longest:.0f} s")
     started_at = now()
     before = peak_rss_mib()
-    started = time.perf_counter()
-    transcriber = Transcriber(
-        str(args.model_dir), ARCHITECTURES[args.model_dir.name], options={"identify_speakers": "false"}
-    )
-    cold_start_ms = 1000 * (time.perf_counter() - started)
-    run_clip = transcribe_file if args.mode == "file" else transcribe_stream
-    rows = [
-        run_clip(transcriber, soundfile.read(clip["file"], dtype="float32")[0]) for clip in clips
+    results = [
+        transcribe_clip(args.model_dir, soundfile.read(clip["file"], dtype="float32")[0], args.mode)
+        for clip in clips
     ]
+    rows = [row for row, _ in results]
+    cold_start_ms = results[0][1]
     write_run(
         args.out_dir,
         slice_id=args.slice,
@@ -135,7 +162,7 @@ def main() -> None:
         overlap={"status": "unknown", "evidence": "The training data is not fully published"},
         cold_start_ms=cold_start_ms,
         memory={"peak_process_rss_mib": peak_rss_mib(), "rss_before_load_mib": before},
-        details={"num_threads": "library default", "mode": args.mode},
+        details={"num_threads": "library default", "mode": args.mode, "options": MODE_OPTIONS[args.mode]},
     )
 
 

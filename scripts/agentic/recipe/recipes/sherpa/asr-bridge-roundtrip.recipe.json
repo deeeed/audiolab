@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa voice ASR bridge roundtrip validation",
-  "description": "Exercises the sherpa-onnx native bridge end-to-end via __AGENTIC__.testASR('streaming'). Proves init/decode/release works against the currently linked sherpa-onnx + ONNX Runtime libraries. Requires the streaming-zipformer-en-20m-mobile model to be downloaded.",
+  "description": "Exercises the sherpa-onnx native bridge end-to-end via __AGENTIC__.testASR('streaming'). Proves init/decode/release works against the currently linked sherpa-onnx + ONNX Runtime libraries. Requires the streaming-zipformer-en-general model to be downloaded.",
   "workflow": {
     "entry": "prepare-ready-0",
     "nodes": {

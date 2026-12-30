@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa Voice live transcription + speaker-turn replay validation",
-  "description": "Replays a device-local 16 kHz mono WAV as live chunks through streaming ASR, VAD, and Speaker ID. Validates the combined LiveAttributedTranscriptionSession event contract and checks whether replay processing keeps up with realtime. Requires streaming-zipformer-en-20m-mobile, silero-vad-v5, and speaker-id-en-voxceleb to be downloaded.",
+  "description": "Replays a device-local 16 kHz mono WAV as live chunks through streaming ASR, VAD, and Speaker ID. Validates the combined LiveAttributedTranscriptionSession event contract and checks whether replay processing keeps up with realtime. Requires streaming-zipformer-en-general, silero-vad-v5, and speaker-id-en-voxceleb to be downloaded.",
   "workflow": {
     "entry": "prepare-ready-0",
     "nodes": {
@@ -50,7 +50,7 @@
           "field": "status",
           "value": "pending"
         },
-        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.testLiveTranscriptionDiarizationReplay||!A.getLastResult){return {status:'error',error:'agentic bridge missing testLiveTranscriptionDiarizationReplay/getLastResult'};}return A.testLiveTranscriptionDiarizationReplay((function(){var d=(A.getDocumentDirectory&&A.getDocumentDirectory().documentDirectory)||'';return d+'validation/private_meeting_5m_16k_mono.wav';})(),{maxDurationMs:60000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-20m-mobile',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'});})())"
+        "expression": "JSON.stringify((function(){var A=globalThis.__AGENTIC__;if(!A||!A.testLiveTranscriptionDiarizationReplay||!A.getLastResult){return {status:'error',error:'agentic bridge missing testLiveTranscriptionDiarizationReplay/getLastResult'};}return A.testLiveTranscriptionDiarizationReplay((function(){var d=(A.getDocumentDirectory&&A.getDocumentDirectory().documentDirectory)||'';return d+'validation/private_meeting_5m_16k_mono.wav';})(),{maxDurationMs:60000,chunkDurationMs:100,asrModelId:'streaming-zipformer-en-general',vadModelId:'silero-vad-v5',speakerIdModelId:'speaker-id-en-voxceleb'});})())"
       },
       "assert-keeps-up": {
         "action": "audiolab.query",
