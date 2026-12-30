@@ -28,7 +28,7 @@ APK_LIBRARIES = {
     "TinyASR": r"tinyasr",
     "Moonshine": r"moonshine",
     "Whisper": r"rnwhisper|whisper",
-    "Sherpa-ONNX": r"sherpa|onnxruntime",
+    "Sherpa-ONNX": r"sherpa|^libonnxruntime",
 }
 # The app cannot name every chip. Anything missing here stays unknown.
 APPLE_CHIPS = {"iPhone13,2": "Apple A14 Bionic"}
