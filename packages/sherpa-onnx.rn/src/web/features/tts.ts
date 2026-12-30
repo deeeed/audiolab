@@ -20,7 +20,7 @@ async function fetchRules(config: TtsModelConfig, key: RuleKey, base: string): P
   const files: Uint8Array[] = [];
   for (const name of names) {
     const url = `${base}/${name}`;
-    const cached = await Cache?.get(url);
+    const cached = await Cache?.get(url).catch(() => null);
     let data = cached;
     if (!data) {
       try {
@@ -35,21 +35,19 @@ async function fetchRules(config: TtsModelConfig, key: RuleKey, base: string): P
       throw new Error(`${key} '${name}' ${(error as Error).message}`);
     }
     // Only after the check, or a damaged download would come back on every load.
-    if (!cached) void Cache?.put(url, data);
+    if (!cached) Cache?.put(url, data).catch(() => {});
     files.push(data);
   }
   return files;
 }
 
-/** Writes the rule files next to the model and returns their paths as the engine wants them. */
-function writeRules(files: Uint8Array[], modelDir: string, key: RuleKey): string {
-  return files
-    .map((data, index) => {
-      const path = `${modelDir}/${key}-${index}`;
-      window.Module.FS.writeFile(path, data);
-      return path;
-    })
-    .join(',');
+/** Writes the rule files for the engine, which splits their paths at commas, so modelDir is not in them. */
+function writeRules(files: Uint8Array[], key: RuleKey): string[] {
+  return files.map((data, index) => {
+    const path = `/${key}-${index}`;
+    window.Module.FS.writeFile(path, data);
+    return path;
+  });
 }
 
 /** Sentences per engine run, -1 for all. The engine crashes on a very large number. */
@@ -146,13 +144,19 @@ export function TtsMixin<TBase extends Constructor>(Base: TBase) {
           throw new Error(`Failed to load TTS model files: ${missing.join(', ')}`);
         }
 
-        this.tts = window.SherpaOnnx.TTS.createOfflineTts(loadedModel, {
-          numThreads,
-          debug,
-          ruleFsts: writeRules(fsts, loadedModel.modelDir, 'ruleFstsFile'),
-          ruleFars: writeRules(fars, loadedModel.modelDir, 'ruleFarsFile'),
-          maxNumSentences,
-        });
+        const ruleFsts = writeRules(fsts, 'ruleFstsFile');
+        const ruleFars = writeRules(fars, 'ruleFarsFile');
+        try {
+          this.tts = window.SherpaOnnx.TTS.createOfflineTts(loadedModel, {
+            numThreads,
+            debug,
+            ruleFsts: ruleFsts.join(','),
+            ruleFars: ruleFars.join(','),
+            maxNumSentences,
+          });
+        } finally {
+          for (const path of [...ruleFsts, ...ruleFars]) freeModelFiles(path);
+        }
         this.ttsSilenceScale = silenceScale;
         this.ttsSampleRate = this.tts.sampleRate;
         this.ttsNumSpeakers = this.tts.numSpeakers;
