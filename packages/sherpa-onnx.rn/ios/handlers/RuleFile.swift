@@ -1,0 +1,136 @@
+import Foundation
+
+/// Walks through an OpenFst file or archive the way the engine reads it. The engine ends the app
+/// when such a file stops too early, so this finds that first. Mirrors RuleFile.kt.
+struct RuleFile {
+    /// First four bytes of an FST and of the two kinds of archives.
+    static let fst: Int32 = 2125659606
+    static let table: Int32 = 2125656924
+    static let list: Int32 = 5656924
+
+    private let data: UnsafeRawBufferPointer
+    private var at = 0
+    private var end: Int
+
+    /// Throws when the engine cannot read the file. Only a FAR may be an archive.
+    static func check(_ path: String, archive: Bool) throws {
+        let data = try Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped)
+        try data.withUnsafeBytes { bytes in
+            var file = RuleFile(data: bytes, end: bytes.count)
+            try file.check(archive: archive)
+        }
+    }
+
+    private init(data: UnsafeRawBufferPointer, end: Int) {
+        self.data = data
+        self.end = end
+    }
+
+    private mutating func check(archive: Bool) throws {
+        switch end < 4 ? 0 : try int() {
+        case Self.fst:
+            at = 0
+            try fst()
+        case Self.table where archive: try table()
+        case Self.list where archive: try list()
+        default: throw TtsConfigError("is not a rule file the engine can read")
+        }
+    }
+
+    /// Named FSTs, with their positions and count at the end of the file.
+    private mutating func table() throws {
+        try ensure(int() == 1)
+        at = end - 8
+        let count = try long()
+        try ensure(count >= 1 && count <= (end - 16) / 8)
+        let index = end - 8 * (count + 1)
+        end = index
+        for i in 0..<count {
+            at = Int(data.loadUnaligned(fromByteOffset: index + 8 * i, as: Int64.self))
+            try ensure(at >= 8 && at < end)
+            _ = try string()
+            try fst()
+        }
+    }
+
+    /// Named FSTs up to an empty name.
+    private mutating func list() throws {
+        try ensure(int() == 1)
+        var name = try string()
+        try ensure(!name.isEmpty)
+        while !name.isEmpty {
+            try fst()
+            name = try string()
+        }
+    }
+
+    private mutating func fst() throws {
+        try ensure(int() == Self.fst)
+        let type = try string(), arc = try string()
+        let version = try int(), flags = try int()
+        try skip(1, 16) // properties and start state
+        let states = try long(), arcs = try long()
+        guard ["vector", "const"].contains(type), arc == "standard" else {
+            throw TtsConfigError("has rules of type '\(type)' with '\(arc)' arcs, expected vector or const with standard arcs")
+        }
+        if flags & 1 != 0 { try symbols() }
+        if flags & 2 != 0 { try symbols() }
+        if type == "const" {
+            let aligned = version == 1 || flags & 4 != 0
+            if aligned { try align() }
+            try skip(states, 20)
+            if aligned { try align() }
+            try skip(arcs, 16)
+        } else {
+            // A file written to a pipe has -1 states and goes on to its end.
+            var state = 0
+            while states < 0 ? at < end : state < states {
+                try skip(1, 4)
+                try skip(long(), 16)
+                state += 1
+            }
+        }
+    }
+
+    private mutating func symbols() throws {
+        try skip(1, 4)
+        _ = try string()
+        try skip(1, 8)
+        var left = try long()
+        while left > 0 {
+            _ = try string()
+            try skip(1, 8)
+            left -= 1
+        }
+    }
+
+    private mutating func align() throws {
+        at = (at + 15) / 16 * 16
+        try ensure(at <= end)
+    }
+
+    private mutating func skip(_ count: Int, _ size: Int) throws {
+        try ensure(count >= 0 && count <= (end - at) / size)
+        at += count * size
+    }
+
+    private mutating func int() throws -> Int32 {
+        try skip(1, 4)
+        return data.loadUnaligned(fromByteOffset: at - 4, as: Int32.self)
+    }
+
+    private mutating func long() throws -> Int {
+        try skip(1, 8)
+        return Int(data.loadUnaligned(fromByteOffset: at - 8, as: Int64.self))
+    }
+
+    private mutating func string() throws -> String {
+        let length = max(Int(try int()), 0)
+        try skip(length, 1)
+        return String(decoding: data[(at - length)..<at], as: UTF8.self)
+    }
+
+    private func ensure(_ ok: Bool) throws {
+        if !ok { throw TtsConfigError("is cut off or damaged") }
+    }
+}

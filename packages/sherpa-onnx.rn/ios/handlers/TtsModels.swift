@@ -27,7 +27,23 @@ enum TtsModels {
     static func rules(_ config: NSDictionary, _ key: String) throws -> String {
         guard let names = config[key] as? String, !names.isEmpty else { return "" }
         return try TtsModelFiles(config: config)
-            .rules(key, formats: key == "ruleFarsFile" ? TtsModelFiles.far : [TtsModelFiles.fst])
+            .rules(key, archive: key == "ruleFarsFile")
+    }
+
+    /// Sentences per engine run. The engine crashes on a negative or very large number.
+    static func maxNumSentences(_ config: NSDictionary) throws -> Int {
+        guard let value = (config["maxNumSentences"] as? NSNumber)?.doubleValue else { return 1 }
+        guard value >= 1, value <= 10_000, value == value.rounded() else {
+            throw TtsConfigError("maxNumSentences must be a whole number from 1 to 10000")
+        }
+        return Int(value)
+    }
+
+    /// How much of each pause is kept, in the range the engine accepts.
+    static func silenceScale(_ config: NSDictionary) throws -> Float {
+        guard let value = (config["silenceScale"] as? NSNumber)?.doubleValue else { return 0.2 }
+        guard value >= 0.01, value <= 10 else { throw TtsConfigError("silenceScale must be from 0.01 to 10") }
+        return Float(value)
     }
 
     private static func vits(_ files: TtsModelFiles, _ config: NSDictionary) throws -> SherpaOnnxOfflineTtsModelConfig {

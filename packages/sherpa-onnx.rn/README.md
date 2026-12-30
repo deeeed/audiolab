@@ -396,6 +396,8 @@ interface TtsModelConfig {
   lang?: string;                 // Language code for multi-lingual Kokoro
   ruleFstsFile?: string;         // How to read numbers and dates, e.g. date-zh.fst,number-zh.fst
   ruleFarsFile?: string;         // The same as FAR archives
+  maxNumSentences?: number;      // Sentences per engine run, 1 to 10000 (VITS, Matcha). iOS and Android. Default: 1
+  silenceScale?: number;         // Length of pauses, 0.01 to 10; 1 keeps them. iOS and Android. Default: 0.2
   numThreads?: number;           // Default: 1
   debug?: boolean;               // Default: false
   provider?: 'cpu' | 'gpu';     // Default: 'cpu'

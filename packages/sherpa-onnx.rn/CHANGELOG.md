@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- TTS: a rule file in `ruleFstsFile` or `ruleFarsFile` that is cut off or damaged returns an error that names it. Before, the engine ended the app.
+- TTS: `maxNumSentences` and `silenceScale` now reach the engine on iOS and Android. Before, they were ignored, so an app that already sets them will sound different. A value the engine cannot use returns an error.
+
 ## [3.1.1] - 2026-12-30
 
 ### Fixed

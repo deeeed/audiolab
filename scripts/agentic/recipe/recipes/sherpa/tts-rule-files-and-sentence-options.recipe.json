@@ -1,0 +1,667 @@
+{
+  "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
+  "title": "Sherpa voice: cut-off rule files, sentences per run and pauses",
+  "description": "Android and iOS. A rule file that is cut off must return an error and leave the app running. maxNumSentences and silenceScale must change the speech, and values the engine cannot use must return an error.",
+  "proofTargets": [
+    {
+      "id": "max-sentences",
+      "claim": "maxNumSentences reaches the engine.",
+      "proofMode": "state"
+    },
+    {
+      "id": "silence",
+      "claim": "silenceScale reaches the engine for a model that reads it per generation and for one that reads it from the engine config.",
+      "proofMode": "state"
+    },
+    {
+      "id": "bad-values",
+      "claim": "A value the engine cannot use returns an error.",
+      "proofMode": "state"
+    },
+    {
+      "id": "cut-file",
+      "claim": "A rule file that is cut off returns an error, and the app keeps running.",
+      "proofMode": "state"
+    }
+  ],
+  "workflow": {
+    "entry": "ready",
+    "nodes": {
+      "ready": {
+        "action": "audiolab.query",
+        "ref": "sherpa.agentic_ready",
+        "assert": {
+          "operator": "not_null",
+          "field": "pathname"
+        },
+        "poll": true,
+        "timeout_ms": 90000,
+        "intent": "The sherpa-voice app is running with the agentic bridge installed.",
+        "next": "phone"
+      },
+      "phone": {
+        "action": "audiolab.query",
+        "intent": "The changed code runs only on iOS and Android.",
+        "expression": "JSON.stringify({native:navigator.product==='ReactNative'})",
+        "assert": {
+          "operator": "eq",
+          "field": "native",
+          "value": true
+        },
+        "next": "download-vits"
+      },
+      "download-vits": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "vits-icefall-en-low"
+        },
+        "intent": "Make sure vits-icefall-en-low is on the device.",
+        "next": "download-kitten"
+      },
+      "download-kitten": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "kitten-nano-en"
+        },
+        "intent": "Make sure kitten-nano-en is on the device.",
+        "next": "download-kokoro"
+      },
+      "download-kokoro": {
+        "action": "call",
+        "ref": "sherpa.flows.model-download",
+        "params": {
+          "modelId": "kokoro-multi-lang-v1_1"
+        },
+        "intent": "Make sure kokoro-multi-lang-v1_1 is on the device.",
+        "next": "vits-one-start"
+      },
+      "vits-one-start": {
+        "action": "audiolab.query",
+        "intent": "Speak six sentences with one engine run per sentence.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "vits-one-wait"
+      },
+      "vits-one-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['vits-one']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "vits-all-start"
+      },
+      "vits-all-start": {
+        "action": "audiolab.query",
+        "intent": "Speak them again in one engine run.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','Please open the window. We walked home. It was late. The dog slept. Nobody was there. She read a book.',{config:{maxNumSentences:10}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "vits-all-wait"
+      },
+      "vits-all-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['vits-all']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "sentences"
+      },
+      "sentences": {
+        "action": "audiolab.query",
+        "intent": "One run has no gaps between sentences, so the speech is shorter.",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify(Object.assign({ok:c['vits-all']<c['vits-one']*0.99},c));})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "ok"
+        },
+        "next": "sentences-check"
+      },
+      "sentences-check": {
+        "action": "assert_output",
+        "source": "sentences",
+        "assert": {
+          "path": "$.ok",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "max-sentences"
+        ],
+        "intent": "One run has no gaps between sentences, so the speech is shorter.",
+        "next": "kitten-short-start"
+      },
+      "kitten-short-start": {
+        "action": "audiolab.query",
+        "intent": "Speak with the default pauses (kitten).",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en','Please open the window. We walked home. It was late, and nobody was there.',{options:{speakerId:1}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "kitten-short-wait"
+      },
+      "kitten-short-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['kitten-short']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "kitten-long-start"
+      },
+      "kitten-long-start": {
+        "action": "audiolab.query",
+        "intent": "Speak with pauses ten times as long (kitten).",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en','Please open the window. We walked home. It was late, and nobody was there.',{config:{silenceScale:2},options:{speakerId:1}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "kitten-long-wait"
+      },
+      "kitten-long-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['kitten-long']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "kitten-pauses"
+      },
+      "kitten-pauses": {
+        "action": "audiolab.query",
+        "intent": "Longer pauses make the speech longer.",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify(Object.assign({ok:c['kitten-long']>c['kitten-short']*1.3},c));})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "ok"
+        },
+        "next": "kitten-pauses-check"
+      },
+      "kitten-pauses-check": {
+        "action": "assert_output",
+        "source": "kitten-pauses",
+        "assert": {
+          "path": "$.ok",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "silence"
+        ],
+        "intent": "Longer pauses make the speech longer.",
+        "next": "kokoro-short-start"
+      },
+      "kokoro-short-start": {
+        "action": "audiolab.query",
+        "intent": "Speak with the default pauses (kokoro).",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','Please open the window. We walked home. It was late, and nobody was there.',{options:{speakerId:1}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "kokoro-short-wait"
+      },
+      "kokoro-short-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['kokoro-short']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "kokoro-long-start"
+      },
+      "kokoro-long-start": {
+        "action": "audiolab.query",
+        "intent": "Speak with pauses ten times as long (kokoro).",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','Please open the window. We walked home. It was late, and nobody was there.',{config:{silenceScale:2},options:{speakerId:1}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "kokoro-long-wait"
+      },
+      "kokoro-long-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['kokoro-long']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "kokoro-pauses"
+      },
+      "kokoro-pauses": {
+        "action": "audiolab.query",
+        "intent": "Longer pauses make the speech longer.",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify(Object.assign({ok:c['kokoro-long']>c['kokoro-short']*1.3},c));})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "ok"
+        },
+        "next": "kokoro-pauses-check"
+      },
+      "kokoro-pauses-check": {
+        "action": "assert_output",
+        "source": "kokoro-pauses",
+        "assert": {
+          "path": "$.ok",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "silence"
+        ],
+        "intent": "Longer pauses make the speech longer.",
+        "next": "bad-sentences-start"
+      },
+      "bad-sentences-start": {
+        "action": "audiolab.query",
+        "intent": "Ask for zero sentences per run.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{config:{maxNumSentences:0}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "bad-sentences-wait"
+      },
+      "bad-sentences-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "bad-sentences-error"
+      },
+      "bad-sentences-error": {
+        "action": "assert_output",
+        "source": "bad-sentences-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "maxNumSentences must be a whole number from 1 to 10000"
+        },
+        "proves": [
+          "bad-values"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "bad-silence-start"
+      },
+      "bad-silence-start": {
+        "action": "audiolab.query",
+        "intent": "Ask for more silence than the engine accepts.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('vits-icefall-en-low','One two three.',{config:{silenceScale:11}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "bad-silence-wait"
+      },
+      "bad-silence-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "bad-silence-error"
+      },
+      "bad-silence-error": {
+        "action": "assert_output",
+        "source": "bad-silence-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "silenceScale must be from 0\\.01 to 10"
+        },
+        "proves": [
+          "bad-values"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "cut-fst-file-start"
+      },
+      "cut-fst-file-start": {
+        "action": "audiolab.query",
+        "intent": "Load a rule file that is cut off, as ruleFstsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-int8-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFstsFile:'cut.fst'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "cut-fst-file-wait"
+      },
+      "cut-fst-file-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "cut-fst-file-error"
+      },
+      "cut-fst-file-error": {
+        "action": "assert_output",
+        "source": "cut-fst-file-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "ruleFstsFile 'cut\\.fst' is cut off or damaged"
+        },
+        "proves": [
+          "cut-file"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "cut-far-file-start"
+      },
+      "cut-far-file-start": {
+        "action": "audiolab.query",
+        "intent": "Load a rule file that is cut off, as ruleFarsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','One two three.',{cutFile:{from:'kokoro-int8-multi-lang-v1_1/number-zh.fst',to:'cut.fst',bytes:30000},config:{ruleFarsFile:'cut.fst'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "cut-far-file-wait"
+      },
+      "cut-far-file-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "cut-far-file-error"
+      },
+      "cut-far-file-error": {
+        "action": "assert_output",
+        "source": "cut-far-file-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "ruleFarsFile 'cut\\.fst' is cut off or damaged"
+        },
+        "proves": [
+          "cut-file"
+        ],
+        "intent": "The error says what is wrong.",
+        "next": "after-start"
+      },
+      "after-start": {
+        "action": "audiolab.query",
+        "intent": "The app still runs and speaks after the errors.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kitten-nano-en','Please open the window. We walked home. It was late, and nobody was there.',{options:{speakerId:1}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "after-wait"
+      },
+      "after-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck['after']=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "alive"
+      },
+      "alive": {
+        "action": "audiolab.query",
+        "intent": "The app still speaks.",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify(Object.assign({ok:c.after>0},c));})()",
+        "assert": {
+          "operator": "not_null",
+          "field": "ok"
+        },
+        "next": "alive-check"
+      },
+      "alive-check": {
+        "action": "assert_output",
+        "source": "alive",
+        "assert": {
+          "path": "$.ok",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "cut-file"
+        ],
+        "intent": "The app still speaks.",
+        "next": "done"
+      },
+      "done": {
+        "action": "end",
+        "status": "pass"
+      }
+    }
+  }
+}

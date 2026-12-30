@@ -1,0 +1,144 @@
+package net.siteed.sherpaonnx.handlers
+
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.channels.FileChannel
+
+/**
+ * Walks through an OpenFst file or archive the way the engine reads it. The engine ends the app
+ * when such a file stops too early, so this finds that first. Mirrors RuleFile.swift.
+ */
+internal class RuleFile private constructor(private val data: ByteBuffer) {
+    private var at = 0L
+    private var end = data.limit().toLong()
+
+    private fun check(archive: Boolean) {
+        val format = if (end < 4) 0 else int()
+        when {
+            format == FST -> {
+                at = 0
+                fst()
+            }
+            archive && format == TABLE -> table()
+            archive && format == LIST -> list()
+            else -> throw Exception("is not a rule file the engine can read")
+        }
+    }
+
+    /** Named FSTs, with their positions and count at the end of the file. */
+    private fun table() {
+        ensure(int() == 1)
+        at = end - 8
+        val count = long()
+        ensure(count >= 1 && count <= (end - 16) / 8)
+        val index = end - 8 * (count + 1)
+        end = index
+        for (i in 0 until count) {
+            at = data.getLong((index + 8 * i).toInt())
+            ensure(at in 8 until end)
+            string()
+            fst()
+        }
+    }
+
+    /** Named FSTs up to an empty name. */
+    private fun list() {
+        ensure(int() == 1)
+        var name = string()
+        ensure(name.isNotEmpty())
+        while (name.isNotEmpty()) {
+            fst()
+            name = string()
+        }
+    }
+
+    private fun fst() {
+        ensure(int() == FST)
+        val type = string()
+        val arc = string()
+        val version = int()
+        val flags = int()
+        skip(1, 16) // properties and start state
+        val states = long()
+        val arcs = long()
+        if (type !in listOf("vector", "const") || arc != "standard") {
+            throw Exception("has rules of type '$type' with '$arc' arcs, expected vector or const with standard arcs")
+        }
+        if (flags and 1 != 0) symbols()
+        if (flags and 2 != 0) symbols()
+        if (type == "const") {
+            val aligned = version == 1 || flags and 4 != 0
+            if (aligned) align()
+            skip(states, 20)
+            if (aligned) align()
+            skip(arcs, 16)
+        } else {
+            // A file written to a pipe has -1 states and goes on to its end.
+            var state = 0L
+            while (if (states < 0) at < end else state < states) {
+                skip(1, 4)
+                skip(long(), 16)
+                state++
+            }
+        }
+    }
+
+    private fun symbols() {
+        skip(1, 4)
+        string()
+        skip(1, 8)
+        for (i in 0 until long()) {
+            string()
+            skip(1, 8)
+        }
+    }
+
+    private fun align() {
+        at = (at + 15) / 16 * 16
+        ensure(at <= end)
+    }
+
+    private fun skip(count: Long, size: Int) {
+        ensure(count >= 0 && count <= (end - at) / size)
+        at += count * size
+    }
+
+    private fun int(): Int {
+        skip(1, 4)
+        return data.getInt((at - 4).toInt())
+    }
+
+    private fun long(): Long {
+        skip(1, 8)
+        return data.getLong((at - 8).toInt())
+    }
+
+    private fun string(): String {
+        val length = maxOf(int(), 0)
+        val from = at.toInt()
+        skip(length.toLong(), 1)
+        return String(ByteArray(length) { data.get(from + it) })
+    }
+
+    private fun ensure(ok: Boolean) {
+        if (!ok) throw Exception("is cut off or damaged")
+    }
+
+    companion object {
+        /** First four bytes of an FST and of the two kinds of archives. */
+        const val FST = 2125659606
+        const val TABLE = 2125656924
+        const val LIST = 5656924
+
+        /** Throws when the engine cannot read [file]. Only a FAR may be an archive. */
+        fun check(file: File, archive: Boolean) {
+            RandomAccessFile(file, "r").use { opened ->
+                if (opened.length() > Int.MAX_VALUE) throw Exception("is larger than 2 GB")
+                val data = opened.channel.map(FileChannel.MapMode.READ_ONLY, 0, opened.length())
+                RuleFile(data.order(ByteOrder.LITTLE_ENDIAN)).check(archive)
+            }
+        }
+    }
+}
