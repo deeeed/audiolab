@@ -2982,6 +2982,7 @@ if (__DEV__) {
                             DEFAULT_LIVE_SAMPLE_RATE,
                             []
                         )
+                        if (!rest.success) throw new Error(rest.error)
                         if (!rest.detected) break
                         detectedKeywords.push(rest.keyword)
                     }

@@ -1,6 +1,8 @@
 package net.siteed.sherpaonnx.handlers
 
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Finds the files named in a TTS config. Every model goes through this, so a builder in
@@ -45,12 +47,22 @@ internal class TtsModelFiles(
         return found.joinToString(",") { it.absolutePath }
     }
 
-    /** Like [optionalList] with every file required, but a file can also be in modelDir or have an absolute path. */
-    fun optionalPaths(key: String): String {
+    /**
+     * Paths of text rules: like [optionalList] with every file required, but a file can also be
+     * in modelDir or have an absolute path. The engine crashes on a file that is not an FST and
+     * ignores one that is not a FAR, so a file must start with one of [formats].
+     */
+    fun rules(key: String, formats: Set<Int>): String {
         if (!has(key)) return ""
         return nameOf(key)!!.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",") { name ->
             val file = if (name.startsWith("/")) File(name) else File(modelDir, name)
-            if (file.exists()) file.absolutePath else existing(key, name)
+            val path = if (file.exists()) file.absolutePath else existing(key, name)
+            val start = ByteArray(4)
+            File(path).inputStream().use { it.read(start) }
+            if (ByteBuffer.wrap(start).order(ByteOrder.LITTLE_ENDIAN).int !in formats) {
+                throw Exception("$key '$name' is not a rule file the engine can read")
+            }
+            path
         }
     }
 
@@ -68,5 +80,12 @@ internal class TtsModelFiles(
         val file = File(baseDir, name)
         if (!file.exists()) throw Exception("$key '$name' not found in '$baseDir'")
         return file.absolutePath
+    }
+
+    companion object {
+        /** First four bytes of an OpenFst file. */
+        const val FST = 2125659606
+        /** First four bytes of the FAR archive formats: a table, a list or a single FST. */
+        val FAR = setOf(2125656924, 5656924, FST)
     }
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://farmslot.io/schemas/recipe-v1.schema.json",
   "title": "Sherpa voice: keywords in large chunks and Chinese numbers in Kokoro",
-  "description": "Android and iOS. Finds the two keywords of a test file with 100 ms and with the whole file in one call. Then speaks a Chinese sentence with digits, with and without the rule files of Kokoro, and compares the length with the same sentence in words. A rule file that does not exist must return an error.",
+  "description": "Android and iOS. Finds the two keywords of a test file with 100 ms and with the whole file in one call. Then speaks a Chinese sentence with digits, with and without the rule files of Kokoro, and compares the length with the same sentence in words. A rule file that does not exist or is another kind of file must return an error.",
   "proofTargets": [
     {
       "id": "keywords",
@@ -15,7 +15,7 @@
     },
     {
       "id": "missing-rule",
-      "claim": "A rule file that does not exist returns an error that names it.",
+      "claim": "A rule file that does not exist or is not a rule file returns an error that names it.",
       "proofMode": "state"
     }
   ],
@@ -145,6 +145,20 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
+        "next": "kws-large-one-call"
+      },
+      "kws-large-one-call": {
+        "action": "assert_output",
+        "source": "kws-large-wait",
+        "assert": {
+          "path": "$.result.totalChunks",
+          "operator": "eq",
+          "value": 1
+        },
+        "proves": [
+          "keywords"
+        ],
+        "intent": "The whole file went in with one call.",
         "next": "kws-large-found"
       },
       "kws-large-found": {
@@ -279,12 +293,12 @@
         "poll": true,
         "poll_ms": 1000,
         "timeout_ms": 300000,
-        "next": "compare"
+        "next": "archive-start"
       },
       "compare": {
         "action": "audiolab.query",
         "intent": "Compare the lengths. Digits that are skipped make the speech much shorter.",
-        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify({digits:c.digits,words:c.words,without:c.without,asLongAsWords:Math.abs(c.digits/c.words-1)<0.05,shorterWithout:c.without<c.words*0.8});})()",
+        "expression": "(function(){var c=globalThis.__rulesCheck;return JSON.stringify({digits:c.digits,words:c.words,without:c.without,archive:c.archive,archiveAsLong:Math.abs(c.archive/c.words-1)<0.05,asLongAsWords:Math.abs(c.digits/c.words-1)<0.05,shorterWithout:c.without<c.words*0.8});})()",
         "assert": {
           "operator": "not_null",
           "field": "digits"
@@ -303,7 +317,7 @@
           "numbers"
         ],
         "intent": "With the rules the digits are spoken like the words.",
-        "next": "rules-matter"
+        "next": "archive-spoken"
       },
       "rules-matter": {
         "action": "assert_output",
@@ -365,6 +379,165 @@
           "path": "$.error",
           "operator": "matches",
           "value": "ruleFstsFile 'gone\\.fst' not found"
+        },
+        "proves": [
+          "missing-rule"
+        ],
+        "intent": "The error names the file.",
+        "next": "wrong-fst-start"
+      },
+      "archive-start": {
+        "action": "audiolab.query",
+        "intent": "Speak the digits with the same rules named as archives.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','今天是2026年12月30日，一共有357个人。',{options:{speakerId:50},config:{ruleFstsFile:undefined,ruleFarsFile:'date-zh.fst,number-zh.fst'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "archive-wait"
+      },
+      "archive-wait": {
+        "action": "audiolab.query",
+        "intent": "Wait for the speech.",
+        "expression": "(function(){var r=globalThis.__AGENTIC__.getLastResult();if(r&&r.op==='ttsModel'&&r.status==='success'){globalThis.__rulesCheck=globalThis.__rulesCheck||{};globalThis.__rulesCheck.archive=r.result.audio.durationSec;}return JSON.stringify(r);})()",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "success"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "error"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 300000,
+        "next": "compare"
+      },
+      "archive-spoken": {
+        "action": "assert_output",
+        "source": "compare",
+        "assert": {
+          "path": "$.archiveAsLong",
+          "operator": "eq",
+          "value": true
+        },
+        "proves": [
+          "numbers"
+        ],
+        "intent": "ruleFarsFile reaches the engine too.",
+        "next": "rules-matter"
+      },
+      "wrong-fst-start": {
+        "action": "audiolab.query",
+        "intent": "Name a text file as ruleFstsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','今天是2026年12月30日，一共有357个人。',{config:{ruleFstsFile:'tokens.txt'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wrong-fst-wait"
+      },
+      "wrong-fst-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "wrong-fst-error"
+      },
+      "wrong-fst-error": {
+        "action": "assert_output",
+        "source": "wrong-fst-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "ruleFstsFile 'tokens\\.txt' is not a rule file"
+        },
+        "proves": [
+          "missing-rule"
+        ],
+        "intent": "The error names the file.",
+        "next": "wrong-far-start"
+      },
+      "wrong-far-start": {
+        "action": "audiolab.query",
+        "intent": "Name a text file as ruleFarsFile.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.testTTSModel('kokoro-multi-lang-v1_1','今天是2026年12月30日，一共有357个人。',{config:{ruleFarsFile:'tokens.txt'}}))",
+        "assert": {
+          "operator": "eq",
+          "field": "status",
+          "value": "pending"
+        },
+        "next": "wrong-far-wait"
+      },
+      "wrong-far-wait": {
+        "action": "audiolab.query",
+        "intent": "The call ends with an error instead of a crash.",
+        "expression": "JSON.stringify(globalThis.__AGENTIC__.getLastResult())",
+        "assert": {
+          "all": [
+            {
+              "operator": "eq",
+              "field": "op",
+              "value": "ttsModel"
+            },
+            {
+              "operator": "eq",
+              "field": "status",
+              "value": "error"
+            }
+          ]
+        },
+        "fail_when": {
+          "operator": "eq",
+          "field": "status",
+          "value": "success"
+        },
+        "poll": true,
+        "poll_ms": 1000,
+        "timeout_ms": 120000,
+        "next": "wrong-far-error"
+      },
+      "wrong-far-error": {
+        "action": "assert_output",
+        "source": "wrong-far-wait",
+        "assert": {
+          "path": "$.error",
+          "operator": "matches",
+          "value": "ruleFarsFile 'tokens\\.txt' is not a rule file"
         },
         "proves": [
           "missing-rule"

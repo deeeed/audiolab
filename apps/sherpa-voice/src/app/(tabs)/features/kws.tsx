@@ -570,6 +570,9 @@ export default function KwsScreen() {
                 found.push(result.keyword)
                 result = await KWS.acceptWaveform(sampleRate, [])
             }
+            if (!result.success) {
+                throw new Error(result.error || 'Keyword detection stopped early')
+            }
 
             if (found.length > 0) {
                 const keywords = found.join(', ')

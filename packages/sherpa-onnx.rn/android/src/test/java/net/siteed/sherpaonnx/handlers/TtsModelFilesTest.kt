@@ -1,6 +1,8 @@
 package net.siteed.sherpaonnx.handlers
 
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -16,6 +18,11 @@ class TtsModelFilesTest {
         parentFile!!.mkdirs()
         createNewFile()
     }.absolutePath
+
+    /** A file that starts like an OpenFst file or archive. */
+    private fun rule(path: String, format: Int = TtsModelFiles.FST) = touch(path).also {
+        File(it).writeBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(format).array())
+    }
 
     private fun files(vararg config: Pair<String, String>) =
         TtsModelFiles(folder.root.path) { mapOf(*config)[it] }
@@ -61,19 +68,35 @@ class TtsModelFilesTest {
 
     @Test fun findsRuleFilesByNameOrAbsolutePath() {
         touch("model.onnx")
-        val date = touch("date-zh.fst")
-        val number = touch("number-zh.fst")
-        fun rules(value: String?) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).optionalPaths("ruleFstsFile")
+        val date = rule("date-zh.fst")
+        val number = rule("number-zh.fst")
+        fun rules(value: String?) = files("modelFile" to "model.onnx", "ruleFstsFile" to value).rules("ruleFstsFile", setOf(TtsModelFiles.FST))
         assertEquals("$date,$number", rules("date-zh.fst, $number"))
         assertEquals("", rules(null))
         // The model in the folder of its archive, one rule file next to that folder.
         File(folder.root, "model.onnx").delete()
         touch("archive/model.onnx")
-        val phone = touch("archive/phone-zh.fst")
+        val phone = rule("archive/phone-zh.fst")
         assertEquals("$date,$phone", rules("date-zh.fst,phone-zh.fst"))
         for (gone in listOf("gone.fst", "$date/gone.fst")) {
             val error = assertThrows(Exception::class.java) { rules("date-zh.fst,$gone") }
             assertTrue(error.message!!, error.message!!.startsWith("ruleFstsFile '$gone' not found"))
+        }
+    }
+
+    @Test fun rejectsFilesThatAreNotRules() {
+        touch("model.onnx")
+        fun rules(name: String, formats: Set<Int>) =
+            files("modelFile" to "model.onnx", "ruleFile" to name).rules("ruleFile", formats)
+        val table = rule("table.far", 2125656924)
+        val list = rule("list.far", 5656924)
+        val fst = rule("number.fst")
+        assertEquals("$table,$list,$fst", rules("table.far,list.far,number.fst", TtsModelFiles.FAR))
+        touch("empty")
+        File(folder.root, "page.html").writeText("<html>")
+        for ((name, formats) in listOf("empty" to TtsModelFiles.FAR, "page.html" to TtsModelFiles.FAR, "table.far" to setOf(TtsModelFiles.FST))) {
+            val error = assertThrows(Exception::class.java) { rules(name, formats) }
+            assertEquals("ruleFile '$name' is not a rule file the engine can read", error.message)
         }
     }
 
