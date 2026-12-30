@@ -13,6 +13,7 @@ import scoring
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
+COMPARISON = HERE / "comparison.json"  # follows from results/; the app ships it
 MANIFEST_BYTES = (HERE / "manifest.json").read_bytes()
 MANIFEST = json.loads(MANIFEST_BYTES)
 MANIFEST_SHA256 = hashlib.sha256(MANIFEST_BYTES).hexdigest()
@@ -95,7 +96,7 @@ def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
     receipt = {
         **raw,
         "stage": "scored",
-        "engine": {**raw["engine"], **{key: engine[key] for key in ("name", "family", "package", "streaming")}},
+        "engine": {**raw["engine"], **{key: engine[key] for key in ("name", "family", "package", "streaming", "segmentation")}},
         "model": {
             **{key: engine["model"][key] for key in ("name", "quantization", "languages", "files")},
             "bytes": sum(file["bytes"] for file in engine["model"]["files"]),
@@ -106,6 +107,32 @@ def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
     receipt.update(measure(receipt))
     receipt["receipt_sha256"] = digest(receipt)
     return receipt
+
+
+def comparison(results: Path = RESULTS) -> dict[str, Any]:
+    """The newest receipt of every engine and device, short enough to ship in the app."""
+    newest = {}
+    for receipt in sorted((json.loads(path.read_text()) for path in results.glob("*.json")), key=lambda r: r["created_at"]):
+        newest[receipt["device"]["slug"], receipt["engine"]["id"]] = receipt
+
+    def row(receipt: dict[str, Any]) -> dict[str, Any]:
+        scores, rates = receipt["scores"], receipt["speed"]
+        published = rates["publishable"]
+        return {
+            "engine_id": receipt["engine"]["id"],
+            "device": receipt["device"]["name"],
+            "tier": receipt["device"]["tier"],
+            "package_version": receipt["engine"]["package_version"],
+            "runtime": receipt["engine"]["runtime"],
+            "wer_percent": scores["file"]["wer_percent"],
+            "file_rtfx": rates["file"]["rtfx"] if published else None,
+            "live_rtfx": rates["live"]["rtfx"] if published and rates["live"] else None,
+            "cold_load_ms": receipt["cold_load_ms"] if published else None,
+            "file_peak_mib": receipt["memory"]["file_peak_mib"],
+            "receipt_sha256": receipt["receipt_sha256"],
+        }
+
+    return {"schema_version": "stt-comparison-v1", "rows": [row(newest[key]) for key in sorted(newest)]}
 
 
 def file_name(receipt: dict[str, Any]) -> str:

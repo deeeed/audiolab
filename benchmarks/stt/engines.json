@@ -8,6 +8,7 @@
    "family": "TinyASR",
    "package": "@siteed/tinyasr.rn",
    "streaming": true,
+   "segmentation": "built-in VAD",
    "platforms": [
     "ios",
     "android",
@@ -60,10 +61,104 @@
   },
   {
    "id": "moonshine-small-streaming-en",
-   "name": "Moonshine small streaming",
+   "name": "Moonshine small, default VAD",
    "family": "Moonshine",
    "package": "@siteed/moonshine.rn",
    "streaming": true,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "small-streaming-en",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "small-streaming-en",
+    "files": [
+     {
+      "name": "adapter.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/adapter.ort",
+      "bytes": 2867424,
+      "sha256": "d8493e0ac76a198b309a8be6f74b3101e235f773ffe5d6b378278cd7e4177992",
+      "md5": "3bd0a8dda28d779ba92faed6ca33da81"
+     },
+     {
+      "name": "cross_kv.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/cross_kv.ort",
+      "bytes": 5298736,
+      "sha256": "6e57d1361717e00d73336a0c3beafedae784b1e537905ad253dee33db4007466",
+      "md5": "6afd15b369fc66fd5a05b88286cdfd92"
+     },
+     {
+      "name": "decoder_kv.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/decoder_kv.ort",
+      "bytes": 81435904,
+      "sha256": "d5adfcfaa6e582144791f1568bd0f683852c7bfbb8c79acad97499da05e4ffcf",
+      "md5": "c9f2ccc64a46b56ff5ff74f2765b09e7"
+     },
+     {
+      "name": "decoder_kv_with_attention.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/decoder_kv_with_attention.ort",
+      "bytes": 81380336,
+      "sha256": "2ac12d0b1ab1459ae2572b0d8f0a359a79ac83ad0a5de0b40bdb33c9357048ee",
+      "md5": "a8028f0c430470fb6d3e081dbedd05aa"
+     },
+     {
+      "name": "encoder.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/encoder.ort",
+      "bytes": 43853224,
+      "sha256": "3b21d02eff6aa5651524ada4271d37c1d7bba4eb3d256415074f2cfdbaeb526a",
+      "md5": "87b50cdeaadbc080ec984d0dcb21aaee"
+     },
+     {
+      "name": "frontend.ort",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/frontend.ort",
+      "bytes": 30984200,
+      "sha256": "e086451043c1c8652a9614e4a4a81d5807221b611584a3cf31f73779d5900003",
+      "md5": "98a71c79496460f485a59b6a2e57d369"
+     },
+     {
+      "name": "streaming_config.json",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/streaming_config.json",
+      "bytes": 512,
+      "sha256": "26f02b6afb22d60871a5efd85c3d38e569cc0ddb6c5eb6e93d3260152ae8a47a",
+      "md5": "c987419d7fbd825ace3a36e76c413c4c"
+     },
+     {
+      "name": "tokenizer.bin",
+      "url": "https://download.moonshine.ai/model/small-streaming-en/quantized/tokenizer.bin",
+      "bytes": 249974,
+      "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d",
+      "md5": "1373d5894cf6669c03c31e8ed141f969"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.99,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-small-streaming-en-whole",
+   "name": "Moonshine small, whole clip",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
    "platforms": [
     "ios",
     "android",
@@ -148,10 +243,104 @@
   },
   {
    "id": "moonshine-medium-streaming-en",
-   "name": "Moonshine medium streaming",
+   "name": "Moonshine medium, default VAD",
    "family": "Moonshine",
    "package": "@siteed/moonshine.rn",
    "streaming": true,
+   "segmentation": "default-VAD",
+   "platforms": [
+    "ios",
+    "android",
+    "macos"
+   ],
+   "model": {
+    "name": "medium-streaming-en",
+    "quantization": "INT8",
+    "languages": [
+     "en"
+    ],
+    "directory": "medium-streaming-en",
+    "files": [
+     {
+      "name": "adapter.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/adapter.ort",
+      "bytes": 3647712,
+      "sha256": "16307442b7f4229f2f1511fc51b545cec9616e55872c588f3a297bbc6f4762ea",
+      "md5": "e29f98489d2e5ef7ba2176465f9dd1ef"
+     },
+     {
+      "name": "cross_kv.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/cross_kv.ort",
+      "bytes": 11544952,
+      "sha256": "354b9a955caeb768b528f447f0a36ce4b850ca7b4531900165df304d97904fba",
+      "md5": "12d1db122cc89ce030307f0e2ba13fd4"
+     },
+     {
+      "name": "decoder_kv.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/decoder_kv.ort",
+      "bytes": 146216448,
+      "sha256": "fa67aa87521247f5bf44d3e44d4e4978e58c1f114249c3c6909c882624056715",
+      "md5": "0507a7314c8f55aa20df26cc7808fa4b"
+     },
+     {
+      "name": "decoder_kv_with_attention.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/decoder_kv_with_attention.ort",
+      "bytes": 146138304,
+      "sha256": "40919de95d08690da3a8ff6df14cf55b3220046f3b767b4a4b769e7b32aaf2d2",
+      "md5": "b83a283db34887ee7690b3cf7cec42c0"
+     },
+     {
+      "name": "encoder.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/encoder.ort",
+      "bytes": 94202872,
+      "sha256": "a5f11167a62eef61787fe8410453257d6ddb8eba90af461a9604e5f2e93d5322",
+      "md5": "fc18dd69350a85138bc4fe2f897c060e"
+     },
+     {
+      "name": "frontend.ort",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/frontend.ort",
+      "bytes": 47467256,
+      "sha256": "378fe8a5d7090a1b9ab88bbb1fc95bde010cdd64ec23419350d2d23c675636e9",
+      "md5": "fbfc3bbac1ca78bf5883ba8dc69797a1"
+     },
+     {
+      "name": "streaming_config.json",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/streaming_config.json",
+      "bytes": 513,
+      "sha256": "28e83b7a28e91472692a035e0dae3116422ae43aeb2bef5ed822c44ce89b88af",
+      "md5": "ec6a3ae3ee48ded4a41df5b8cd8240b4"
+     },
+     {
+      "name": "tokenizer.bin",
+      "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized/tokenizer.bin",
+      "bytes": 249974,
+      "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d",
+      "md5": "1373d5894cf6669c03c31e8ed141f969"
+     }
+    ]
+   },
+   "reference": {
+    "wer_percent": 3.27,
+    "kind": "audiolab-baseline",
+    "source": "AudioLab's own first run on these 200 clips. The published figure is for whole clips, and this mode splits them at pauses",
+    "url": "https://github.com/deeeed/audiolab/pull/588"
+   },
+   "training_overlap": {
+    "status": "unknown",
+    "evidence": "The training data is not fully published"
+   }
+  },
+  {
+   "id": "moonshine-medium-streaming-en-whole",
+   "name": "Moonshine medium, whole clip",
+   "family": "Moonshine",
+   "package": "@siteed/moonshine.rn",
+   "streaming": false,
+   "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
    "platforms": [
     "ios",
     "android",
@@ -240,6 +429,7 @@
    "family": "Whisper",
    "package": "whisper.rn",
    "streaming": false,
+   "segmentation": "whole-clip",
    "platforms": [
     "ios",
     "android",
@@ -280,6 +470,7 @@
    "family": "Whisper",
    "package": "whisper.rn",
    "streaming": false,
+   "segmentation": "whole-clip",
    "platforms": [
     "ios",
     "android",
@@ -320,6 +511,7 @@
    "family": "Sherpa-ONNX",
    "package": "@siteed/sherpa-onnx.rn",
    "streaming": true,
+   "segmentation": "whole-clip",
    "platforms": [
     "ios",
     "android",
@@ -380,6 +572,7 @@
    "family": "Moonshine",
    "package": "@siteed/moonshine.rn",
    "streaming": false,
+   "segmentation": "whole-clip",
    "platforms": [
     "web"
    ],
@@ -424,6 +617,7 @@
    "family": "Moonshine",
    "package": "@siteed/moonshine.rn",
    "streaming": false,
+   "segmentation": "whole-clip",
    "platforms": [
     "web"
    ],

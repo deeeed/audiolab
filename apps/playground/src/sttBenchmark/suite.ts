@@ -22,6 +22,9 @@ export interface SttEngineInfo {
     family: string
     package: string
     streaming: boolean
+    /** How the engine cuts the audio: default-VAD, built-in VAD or whole-clip. */
+    segmentation: string
+    options?: { vad_threshold: number; vad_max_segment_s: number }
     platforms: string[]
     model: {
         name: string

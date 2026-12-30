@@ -72,7 +72,7 @@ export async function prepareClip(clip: SttClip, clipsUrl?: string, signal?: Abo
 
 /** Where a model lives. Moonshine and Whisper share the folders of the older benchmark screen. */
 export function modelFolder(engine: SttEngineInfo): string {
-    if (engine.family === 'Moonshine') return `${documents}moonshine-models/${engine.id}/`
+    if (engine.family === 'Moonshine') return `${documents}moonshine-models/moonshine-${engine.model.directory}/`
     if (engine.family === 'Whisper') return `${documents}whisper-models/`
     return `${documents}stt-benchmark/models/${engine.model.directory}/`
 }

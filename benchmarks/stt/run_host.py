@@ -4,7 +4,8 @@
     run_host.py --root ~/.cache/audiolab-stt-bench --out runs/mac [--engine ID]... [--cooldown 60]
 
 --root holds data/ (download_clips.py) and models/ (download_models.py). TinyASR needs --tinyasr-tool,
-built by packages/tinyasr.rn/scripts/build-host-tool.sh.
+built by packages/tinyasr.rn/scripts/build-host-tool.sh. --moonshine-library takes a libmoonshine.dylib
+with the patches of @siteed/moonshine.rn; without it, the PyPI build runs, which lacks them.
 """
 from __future__ import annotations
 
@@ -15,8 +16,10 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -97,11 +100,21 @@ def run_mode(engine_id: str, mode: str, model: Path, wavs: list[str], tool: Path
             "peak_mib": peak,
             "rows": [tinyasr_row(line, mode) for line in lines],
         }
-    text, peak = measured([sys.executable, str(HERE / "host_engine.py"), engine_id, mode, str(model), *wavs])
+    text, peak = measured([sys.executable, str(HERE / "host_engine.py"), engine_id, mode, str(model), json.dumps(ENGINES[engine_id].get("options", {})), *wavs])
     return {**json.loads(text.splitlines()[-1]), "peak_mib": peak}
 
 
-def runtime(engine_id: str, tool: Path | None) -> dict[str, Any]:
+def use_moonshine_library(library: Path, folder: Path) -> None:
+    """Puts a copy of the Python package with another libmoonshine.dylib first on the import path."""
+    import moonshine_voice
+
+    copy = folder / "moonshine_voice"
+    shutil.copytree(Path(moonshine_voice.__file__).parent, copy)
+    shutil.copyfile(library, copy / "libmoonshine.dylib")
+    os.environ["PYTHONPATH"] = str(folder)
+
+
+def runtime(engine_id: str, tool: Path | None, moonshine_library: Path | None) -> dict[str, Any]:
     """Version and code size of the engine on this machine."""
     if engine_id.startswith("tinyasr"):
         package = json.loads((REPO / "packages/tinyasr.rn/package.json").read_text())
@@ -118,6 +131,10 @@ def runtime(engine_id: str, tool: Path | None) -> dict[str, Any]:
     module = Path(__import__(name.replace("-", "_")).__file__).parent
     files = [*module.glob("lib*.dylib")] if name == "moonshine-voice" else [module / "lib/libonnxruntime.dylib", module / "lib/libsherpa-onnx-c-api.dylib"]
     version = importlib.metadata.version(name)
+    if name == "moonshine-voice" and moonshine_library:
+        package = json.loads((REPO / "packages/moonshine.rn/package.json").read_text())
+        files = [moonshine_library, *module.glob("libonnxruntime*.dylib")]
+        return {"version": f"moonshine {package['moonshineBuild']}", "files": files, "package_version": f"same core as {package['name']} {package['version']}"}
     return {"version": f"{name} {version}", "files": files, "package_version": f"{name} {version}"}
 
 
@@ -128,6 +145,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--engine", action="append", choices=host_engines)
     parser.add_argument("--tinyasr-tool", type=Path)
+    parser.add_argument("--moonshine-library", type=Path)
     parser.add_argument("--cooldown", type=float, default=60, help="Seconds of rest before each engine")
     parser.add_argument("--limit", type=int, help="Only the first clips, for a trial. Cannot be published")
     parser.add_argument("--allow-busy", action="store_true", help="Run on a loaded machine; its speed is not published")
@@ -147,6 +165,10 @@ def main() -> None:
     clips = MANIFEST["clips"][: args.limit]
     live_ids = set(MANIFEST["live_clip_ids"])
     chip = output("sysctl", "-n", "machdep.cpu.brand_string")
+
+    overlay = tempfile.TemporaryDirectory()
+    if args.moonshine_library:
+        use_moonshine_library(args.moonshine_library, Path(overlay.name))
 
     for engine_id in engines:
         engine = ENGINES[engine_id]
@@ -172,7 +194,7 @@ def main() -> None:
                     for clip, row in zip(chosen, result["rows"], strict=True)
                 ]
             }
-        info = runtime(engine_id, args.tinyasr_tool)
+        info = runtime(engine_id, args.tinyasr_tool, args.moonshine_library)
         raw = {
             "schema_version": SCHEMA,
             "stage": "raw",

@@ -27,6 +27,25 @@
   white-space: nowrap;
 }
 
+.figure {
+  margin-bottom: 0.25rem;
+  line-height: 1.35;
+}
+
+.figureName {
+  color: var(--ifm-color-emphasis-700);
+}
+
+.table .figure small {
+  white-space: normal;
+}
+
+.table .block {
+  display: block;
+  font-weight: 400;
+  white-space: normal;
+}
+
 .note {
   font-size: 0.85rem;
 }

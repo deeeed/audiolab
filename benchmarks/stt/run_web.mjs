@@ -59,7 +59,7 @@ await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve))
 const collector = spawn(args.python, ['-u', path.join(here, 'stt.py'), 'serve', '--root', args.root, '--out', args.out, '--port', '0'], {
     stdio: ['ignore', 'pipe', 'inherit'],
 })
-const load = Number(os.loadavg()[0].toFixed(2))
+const loads = new Map()
 const profile = mkdtempSync(path.join(os.tmpdir(), 'stt-bench-chrome-'))
 let chrome
 const received = new Set()
@@ -69,14 +69,11 @@ try {
         announce = resolve
         collector.once('exit', (code) => reject(new Error(`stt.py serve stopped with ${code}`)))
     })
-    let finish
-    const finished = new Promise((resolve) => (finish = resolve))
     collector.stdout.setEncoding('utf8').on('data', (text) => {
         for (const line of text.trim().split('\n')) {
             console.log(line)
             if (line.startsWith('http://')) announce(line.trim())
             if (line.startsWith('received ')) received.add(line.slice(9).trim())
-            if (wanted.every((id) => received.has(id))) finish('done')
         }
     })
     const collect = await collectorUrl
@@ -108,18 +105,21 @@ try {
         if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') console.error('page error:', message.params.args.map((arg) => arg.value ?? arg.description).join(' ').slice(0, 400))
     })
     await send('Runtime.enable')
-    const query = new URLSearchParams({ autorun: '1', engines: wanted.join(','), clips: args.clips, live: '1', cooldown: args.cooldown, clipsUrl: `${collect}/clips`, collect })
-    await send('Page.navigate', { url: `http://127.0.0.1:${site.address().port}${args['base-path']}/stt-benchmark?${query}` })
-
     const text = async () => (await send('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true }))?.result?.value ?? ''
-    const deadline = Date.now() + Number(args['timeout-min']) * 60_000
-    let last = ''
-    while ((await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 5000))])) !== 'done') {
-        const page = await text()
-        const status = /(Downloading|Checking|Cooling|.*: (loading|clip \d+ of \d+)).*/.exec(page)?.[0] ?? ''
-        if (status !== last) console.log((last = status))
-        if (/Benchmark failed/.test(page) || Date.now() > deadline) throw new Error(`The run stopped:\n${page.slice(0, 1500)}`)
-        if (!status && received.size > 0 && !/Cancel/.test(page)) throw new Error(`An engine failed:\n${page.slice(0, 2500)}`)
+    // Every engine gets a fresh page. In a shared one, the later engines skip part of their load.
+    for (const id of wanted) {
+        await send('Page.navigate', { url: 'about:blank' })
+        loads.set(id, Number(os.loadavg()[0].toFixed(2)))
+        console.log(`${id}: load ${loads.get(id)}`)
+        const query = new URLSearchParams({ autorun: '1', engines: id, clips: args.clips, live: '1', cooldown: args.cooldown, clipsUrl: `${collect}/clips`, collect })
+        await send('Page.navigate', { url: `http://127.0.0.1:${site.address().port}${args['base-path']}/stt-benchmark?${query}` })
+        const deadline = Date.now() + Number(args['timeout-min']) * 60_000
+        while (!received.has(id)) {
+            await new Promise((resolve) => setTimeout(resolve, 5000))
+            const page = await text()
+            if (/Benchmark failed/.test(page) || Date.now() > deadline) throw new Error(`The run stopped:\n${page.slice(0, 1500)}`)
+            if (!received.has(id) && /Export JSON/.test(page) && !/Cancel/.test(page)) throw new Error(`${id} failed:\n${page.slice(0, 2500)}`)
+        }
     }
     socket.close()
 
@@ -135,7 +135,7 @@ try {
         raw.device.soc = chip
         raw.device.name += `, ${chip}`
         raw.device.slug += `-${chip.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
-        raw.conditions.load_avg_1m = load
+        raw.conditions.load_avg_1m = loads.get(id)
         if (id.startsWith('tinyasr')) raw.binary = { bytes: wasmBytes, what: 'tinyasr-relaxed.wasm, not compressed' }
         writeFileSync(file, JSON.stringify(raw, null, 1) + '\n')
     }

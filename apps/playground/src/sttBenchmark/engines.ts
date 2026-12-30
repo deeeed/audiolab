@@ -12,10 +12,10 @@ export const SAMPLE_RATE = 16000
 export const THREADS = 4
 const LIVE_CHUNK = SAMPLE_RATE / 10
 const MOONSHINE_ARCH: Record<string, MoonshineModelArch> = {
-    'moonshine-small-streaming-en': 'small-streaming',
-    'moonshine-medium-streaming-en': 'medium-streaming',
-    'moonshine-tiny-web': 'tiny',
-    'moonshine-base-web': 'base',
+    'small-streaming-en': 'small-streaming',
+    'medium-streaming-en': 'medium-streaming',
+    tiny: 'tiny',
+    base: 'base',
 }
 
 export interface FileResult {
@@ -126,9 +126,18 @@ async function loadMoonshine(engine: SttEngineInfo): Promise<LoadedEngine> {
     const [webEncoderUrl, webDecoderUrl] = blobUrls
     const create = async (): Promise<MoonshineTranscriber> =>
         Moonshine.createTranscriberFromFiles({
-            modelArch: MOONSHINE_ARCH[engine.id],
+            modelArch: MOONSHINE_ARCH[engine.model.directory],
             modelPath: isWeb ? engine.model.directory : toNativePath(modelFolder(engine)).replace(/\/$/, ''),
             ...(isWeb ? { webEncoderUrl, webDecoderUrl } : {}),
+            // With a threshold of 0 everything counts as speech, so the clip stays in one piece.
+            ...(engine.options
+                ? {
+                      options: {
+                          vadThreshold: engine.options.vad_threshold,
+                          vadMaxSegmentDurationMs: engine.options.vad_max_segment_s * 1000,
+                      },
+                  }
+                : {}),
         })
     const startedAt = performance.now()
     let transcriber = await create()

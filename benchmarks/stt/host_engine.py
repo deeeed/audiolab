@@ -1,6 +1,6 @@
 """Runs one Python-bound engine over the clips in its own process and prints JSON.
 
-    host_engine.py ENGINE MODE MODEL_DIR WAV...      MODE is file or live
+    host_engine.py ENGINE MODE MODEL_DIR OPTIONS WAV...      MODE is file or live, OPTIONS is JSON
 
 run_host.py starts it. Live mode feeds 100 ms at a time, as fast as the engine takes it.
 """
@@ -61,12 +61,17 @@ class Moonshine:
 
     fresh_per_clip = True
 
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, options: dict[str, Any]):
         from moonshine_voice import ModelArch
         from moonshine_voice.transcriber import Transcriber
 
         arch = {"small-streaming-en": ModelArch.SMALL_STREAMING, "medium-streaming-en": ModelArch.MEDIUM_STREAMING}
-        self.transcriber = Transcriber(str(directory), arch[directory.name], options={"identify_speakers": "false"})
+        native = {"identify_speakers": "false"}
+        if options:
+            # With a threshold of 0 everything counts as speech, so the clip stays in one piece.
+            native["vad_threshold"] = str(options["vad_threshold"])
+            native["vad_max_segment_duration"] = str(options["vad_max_segment_s"])
+        self.transcriber = Transcriber(str(directory), arch[directory.name], options=native)
 
     def close(self) -> None:
         self.transcriber.close()
@@ -112,7 +117,7 @@ class Moonshine:
 class Whisper:
     fresh_per_clip = False
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, _: dict[str, Any]):
         import _pywhispercpp
 
         self.api = _pywhispercpp
@@ -144,7 +149,7 @@ class Zipformer:
 
     fresh_per_clip = False
 
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, _: dict[str, Any]):
         import sherpa_onnx
 
         name = "{}-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
@@ -185,11 +190,11 @@ class Zipformer:
 
 
 def main() -> None:
-    engine_id, mode, model, *files = sys.argv[1:]
+    engine_id, mode, model, options, *files = sys.argv[1:]
     kind = {"moonshine": Moonshine, "whisper": Whisper, "sherpa": Zipformer}[engine_id.split("-")[0]]
     baseline = footprint_mib()
     started = time.perf_counter()
-    engine = kind(Path(model))
+    engine = kind(Path(model), json.loads(options))
     load_ms = 1000 * (time.perf_counter() - started)
     rows = []
     for index, path in enumerate(files):
@@ -197,7 +202,7 @@ def main() -> None:
         samples = soundfile.read(path, dtype="float32")[0]
         if kind.fresh_per_clip and index:
             engine.close()
-            engine = kind(Path(model))
+            engine = kind(Path(model), json.loads(options))
         rows.append(getattr(engine, mode)(samples))
     print(json.dumps({"load_ms": load_ms, "baseline_mib": baseline, "rows": rows}))
 

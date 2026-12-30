@@ -3,6 +3,7 @@
 
     stt.py score runs/mac/*.raw.json [--apk app-release.apk]   writes ENGINE.scored.json beside each file
     stt.py publish runs/mac/*.scored.json                      copies what passes the gate to results/
+                                                               and updates comparison.json for the app
     stt.py verify [--base origin/main]                         checks every published receipt
     stt.py serve --root DIR [--host 127.0.0.1] [--out DIR]     serves clips to a device, collects receipts
 """
@@ -84,6 +85,7 @@ def publish(args: argparse.Namespace) -> int:
         except (receipts.ReceiptError, FileExistsError) as error:
             print(f"{path.name}: {error}", file=sys.stderr)
             failed += 1
+    write(receipts.COMPARISON, receipts.comparison())
     return 1 if failed else 0
 
 
@@ -94,6 +96,9 @@ def verify(args: argparse.Namespace) -> int:
         for problem in receipts.problems(json.loads(path.read_text()), path.name):
             print(f"{path.name}: {problem}", file=sys.stderr)
             failed += 1
+    if json.loads(receipts.COMPARISON.read_text()) != receipts.comparison():
+        print("comparison.json does not follow from results/. Run stt.py publish", file=sys.stderr)
+        failed += 1
     if args.base:
         changed = subprocess.run(
             # Against the working tree, so changes that are not committed yet count too.
@@ -172,7 +177,7 @@ def main() -> int:
     command.add_argument("--apk", type=Path, help="Release APK, to measure the engine libraries")
     command.set_defaults(run=score)
     command = commands.add_parser("publish")
-    command.add_argument("files", type=Path, nargs="+")
+    command.add_argument("files", type=Path, nargs="*")
     command.set_defaults(run=publish)
     command = commands.add_parser("verify")
     command.add_argument("--base", help="Also fail if a receipt changed since this git ref")

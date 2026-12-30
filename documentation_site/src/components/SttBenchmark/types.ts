@@ -27,6 +27,8 @@ export interface SttReceipt {
     name: string
     family: string
     package: string
+    /** How the engine cuts the audio: default-VAD, built-in VAD or whole-clip. */
+    segmentation: string
     package_version: string
     runtime: string
     accelerator: string

@@ -6,6 +6,7 @@ import type { AppTheme } from '@siteed/design-system'
 import { Button, LabelSwitch, Notice, ScreenWrapper, Text, useTheme } from '@siteed/design-system'
 
 import { setAgenticPageState } from '../agentic-bridge'
+import { SttComparison } from '../components/SttComparison'
 import { useScreenHeader } from '../hooks/useScreenHeader'
 import { useSttBenchmark } from '../hooks/useSttBenchmark'
 import type { EngineSummary } from '../sttBenchmark/runner'
@@ -178,6 +179,8 @@ export default function SttBenchmarkScreen() {
                     </Button>
                 </View>
             ) : null}
+
+            <SttComparison summaries={summaries} />
         </ScreenWrapper>
     )
 }

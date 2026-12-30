@@ -40,6 +40,79 @@ function devices(receipts: SttReceipt[]): SttReceipt[][] {
   return [...groups.values()]
 }
 
+const DEVICE_ORDER = { phone: 0, desktop: 1, browser: 2 }
+const speedOf = (r: SttReceipt, mode: 'file' | 'live') =>
+  r.speed.publishable ? `${r.speed[mode]?.rtfx.toFixed(1)}x` : 'withheld, busy computer'
+/** Live transcription always cuts at pauses, also in an engine that takes files whole. */
+const modeLabel = (r: SttReceipt, mode: 'file' | 'live') =>
+  mode === 'file' ? `file, ${r.engine.segmentation}` : r.engine.segmentation === 'whole-clip' ? 'live' : `live, ${r.engine.segmentation}`
+
+function Figure({ name, value, mode }: { name: string; value: string; mode?: string }): ReactNode {
+  return (
+    <div className={styles.figure}>
+      <span className={styles.figureName}>{name}</span> <strong>{value}</strong>
+      {mode ? <small> {mode}</small> : null}
+    </div>
+  )
+}
+
+/** Every engine beside itself on each device. */
+export function Comparison(): ReactNode {
+  const receipts = current(useReceipts())
+  const columns = devices(receipts)
+    .map(([{ device }]) => device)
+    .sort((a, b) => DEVICE_ORDER[a.tier] - DEVICE_ORDER[b.tier] || a.name.localeCompare(b.name))
+  const engines = newest(receipts, (r) => r.engine.id).sort((a, b) => a.engine.name.localeCompare(b.engine.name))
+  return (
+    <table className={styles.table}>
+      <caption>The same 200 clips on every device</caption>
+      <thead>
+        <tr>
+          <th scope="col">Engine</th>
+          {columns.map((device) => (
+            <th key={device.slug} scope="col">
+              {device.name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {engines.map((engine) => (
+          <tr key={engine.engine.id}>
+            <th scope="row">
+              {engine.engine.name}
+              <small className={styles.block}>
+                {engine.model.quantization}, {megabytes(engine.model.bytes)}
+              </small>
+            </th>
+            {columns.map((device) => {
+              const r = receipts.find((other) => other.device.slug === device.slug && other.engine.id === engine.engine.id)
+              return (
+                <td key={device.slug} data-label={device.name}>
+                  {r ? (
+                    <div>
+                      <Figure name="Errors" value={percent(r.scores.file.wer_percent)} mode={modeLabel(r, 'file')} />
+                      <Figure name="Speed" value={speedOf(r, 'file')} mode={modeLabel(r, 'file')} />
+                      {r.speed.live ? <Figure name="Speed" value={speedOf(r, 'live')} mode={modeLabel(r, 'live')} /> : null}
+                      <Figure name="Load" value={r.speed.publishable ? `${Math.round(r.cold_load_ms)} ms` : 'withheld'} />
+                      <Figure name="Memory" value={mebibytes(r.memory.file_peak_mib)} mode={r.memory.file_peak_mib === null ? undefined : 'file, peak'} />
+                      <small className={styles.block}>
+                        {[packageOf(r), r.engine.runtime, 'CPU', r.engine.threads ? `${r.engine.threads} threads` : null].filter(Boolean).join(', ')}
+                      </small>
+                    </div>
+                  ) : (
+                    <small>{device.tier === 'browser' ? 'not tested on web' : engine.model.name.includes('first generation') ? 'web model only' : 'no published result'}</small>
+                  )}
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 interface Column {
   label: string
   cell: (receipt: SttReceipt) => ReactNode

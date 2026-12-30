@@ -203,6 +203,19 @@ class Receipts(unittest.TestCase):
         with self.assertRaises(receipts.ReceiptError):
             receipts.score_raw(raw)
 
+    def test_the_app_ships_the_published_numbers(self) -> None:
+        self.assertEqual(json.loads(receipts.COMPARISON.read_text()), receipts.comparison())
+
+    def test_comparison_keeps_the_newest_run_and_hides_busy_speeds(self) -> None:
+        receipts.publish(self.receipt, self.folder)
+        raw = raw_receipt(wrong_words(0.05))
+        raw["created_at"] = "2026-12-31T00:00:00Z"
+        raw["conditions"].update(load_avg_1m=8.0, cpu_count=8)
+        newer = receipts.score_raw(raw)
+        receipts.publish(newer, self.folder)
+        [row] = receipts.comparison(self.folder)["rows"]
+        self.assertEqual((row["receipt_sha256"], row["file_rtfx"], row["cold_load_ms"]), (newer["receipt_sha256"], None, None))
+
     def test_published_receipts_are_intact(self) -> None:
         for path in receipts.RESULTS.glob("*.json"):
             with self.subTest(path.name):
