@@ -155,6 +155,8 @@ patches/OrtAndroidOverrides.patch
 patches/README
 patches/StreamingTokenLimit.patch
 patches/StreamingWordTimes.patch
+patches/VadRestart.patch
+patches/VadSegmentFade.patch
 prebuilt/android/build-metadata.json
 prebuilt/ios/build-metadata.json
 prebuilt/web/build-metadata.json

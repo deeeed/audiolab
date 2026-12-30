@@ -33,6 +33,24 @@ Pinned version: `v0.1.6`
   code change from <https://github.com/moonshine-ai/moonshine/pull/252>
 - drop it once upstream merges that pull request
 
+### VadRestart.patch
+
+- clears the speech probabilities of the previous audio when a stream restarts.
+  They used to carry over, so a session started after one that was stopped
+  mid-speech opened with an extra line, often "Yeah" or "you". This is the code
+  change from <https://github.com/moonshine-ai/moonshine/pull/240>
+- drop it once upstream releases a fix for
+  <https://github.com/moonshine-ai/moonshine/issues/231>
+
+### VadSegmentFade.patch
+
+- lets a line run close to `vad_max_segment_duration`. The score that ends a
+  long line started at 0 instead of falling to it, which cut lines at two
+  thirds of the limit: 10 seconds by default. With a threshold of 0 it never
+  ended them. This is the code change from
+  <https://github.com/moonshine-ai/moonshine/pull/243>
+- drop it once upstream merges that pull request
+
 `LongStreamingMemory.patch` and the `Transcriber.close()` change were dropped in
 v0.1.6 because upstream now includes both.
 
