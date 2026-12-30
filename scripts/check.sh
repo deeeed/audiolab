@@ -45,6 +45,9 @@ run_check "JavaScript tests" yarn workspace @siteed/audio-studio test
 run_check "playground config tests" yarn workspace audio-playground test:config
 run_check "Moonshine TypeScript" yarn workspace @siteed/moonshine.rn typecheck
 run_check "Moonshine JavaScript tests" yarn workspace @siteed/moonshine.rn test --runInBand
+run_check "TinyASR TypeScript" yarn workspace @siteed/tinyasr.rn typecheck
+run_check "TinyASR lint" yarn workspace @siteed/tinyasr.rn lint --max-warnings=0
+run_check "TinyASR JavaScript tests" yarn workspace @siteed/tinyasr.rn test
 run_check "Sherpa TypeScript" yarn workspace @siteed/sherpa-onnx.rn typecheck
 run_check "Sherpa JavaScript tests" yarn workspace @siteed/sherpa-onnx.rn test --runInBand
 

@@ -1,0 +1,12 @@
+{
+  "tinyasrVersion": "0.1.0",
+  "tinyasrBuild": "0.1.0-siteed.1",
+  "tinyasrCommit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+  "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+  "minimumIos": "16.4",
+  "slices": [
+    "ios-arm64",
+    "ios-arm64-simulator"
+  ],
+  "xcframeworkSha256": "4b282f9f715804c51a774e6a22888c397300eb3a2c1b0735d102195eb71bd8ae"
+}

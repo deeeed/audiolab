@@ -12,3 +12,10 @@
 	shallow = true
 	ignore = all
 	update = none
+# update = none: a plain `git submodule update` would download every model pack in the TinyASR repository.
+[submodule "packages/tinyasr.rn/third_party/tinyasr"]
+	path = packages/tinyasr.rn/third_party/tinyasr
+	url = https://github.com/dkaraush/tinyasr.git
+	shallow = true
+	ignore = all
+	update = none
