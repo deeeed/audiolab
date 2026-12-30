@@ -97,7 +97,7 @@ export function Comparison(): ReactNode {
                       <Figure name="Load" value={r.speed.publishable ? `${Math.round(r.cold_load_ms)} ms` : 'withheld'} />
                       <Figure name="Memory" value={mebibytes(r.memory.file_peak_mib)} mode={r.memory.file_peak_mib === null ? undefined : 'file, peak'} />
                       <small className={styles.block}>
-                        {[packageOf(r), r.engine.runtime, 'CPU', r.engine.threads ? `${r.engine.threads} threads` : null].filter(Boolean).join(', ')}
+                        {[...new Set([packageOf(r), r.engine.runtime, 'CPU', threadsOf(r)])].filter(Boolean).join(', ')}
                       </small>
                     </div>
                   ) : (
@@ -283,6 +283,7 @@ export function Models(): ReactNode {
 }
 
 /** The npm package in the app. A Mac runs the same engine through other bindings, which name themselves. */
+const threadsOf = (r: SttReceipt) => (r.engine.threads ? `${r.engine.threads} thread${r.engine.threads === 1 ? '' : 's'}` : null)
 const packageOf = ({ engine }: SttReceipt) =>
   /^\d/.test(engine.package_version) ? `${engine.package} ${engine.package_version}` : engine.package_version
 
@@ -296,7 +297,7 @@ const PROVENANCE: Column[] = [
         ...(r.engine.package_version === r.engine.runtime ? [] : [packageOf(r)]),
         r.engine.runtime,
         r.engine.accelerator.toUpperCase(),
-        r.engine.threads ? `${r.engine.threads} thread${r.engine.threads === 1 ? '' : 's'}` : null,
+        threadsOf(r),
         r.binary ? `${megabytes(r.binary.bytes)} of engine code` : null,
         r.memory.live_peak_mib != null ? `${mebibytes(r.memory.live_peak_mib)} at most while live` : null,
       ]
