@@ -10,7 +10,7 @@ import { SttComparison } from '../components/SttComparison'
 import { useScreenHeader } from '../hooks/useScreenHeader'
 import { useSttBenchmark } from '../hooks/useSttBenchmark'
 import type { EngineSummary } from '../sttBenchmark/runner'
-import { MANIFEST, modelBytes } from '../sttBenchmark/suite'
+import { MANIFEST, downloadBytes } from '../sttBenchmark/suite'
 
 const SIZES = [
     { label: 'Quick, 10 clips', clips: 10 },
@@ -110,7 +110,7 @@ export default function SttBenchmarkScreen() {
 
     const downloadMb = engines
         .filter((engine) => selected.includes(engine.id))
-        .reduce((sum, engine) => sum + modelBytes(engine) / 1e6, 0)
+        .reduce((sum, engine) => sum + downloadBytes(engine) / 1e6, 0)
     const hasReceipts = summaries.some((summary) => summary.receipt)
 
     return (
@@ -124,7 +124,7 @@ export default function SttBenchmarkScreen() {
                 {engines.map((engine) => (
                     <LabelSwitch
                         key={engine.id}
-                        label={`${engine.name}, ${Math.round(modelBytes(engine) / 1e6)} MB`}
+                        label={`${engine.name}, ${Math.round(downloadBytes(engine) / 1e6)} MB`}
                         value={selected.includes(engine.id)}
                         disabled={running}
                         onValueChange={(on) =>

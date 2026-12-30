@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import importlib.metadata
 import json
 import os
@@ -108,6 +109,15 @@ def use_moonshine_library(library: Path, folder: Path) -> None:
     """Puts a copy of the Python package with another libmoonshine.dylib first on the import path."""
     import moonshine_voice
 
+    # Its receipts say "same core as @siteed/moonshine.rn", so the source next to it has to be that.
+    package = REPO / "packages/moonshine.rn"
+    source = output("git", "-C", str(library.resolve().parent), "rev-parse", "--show-toplevel")
+    if output("git", "-C", source, "rev-parse", "HEAD") != json.loads((package / "package.json").read_text())["moonshineCommit"]:
+        raise SystemExit(f"{source} is not at the moonshineCommit of @siteed/moonshine.rn")
+    for patch in (package / "patches").glob("*.patch"):
+        if subprocess.run(["git", "-C", source, "apply", "-R", "--check", str(patch)], capture_output=True).returncode:
+            raise SystemExit(f"{source} lacks {patch.name} of @siteed/moonshine.rn")
+
     copy = folder / "moonshine_voice"
     shutil.copytree(Path(moonshine_voice.__file__).parent, copy)
     shutil.copyfile(library, copy / "libmoonshine.dylib")
@@ -134,7 +144,7 @@ def runtime(engine_id: str, tool: Path | None, moonshine_library: Path | None) -
     if name == "moonshine-voice" and moonshine_library:
         package = json.loads((REPO / "packages/moonshine.rn/package.json").read_text())
         files = [moonshine_library, *module.glob("libonnxruntime*.dylib")]
-        return {"version": f"moonshine {package['moonshineBuild']}", "files": files, "package_version": f"same core as {package['name']} {package['version']}"}
+        return {"version": f"moonshine {package['moonshineBuild']}", "files": files, "package_version": f"same core as {package['name']} {package['version']}", "library_sha256": hashlib.sha256(moonshine_library.read_bytes()).hexdigest()}
     return {"version": f"{name} {version}", "files": files, "package_version": f"{name} {version}"}
 
 
@@ -207,6 +217,9 @@ def main() -> None:
                 "accelerator": "cpu",
                 "threads": THREADS if not engine_id.startswith("moonshine") else None,
                 "fresh_instance_per_clip": engine_id.startswith("moonshine"),
+                "segmentation": engine["segmentation"],
+                "options": engine.get("options"),
+                **({"library_sha256": info["library_sha256"]} if "library_sha256" in info else {}),
             },
             "binary": {"bytes": sum(path.stat().st_size for path in info["files"]), "what": "engine libraries for this Mac, not stripped or compressed"},
             "device": {

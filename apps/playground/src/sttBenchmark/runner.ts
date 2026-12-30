@@ -31,6 +31,8 @@ export interface RawReceipt {
         accelerator: 'cpu'
         threads: number | null
         fresh_instance_per_clip: boolean
+        segmentation: string
+        options: SttEngineInfo['options'] | null
     }
     binary: null
     device: {
@@ -241,6 +243,8 @@ async function runEngine(engine: SttEngineInfo, clips: SttClip[], options: RunOp
                 accelerator: 'cpu',
                 threads,
                 fresh_instance_per_clip: engine.family === 'Moonshine' && Platform.OS !== 'web',
+                segmentation: engine.segmentation,
+                options: engine.options ?? null,
             },
             binary: null,
             device: describeDevice(before.soc),

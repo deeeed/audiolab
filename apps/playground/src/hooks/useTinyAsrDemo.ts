@@ -58,6 +58,7 @@ export function useTinyAsrDemo() {
     const computeMsRef = useRef(0)
     const mountedRef = useRef(true)
     const recordingRef = useRef(false)
+    const stopRequestedRef = useRef(false)
     const [phase, setPhase] = useState<Phase>('idle')
     const [status, setStatus] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
@@ -189,37 +190,13 @@ export function useTinyAsrDemo() {
         [closeSession, dropSession, feed, openSession],
     )
 
-    const startListening = useCallback(async () => {
-        const model = modelRef.current
-        if (!model) return
-        setPhase('starting')
-        setError(null)
-        try {
-            const permission = await AudioStudioModule.requestPermissionsAsync()
-            if (permission.status !== 'granted') throw new Error('Microphone permission was not granted')
-            const session = await openSession(model)
-            await startRecording({
-                ...RECORDING_CONFIG,
-                onAudioStream: async (event: AudioDataEvent) => {
-                    const { data } = event
-                    if (!(data instanceof Float32Array) || sessionRef.current !== session) return
-                    await feed(session, data).catch((feedError: unknown) => setError(message(feedError)))
-                },
-            })
-            recordingRef.current = true
-            if (!mountedRef.current) await stopRecording()
-            setPhase('listening')
-        } catch (startError) {
-            setError(message(startError))
-            await dropSession()
-            setPhase('ready')
-        }
-    }, [dropSession, feed, openSession, startRecording, stopRecording])
-
     const stopListening = useCallback(async () => {
-        const session = sessionRef.current
-        if (!session) return
         setPhase('stopping')
+        const session = sessionRef.current
+        if (!session || !recordingRef.current) {
+            stopRequestedRef.current = true // startListening stops as soon as the microphone is on
+            return
+        }
         try {
             recordingRef.current = false
             await stopRecording()
@@ -231,6 +208,59 @@ export function useTinyAsrDemo() {
             setPhase('ready')
         }
     }, [closeSession, dropSession, stopRecording])
+
+    const failListening = useCallback(
+        async (session: TinyAsrSession, reason: unknown) => {
+            if (sessionRef.current !== session) return
+            setError(message(reason))
+            await dropSession()
+            // A start or stop under way ends the recording itself.
+            if (!recordingRef.current) return
+            recordingRef.current = false
+            await stopRecording().catch(() => undefined)
+            setPhase('ready')
+        },
+        [dropSession, stopRecording],
+    )
+
+    const startListening = useCallback(async () => {
+        const model = modelRef.current
+        if (!model) return
+        stopRequestedRef.current = false
+        setPhase('starting')
+        setError(null)
+        try {
+            const permission = await AudioStudioModule.requestPermissionsAsync()
+            if (permission.status !== 'granted') throw new Error('Microphone permission was not granted')
+            if (stopRequestedRef.current) {
+                setPhase('ready')
+                return
+            }
+            const session = await openSession(model)
+            await startRecording({
+                ...RECORDING_CONFIG,
+                onAudioStream: async (event: AudioDataEvent) => {
+                    const { data } = event
+                    if (!(data instanceof Float32Array) || sessionRef.current !== session) return
+                    await feed(session, data).catch((feedError: unknown) => failListening(session, feedError))
+                },
+            })
+            recordingRef.current = true
+            if (!mountedRef.current || sessionRef.current !== session) {
+                recordingRef.current = false
+                await stopRecording()
+                setPhase('ready')
+            } else if (stopRequestedRef.current) {
+                await stopListening()
+            } else {
+                setPhase('listening')
+            }
+        } catch (startError) {
+            setError(message(startError))
+            await dropSession()
+            setPhase('ready')
+        }
+    }, [dropSession, failListening, feed, openSession, startRecording, stopListening, stopRecording])
 
     return { error, load, loadMs, phase, result, startListening, status, stopListening, transcribeSample, transcript }
 }

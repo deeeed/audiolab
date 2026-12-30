@@ -31,7 +31,7 @@ def raw_receipt(change=lambda index, text: text) -> dict:
         "stage": "raw",
         "created_at": "2026-12-30T00:00:00Z",
         "suite": {"manifest_id": MANIFEST["manifest_id"], "manifest_sha256": receipts.MANIFEST_SHA256},
-        "engine": {"id": "whisper-base.en", "package_version": "1", "runtime": "x", "accelerator": "cpu", "threads": 4, "fresh_instance_per_clip": False},
+        "engine": {"id": "whisper-base.en", "package_version": "1", "runtime": "x", "accelerator": "cpu", "threads": 4, "fresh_instance_per_clip": False, "segmentation": "whole-clip", "options": None},
         "binary": None,
         "device": {"tier": "phone", "slug": "test-phone", "name": "Test phone", "model": "T1", "soc": "S", "os": "Android", "os_version": "17"},
         "build": {"commit": "a" * 40, "dirty": False, "release": True},
@@ -196,6 +196,14 @@ class Receipts(unittest.TestCase):
         self.assertTrue(receipts.score_raw(raw)["speed"]["publishable"])
         raw["device"]["tier"] = "browser"
         self.assertFalse(receipts.score_raw(raw)["speed"]["publishable"])
+
+    def test_one_mode_cannot_pass_as_another(self) -> None:
+        raw = raw_receipt()
+        raw["engine"] |= {"id": "moonshine-medium-streaming-en", "segmentation": "default-VAD"}
+        receipts.score_raw(raw)
+        raw["engine"]["id"] = "moonshine-medium-streaming-en-whole"
+        with self.assertRaisesRegex(receipts.ReceiptError, "engines.json says"):
+            receipts.score_raw(raw)
 
     def test_repeated_clip_is_refused(self) -> None:
         raw = raw_receipt()

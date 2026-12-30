@@ -66,9 +66,11 @@ def main() -> None:
     parser.add_argument("--engine", action="append", choices=list(engines))
     args = parser.parse_args()
     chosen = args.engine or [key for key, engine in engines.items() if "macos" in engine["platforms"]]
-    jobs = [(engines[key], file, args.root.expanduser()) for key in chosen for file in engines[key]["model"]["files"]]
+    root = args.root.expanduser()
+    # Two modes of one model share its files.
+    jobs = {local_path(engines[key], file, root): (engines[key], file, root) for key in chosen for file in engines[key]["model"]["files"]}
     with ThreadPoolExecutor(4) as pool:
-        for line in pool.map(lambda job: fetch(*job), jobs):
+        for line in pool.map(lambda job: fetch(*job), jobs.values()):
             print(line)
 
 

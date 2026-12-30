@@ -79,12 +79,19 @@ def measure(receipt: dict[str, Any]) -> dict[str, Any]:
     return {**found, "gate": sanity.run_gate({**receipt, **found}, MANIFEST, MANIFEST_SHA256)}
 
 
+def mode_of(engine: dict[str, Any]) -> dict[str, Any]:
+    """How the audio was cut. The runner records what it passed to the engine."""
+    return {"segmentation": engine.get("segmentation"), "options": engine.get("options")}
+
+
 def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
     if raw.get("schema_version") != SCHEMA or raw.get("stage") != "raw":
         raise ReceiptError("Not a raw stt-receipt-v1 file")
     engine = ENGINES.get(raw["engine"]["id"])
     if engine is None:
         raise ReceiptError(f"Unknown engine {raw['engine']['id']}")
+    if mode_of(raw["engine"]) != mode_of(engine):
+        raise ReceiptError(f"The run used {mode_of(raw['engine'])}, engines.json says {mode_of(engine)}")
     known = {clip["id"]: clip for clip in MANIFEST["clips"]}
     for mode in ("file", "live"):
         ids = [clip["id"] for clip in (raw[mode] or {"clips": []})["clips"]]
@@ -96,7 +103,7 @@ def score_raw(raw: dict[str, Any]) -> dict[str, Any]:
     receipt = {
         **raw,
         "stage": "scored",
-        "engine": {**raw["engine"], **{key: engine[key] for key in ("name", "family", "package", "streaming", "segmentation")}},
+        "engine": {**raw["engine"], **{key: engine[key] for key in ("name", "family", "package", "streaming")}},
         "model": {
             **{key: engine["model"][key] for key in ("name", "quantization", "languages", "files")},
             "bytes": sum(file["bytes"] for file in engine["model"]["files"]),
@@ -162,8 +169,8 @@ def publish(receipt: dict[str, Any], results: Path = RESULTS) -> Path:
         failed = [f"{c['check']}: {c['detail']}" for c in receipt.get("gate", {}).get("checks", []) if not c["passed"]]
         raise ReceiptError("Not published: " + "; ".join(found + failed))
     engine = ENGINES.get(receipt["engine"]["id"])
-    if engine is None or receipt["reference"] != engine["reference"]:
-        raise ReceiptError("Not published: the reference differs from engines.json")
+    if engine is None or receipt["reference"] != engine["reference"] or mode_of(receipt["engine"]) != mode_of(engine):
+        raise ReceiptError("Not published: the reference or the mode differs from engines.json")
     path = results / file_name(receipt)
     with path.open("x") as output:  # never overwrite
         output.write(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n")

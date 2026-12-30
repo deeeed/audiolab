@@ -81,7 +81,7 @@ export default function TinyAsrScreen() {
                         <Button mode="outlined" disabled={!ready} onPress={() => void transcribeSample(true)} testID="tinyasr-live-file">
                             Stream sample
                         </Button>
-                        {phase === 'listening' || phase === 'stopping' ? (
+                        {phase === 'starting' || phase === 'listening' || phase === 'stopping' ? (
                             <Button
                                 mode="contained"
                                 disabled={phase === 'stopping'}

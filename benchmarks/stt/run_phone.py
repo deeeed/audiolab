@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -50,17 +52,19 @@ class Android:
     def running(self) -> bool:
         return subprocess.run(["adb", "-s", self.args.device, "shell", "pidof", self.args.app], capture_output=True).returncode == 0
 
-    def fetch(self, engine: str) -> None:
+    def fetch(self, engine: str, started: str) -> None:
         """The app posts its receipt to the server above."""
 
     def stop(self) -> None:
         self.log.kill()
+        self.adb("shell", "am", "force-stop", self.args.app)
         self.adb("reverse", "--remove", f"tcp:{PORT}")
 
 
 class Ios:
     def __init__(self, args: argparse.Namespace):
         self.args = args
+        self.process: subprocess.Popen | None = None
         self.container = ["--device", args.device, "--domain-type", "appDataContainer", "--domain-identifier", args.app]
         with tempfile.TemporaryDirectory() as folder:
             clips = Path(folder) / "stt-benchmark/clips"
@@ -76,17 +80,23 @@ class Ios:
         )
 
     def running(self) -> bool:
-        return self.process.poll() is None
+        return self.process is not None and self.process.poll() is None
 
-    def fetch(self, engine: str) -> None:
+    def fetch(self, engine: str, started: str) -> None:
         name = f"{engine}.raw.json"
-        subprocess.run(
-            ["xcrun", "devicectl", "device", "copy", "from", *self.container, "--source", f"Documents/stt-benchmark/receipts/{name}", "--destination", str(self.args.out / name)],
-            capture_output=True,
-        )
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / name
+            subprocess.run(
+                ["xcrun", "devicectl", "device", "copy", "from", *self.container, "--source", f"Documents/stt-benchmark/receipts/{name}", "--destination", str(copy)],
+                capture_output=True,
+            )
+            # The phone keeps the receipts of earlier runs. Those must not reach the output folder.
+            if finished(copy, started):
+                shutil.move(copy, self.args.out / name)
 
     def stop(self) -> None:
-        self.process.terminate()
+        if self.process:
+            self.process.terminate()
 
 
 def finished(path: Path, started: str) -> bool:
@@ -115,24 +125,31 @@ def main() -> int:
         raise SystemExit("Clips missing. Run download_clips.py first")
     args.out.mkdir(parents=True, exist_ok=True)
 
+    engines = args.engine or [e["id"] for e in ENGINES.values() if args.platform in e["platforms"]]
+    if old := [engine for engine in engines if (args.out / f"{engine}.raw.json").exists()]:
+        raise SystemExit(f"{args.out} already has receipts of {', '.join(old)}. Use another folder")
+
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so that a kill cleans up too
     phone = Android(args) if args.platform == "android" else Ios(args)
     failed = 0
-    for engine in args.engine or [e["id"] for e in ENGINES.values() if args.platform in e["platforms"]]:
-        receipt = args.out / f"{engine}.raw.json"
-        started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
-        deadline = time.monotonic() + 60 * args.timeout_min
-        print(f"{engine}: started", flush=True)
-        phone.start(engine, f"{args.scheme}://stt-benchmark?autorun=1&clips={args.clips}&live=1&cooldown={args.cooldown}&engines={engine}")
-        while not finished(receipt, started):
-            if not phone.running() or time.monotonic() > deadline:
-                print(f"{engine}: no receipt", file=sys.stderr, flush=True)
-                failed += 1
-                break
-            time.sleep(20)
-            phone.fetch(engine)
-        else:
-            print(f"{engine}: done", flush=True)
-    phone.stop()
+    try:
+        for engine in engines:
+            receipt = args.out / f"{engine}.raw.json"
+            started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+            deadline = time.monotonic() + 60 * args.timeout_min
+            print(f"{engine}: started", flush=True)
+            phone.start(engine, f"{args.scheme}://stt-benchmark?autorun=1&clips={args.clips}&live=1&cooldown={args.cooldown}&engines={engine}")
+            while not finished(receipt, started):
+                if not phone.running() or time.monotonic() > deadline:
+                    print(f"{engine}: no receipt", file=sys.stderr, flush=True)
+                    failed += 1
+                    break
+                time.sleep(20)
+                phone.fetch(engine, started)
+            else:
+                print(f"{engine}: done", flush=True)
+    finally:
+        phone.stop()
     return 1 if failed else 0
 
 

@@ -573,6 +573,10 @@
    "package": "@siteed/moonshine.rn",
    "streaming": false,
    "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
    "platforms": [
     "web"
    ],
@@ -618,6 +622,10 @@
    "package": "@siteed/moonshine.rn",
    "streaming": false,
    "segmentation": "whole-clip",
+   "options": {
+    "vad_threshold": 0,
+    "vad_max_segment_s": 60
+   },
    "platforms": [
     "web"
    ],

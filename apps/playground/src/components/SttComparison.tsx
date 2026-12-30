@@ -7,7 +7,7 @@ import { Text, useTheme } from '@siteed/design-system'
 // Written by benchmarks/stt/stt.py from the published receipts.
 import published from '../../../../benchmarks/stt/comparison.json'
 import type { EngineSummary } from '../sttBenchmark/runner'
-import { ENGINES, modelBytes, type SttEngineInfo } from '../sttBenchmark/suite'
+import { ENGINES, type SttEngineInfo } from '../sttBenchmark/suite'
 
 interface Row {
     engine_id: string
@@ -95,7 +95,7 @@ export function SttComparison({ summaries }: { summaries: EngineSummary[] }) {
             {engines.map((engine) => (
                 <View key={engine.id} style={styles.engine} testID={`stt-compare-${engine.id}`}>
                     <Text style={styles.name}>
-                        {engine.name}, {Math.round(modelBytes(engine) / 1e6)} MB
+                        {engine.name}, {Math.round(engine.model.files.reduce((sum, file) => sum + file.bytes, 0) / 1e6)} MB
                     </Text>
                     {rows
                         .filter((row) => row.engine_id === engine.id)

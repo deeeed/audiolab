@@ -34,6 +34,7 @@ export interface SttReceipt {
     accelerator: string
     threads: number | null
     fresh_instance_per_clip: boolean
+    options: { vad_threshold: number; vad_max_segment_s: number } | null
   }
   model: { name: string; quantization: string; languages: string[]; bytes: number }
   binary: { bytes: number; what: string } | null

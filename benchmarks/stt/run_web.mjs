@@ -125,10 +125,6 @@ try {
 
     // A page cannot see the computer it runs on.
     const chip = os.cpus()[0].model
-    const tinyAsr = JSON.parse(readFileSync(path.join(here, '../../packages/tinyasr.rn/package.json'), 'utf8')).version
-    const wasm = await fetch(`https://cdn.jsdelivr.net/npm/@siteed/tinyasr.rn@${tinyAsr}/prebuilt/web/tinyasr-relaxed.wasm`)
-    if (!wasm.ok) throw new Error(`No TinyASR WASM on the CDN: ${wasm.status}`)
-    const wasmBytes = (await wasm.arrayBuffer()).byteLength
     for (const id of wanted) {
         const file = path.join(args.out, `${id}.raw.json`)
         const raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -136,7 +132,13 @@ try {
         raw.device.name += `, ${chip}`
         raw.device.slug += `-${chip.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
         raw.conditions.load_avg_1m = loads.get(id)
-        if (id.startsWith('tinyasr')) raw.binary = { bytes: wasmBytes, what: 'tinyasr-relaxed.wasm, not compressed' }
+        if (id.startsWith('tinyasr')) {
+            const tinyAsr = JSON.parse(readFileSync(path.join(here, '../../packages/tinyasr.rn/package.json'), 'utf8')).version
+            const wasm = await fetch(`https://cdn.jsdelivr.net/npm/@siteed/tinyasr.rn@${tinyAsr}/prebuilt/web/tinyasr-relaxed.wasm`)
+            if (!wasm.ok) throw new Error(`No TinyASR WASM on the CDN: ${wasm.status}`)
+            const wasmBytes = (await wasm.arrayBuffer()).byteLength
+            raw.binary = { bytes: wasmBytes, what: 'tinyasr-relaxed.wasm, not compressed' }
+        }
         writeFileSync(file, JSON.stringify(raw, null, 1) + '\n')
     }
 } finally {

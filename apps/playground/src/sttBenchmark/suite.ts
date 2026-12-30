@@ -60,7 +60,8 @@ export function enginesFor(platform: string): SttEngineInfo[] {
     return ENGINES.filter((engine) => engine.platforms.includes(platform))
 }
 
-export function modelBytes(engine: SttEngineInfo): number {
+/** Size of the download, which is smaller than the model for a gzip file. */
+export function downloadBytes(engine: SttEngineInfo): number {
     return engine.model.files.reduce((sum, file) => sum + (file.packed_bytes ?? file.bytes), 0)
 }
 
