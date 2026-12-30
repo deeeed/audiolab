@@ -93,6 +93,7 @@ const MODEL_CONFIGS: Record<string, PredefinedModelConfig> = {
             tokensFile: 'tokens.txt',
             voicesFile: 'voices.bin',
             lexiconFile: 'lexicon-us-en.txt,lexicon-zh.txt',
+            ruleFstsFile: 'date-zh.fst,number-zh.fst',
             lang: 'en',
         },
     },

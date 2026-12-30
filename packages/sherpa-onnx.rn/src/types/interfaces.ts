@@ -79,6 +79,7 @@ export interface TtsModelConfig {
 
   /**
    * Dictionary directory path
+   * @deprecated Ignored since sherpa-onnx v1.12.15. No model needs it.
    */
   dictDir?: string;
 
@@ -89,12 +90,14 @@ export interface TtsModelConfig {
   lang?: string;
 
   /**
-   * Rule FSTs file paths (comma-separated)
+   * Rule FSTs that say how to read numbers and dates, comma-separated
+   * (e.g. "date-zh.fst,number-zh.fst"). Names are relative to modelDir; absolute
+   * paths work too. iOS and Android.
    */
   ruleFstsFile?: string;
 
   /**
-   * Rule FARs file paths (comma-separated)
+   * Rule FARs, comma-separated, found like ruleFstsFile
    */
   ruleFarsFile?: string;
 

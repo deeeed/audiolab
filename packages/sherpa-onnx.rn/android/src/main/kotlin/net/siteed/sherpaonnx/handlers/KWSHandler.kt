@@ -190,14 +190,15 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
                 var decodeCount = 0
                 var detectedKeyword = ""
                 try {
-                    while (spotter!!.isReady(stream!!)) {
+                    // Read the result after each decode: the engine gives it once, and the next decode
+                    // takes it. After a keyword the rest is decoded on the next call.
+                    while (detectedKeyword.isEmpty() && spotter!!.isReady(stream!!)) {
                         spotter!!.decode(stream!!)
                         decodeCount++
+                        detectedKeyword = spotter!!.getResult(stream!!).keyword
                     }
 
-                    val result = spotter!!.getResult(stream!!)
-                    if (result.keyword.isNotEmpty()) {
-                        detectedKeyword = result.keyword
+                    if (detectedKeyword.isNotEmpty()) {
                         Log.i(TAG, "KEYWORD DETECTED: \"$detectedKeyword\" (after ${totalSamplesAccepted} samples)")
                         spotter!!.reset(stream!!)
                     }
@@ -239,7 +240,10 @@ class KWSHandler(private val reactContext: ReactApplicationContext) {
                     throw Exception("KWS is not initialized")
                 }
 
-                spotter!!.reset(stream!!)
+                // A new stream: the old one can hold audio after a keyword that is not decoded yet.
+                val old = stream!!
+                stream = spotter!!.createStream()
+                old.release()
 
                 val resultMap = Arguments.createMap()
                 resultMap.putBoolean("success", true)

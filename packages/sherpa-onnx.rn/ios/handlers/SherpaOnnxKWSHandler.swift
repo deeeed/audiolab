@@ -150,22 +150,19 @@ import CSherpaOnnx
         // Accept waveform
         SherpaOnnxOnlineStreamAcceptWaveform(streamPtr, Int32(sampleRate), floatSamples, Int32(floatSamples.count))
 
-        // Decode while ready
+        // Read the result after each decode: the engine gives it once, and the next decode
+        // takes it. After a keyword the rest is decoded on the next call.
         var decodeCount = 0
-        while SherpaOnnxIsKeywordStreamReady(spotterPtr, streamPtr) == 1 {
+        var keyword = ""
+        while keyword.isEmpty && SherpaOnnxIsKeywordStreamReady(spotterPtr, streamPtr) == 1 {
             SherpaOnnxDecodeKeywordStream(spotterPtr, streamPtr)
             decodeCount += 1
-        }
-
-        // Get result
-        let resultPtr = SherpaOnnxGetKeywordResult(spotterPtr, streamPtr)
-        var keyword = ""
-
-        if let resultPtr = resultPtr {
-            if let kwPtr = resultPtr.pointee.keyword {
-                keyword = String(cString: kwPtr)
+            if let resultPtr = SherpaOnnxGetKeywordResult(spotterPtr, streamPtr) {
+                if let kwPtr = resultPtr.pointee.keyword {
+                    keyword = String(cString: kwPtr)
+                }
+                SherpaOnnxDestroyKeywordResult(resultPtr)
             }
-            SherpaOnnxDestroyKeywordResult(resultPtr)
         }
 
         let detected = !keyword.isEmpty
@@ -193,7 +190,12 @@ import CSherpaOnnx
             return ["success": false, "error": "KWS not initialized"]
         }
 
-        SherpaOnnxResetKeywordStream(spotterPtr, streamPtr)
+        // A new stream: the old one can hold audio after a keyword that is not decoded yet.
+        guard let newStream = SherpaOnnxCreateKeywordStream(spotterPtr) else {
+            return ["success": false, "error": "Failed to create KWS stream"]
+        }
+        SherpaOnnxDestroyOnlineStream(streamPtr)
+        stream = newStream
         return ["success": true]
     }
 

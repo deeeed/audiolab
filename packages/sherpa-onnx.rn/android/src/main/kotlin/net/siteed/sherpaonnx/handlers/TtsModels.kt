@@ -44,6 +44,14 @@ internal object TtsModels {
         return model
     }
 
+    /** Paths of the text rules in ruleFstsFile or ruleFarsFile, which say how to read numbers and dates. */
+    fun rules(config: ReadableMap, key: String): String {
+        if (config.getString(key).isNullOrBlank()) return ""
+        val modelDir = AssetUtils.cleanFilePath(config.getString("modelDir").orEmpty())
+        return TtsModelFiles(modelDir) { config.getString(it) ?: DEFAULT_NAMES[it] }
+            .rules(key, if (key == "ruleFarsFile") TtsModelFiles.FAR else setOf(TtsModelFiles.FST))
+    }
+
     private fun vits(files: TtsModelFiles) = OfflineTtsModelConfig(
         vits = OfflineTtsVitsModelConfig(
             model = files.required("modelFile"),

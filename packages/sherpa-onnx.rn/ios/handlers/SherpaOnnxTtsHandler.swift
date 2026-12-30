@@ -55,7 +55,10 @@ import CSherpaOnnx
         do {
             // Create the final TTS config for the C API
             let model = try TtsModels.build(config)
-            var cTtsConfig = sherpaOnnxOfflineTtsConfig(model: model)
+            var cTtsConfig = sherpaOnnxOfflineTtsConfig(
+                model: model,
+                ruleFsts: try TtsModels.rules(config, "ruleFstsFile"),
+                ruleFars: try TtsModels.rules(config, "ruleFarsFile"))
 
             needsReferenceAudio = TtsModels.needsReferenceAudio.contains(config["ttsModelType"] as? String ?? "")
             kittenText = config["ttsModelType"] as? String == "kitten" ? try KittenText(lexicon: String(cString: model.kitten.lexicon)) : nil

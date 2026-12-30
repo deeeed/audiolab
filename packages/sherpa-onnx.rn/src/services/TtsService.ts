@@ -13,6 +13,14 @@ function isTtsModelConfig(config: AnyTtsModelConfig): config is TtsModelConfig {
   return ['vits', 'matcha', 'kokoro'].includes(config.ttsModelType);
 }
 
+/** Cleans each path of a comma-separated list. */
+function cleanFilePaths(paths: string): string {
+  return paths
+    .split(',')
+    .map((path) => cleanFilePath(path.trim()))
+    .join(',');
+}
+
 function toNativeConfig(config: TtsModelConfig): TtsModelConfig {
   // Clean up file paths
   const cleanedModelDir = cleanFilePath(config.modelDir);
@@ -100,10 +108,10 @@ function toNativeConfig(config: TtsModelConfig): TtsModelConfig {
 
   // Set optional rule files if provided
   if (config.ruleFstsFile) {
-    nativeConfig.ruleFstsFile = cleanFilePath(config.ruleFstsFile);
+    nativeConfig.ruleFstsFile = cleanFilePaths(config.ruleFstsFile);
   }
   if (config.ruleFarsFile) {
-    nativeConfig.ruleFarsFile = cleanFilePath(config.ruleFarsFile);
+    nativeConfig.ruleFarsFile = cleanFilePaths(config.ruleFarsFile);
   }
 
   // Set optional TTS config settings

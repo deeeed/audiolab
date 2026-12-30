@@ -2863,7 +2863,8 @@ if (__DEV__) {
         // Test KWS full pipeline: init → read wav → feed samples → detect keyword → release
         testKWSFull: (
             wavPathOverride?: string,
-            keywordsFileOverride?: string
+            keywordsFileOverride?: string,
+            chunkMs = 100
         ) => {
             const op = 'kwsFull'
             const MODEL_ID = 'kws-zipformer-gigaspeech'
@@ -2871,7 +2872,10 @@ if (__DEV__) {
             const subdirName =
                 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01'
             const modelSubDir = `${MODEL_DIR}/${subdirName}`
-            const wavPath = wavPathOverride ?? `${modelSubDir}/test_wavs/0.wav`
+            // 'kws-test:<name>' is a test file of the model.
+            const wavPath = wavPathOverride?.startsWith('kws-test:')
+                ? `${modelSubDir}/test_wavs/${wavPathOverride.slice(9)}`
+                : (wavPathOverride ?? `${modelSubDir}/test_wavs/0.wav`)
             const keywordsFile = keywordsFileOverride ?? 'keywords.txt'
             _lastAsyncResult = { op, status: 'pending' }
             void (async () => {
@@ -2950,8 +2954,8 @@ if (__DEV__) {
                     // Step 3: Feed samples in chunks to KWS (simulate streaming)
                     const t3 = Date.now()
                     const CHUNK_SIZE = Math.floor(
-                        DEFAULT_LIVE_SAMPLE_RATE * 0.1
-                    ) // 100ms chunks
+                        (DEFAULT_LIVE_SAMPLE_RATE * Math.max(10, chunkMs)) / 1000
+                    )
                     let totalChunks = 0
                     let detectedKeywords: string[] = []
                     for (
@@ -2972,7 +2976,31 @@ if (__DEV__) {
                             detectedKeywords.push(result.keyword)
                         }
                     }
+                    // A call stops at a keyword: ask for what is left.
+                    for (;;) {
+                        const rest = await KWS.acceptWaveform(
+                            DEFAULT_LIVE_SAMPLE_RATE,
+                            []
+                        )
+                        if (!rest.success) throw new Error(rest.error)
+                        if (!rest.detected) break
+                        detectedKeywords.push(rest.keyword)
+                    }
                     timing.feedMs = Date.now() - t3
+
+                    // A reset after the first keyword drops the audio behind it.
+                    const beforeReset = await KWS.acceptWaveform(
+                        DEFAULT_LIVE_SAMPLE_RATE,
+                        samples
+                    )
+                    const reset = await KWS.resetStream()
+                    const afterReset = await KWS.acceptWaveform(
+                        DEFAULT_LIVE_SAMPLE_RATE,
+                        []
+                    )
+                    if (!reset.success || !afterReset.success) {
+                        throw new Error(afterReset.error || 'Reset failed')
+                    }
 
                     // Step 4: Release
                     const t4 = Date.now()
@@ -2987,6 +3015,8 @@ if (__DEV__) {
                             numSamples,
                             totalChunks,
                             detectedKeywords,
+                            beforeReset: beforeReset.keyword,
+                            afterReset: afterReset.keyword,
                             timing,
                             wavPath,
                             modelSubDir,

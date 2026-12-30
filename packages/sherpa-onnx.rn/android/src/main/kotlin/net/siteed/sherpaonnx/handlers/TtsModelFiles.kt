@@ -1,6 +1,8 @@
 package net.siteed.sherpaonnx.handlers
 
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Finds the files named in a TTS config. Every model goes through this, so a builder in
@@ -10,7 +12,7 @@ import java.io.File
  * whichever holds the file named by [anchorKey].
  */
 internal class TtsModelFiles(
-    modelDir: String,
+    private val modelDir: String,
     anchorKey: String = "modelFile",
     private val nameOf: (key: String) -> String?,
 ) {
@@ -45,6 +47,28 @@ internal class TtsModelFiles(
         return found.joinToString(",") { it.absolutePath }
     }
 
+    /**
+     * Paths of text rules: like [optionalList] with every file required, but a file can also be
+     * in modelDir or have an absolute path. The engine crashes on a file that is not an FST and
+     * ignores one that is not a FAR, so a file must start with one of [formats]. It runs a path
+     * that ends in | as a command, reads one that ends in :1 from that byte and splits at commas,
+     * so those are refused.
+     */
+    fun rules(key: String, formats: Set<Int>): String {
+        if (!has(key)) return ""
+        return nameOf(key)!!.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",") { name ->
+            val file = if (name.startsWith("/")) File(name) else File(modelDir, name)
+            val path = if (file.exists()) file.absolutePath else existing(key, name)
+            if (Regex("[|,]|:\\d+$").containsMatchIn(path)) throw Exception("$key '$path' is a path the engine cannot open")
+            val start = ByteArray(4)
+            File(path).inputStream().use { it.read(start) }
+            if (ByteBuffer.wrap(start).order(ByteOrder.LITTLE_ENDIAN).int !in formats) {
+                throw Exception("$key '$name' is not a rule file the engine can read")
+            }
+            path
+        }
+    }
+
     /** Path of a directory, not checked, or "" when the config has none. */
     fun directory(key: String): String {
         if (!has(key)) return ""
@@ -59,5 +83,12 @@ internal class TtsModelFiles(
         val file = File(baseDir, name)
         if (!file.exists()) throw Exception("$key '$name' not found in '$baseDir'")
         return file.absolutePath
+    }
+
+    companion object {
+        /** First four bytes of an OpenFst file. */
+        const val FST = 2125659606
+        /** First four bytes of the FAR archive formats: a table, a list or a single FST. */
+        val FAR = setOf(2125656924, 5656924, FST)
     }
 }

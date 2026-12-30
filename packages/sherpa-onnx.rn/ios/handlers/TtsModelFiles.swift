@@ -14,6 +14,7 @@ struct TtsModelFiles {
     private static let defaultNames = ["modelFile": "model.onnx", "tokensFile": "tokens.txt"]
 
     private let config: NSDictionary
+    private let modelDir: String
     private let baseDir: String
 
     init(config: NSDictionary, anchorKey: String = "modelFile") throws {
@@ -27,6 +28,7 @@ struct TtsModelFiles {
             throw TtsConfigError("\(anchorKey) '\(name)' not found in '\(modelDir)' or its immediate subdirectories")
         }
         self.config = config
+        self.modelDir = modelDir
         self.baseDir = found
     }
 
@@ -46,6 +48,35 @@ struct TtsModelFiles {
         guard let names = Self.name(config, key) else { return "" }
         return try names.split(separator: ",")
             .map { try existing(key, $0.trimmingCharacters(in: .whitespaces)) }
+            .joined(separator: ",")
+    }
+
+    /// First four bytes of an OpenFst file.
+    static let fst: UInt32 = 2125659606
+    /// First four bytes of the FAR archive formats: a table, a list or a single FST.
+    static let far: Set<UInt32> = [2125656924, 5656924, fst]
+
+    /// Paths of text rules: like optionalList, but a file can also be in modelDir or have an
+    /// absolute path. The engine crashes on a file that is not an FST and ignores one that is
+    /// not a FAR, so a file must start with one of `formats`. It runs a path that ends in | as a
+    /// command, reads one that ends in :1 from that byte and splits at commas, so those are refused.
+    func rules(_ key: String, formats: Set<UInt32>) throws -> String {
+        guard let names = Self.name(config, key) else { return "" }
+        return try names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .map { name in
+                var path = name.hasPrefix("/") ? name : "\(modelDir)/\(name)"
+                if !FileManager.default.fileExists(atPath: path) { path = try existing(key, name) }
+                if path.range(of: "[|,]|:[0-9]+$", options: .regularExpression) != nil {
+                    throw TtsConfigError("\(key) '\(path)' is a path the engine cannot open")
+                }
+                let file = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+                defer { try? file.close() }
+                let start = [UInt8](try file.read(upToCount: 4) ?? Data())
+                guard start.count == 4, formats.contains(start.reversed().reduce(0) { $0 << 8 | UInt32($1) }) else {
+                    throw TtsConfigError("\(key) '\(name)' is not a rule file the engine can read")
+                }
+                return path
+            }
             .joined(separator: ",")
     }
 
