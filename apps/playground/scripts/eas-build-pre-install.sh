@@ -28,6 +28,13 @@ cd ../react-native-essentia
 yarn prepare || echo "Warning: react-native-essentia build failed but continuing"
 echo "=== Built react-native-essentia ==="
 
+# Metro bundles the lib/ output of these packages. Yarn 4 skips workspace prepare scripts.
+for package in sherpa-onnx.rn moonshine.rn tinyasr.rn; do
+  cd "../$package"
+  yarn prepare
+  echo "=== Built $package ==="
+done
+
 # 4. Download sherpa-onnx prebuilt binaries if missing
 SHERPA_PKG="../../packages/sherpa-onnx.rn"
 SHERPA_VERSION="2.0.4"
