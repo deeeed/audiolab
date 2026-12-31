@@ -6,6 +6,8 @@
 #include <sstream>
 #include <atomic>
 #include <memory>
+#include <cstring>
+#include <stdexcept>
 #include <android/log.h>
 
 #include "onnxruntime/onnxruntime_c_api.h"
@@ -49,8 +51,53 @@ static std::mutex g_mutex;
 static std::atomic<int> g_session_counter{0};
 
 static void throw_jni_exception(JNIEnv* env, const char* msg) {
+    // Keep the original Java exception. FindClass and ThrowNew are illegal while one is pending.
+    if (env->ExceptionCheck()) return;
     jclass cls = env->FindClass("java/lang/RuntimeException");
+    if (cls == nullptr) {
+        LOGE("RuntimeException class not found, dropping error: %s", msg);
+        return;
+    }
     env->ThrowNew(cls, msg);
+}
+
+// Call only from a catch block. Turns the C++ exception being handled into a Java one.
+static void rethrow_as_jni_exception(JNIEnv* env, const char* where) {
+    try {
+        throw;
+    } catch (const std::exception& e) {
+        LOGE("%s error: %s", where, e.what());
+        throw_jni_exception(env, e.what());
+    } catch (...) {
+        LOGE("%s error: unknown native exception", where);
+        throw_jni_exception(env, "Unknown native exception");
+    }
+}
+
+// Returns ref, or throws if the JNI call that produced it failed.
+template <typename T>
+static T check_jni(JNIEnv* env, T ref, const char* what) {
+    if (ref == nullptr || env->ExceptionCheck()) {
+        throw std::runtime_error(std::string("JNI call failed: ") + what);
+    }
+    return ref;
+}
+
+static std::string to_std_string(JNIEnv* env, jstring str) {
+    check_jni(env, str, "string argument");
+    auto release = [env, str](const char* chars) { env->ReleaseStringUTFChars(str, chars); };
+    std::unique_ptr<const char, decltype(release)> chars(
+        check_jni(env, env->GetStringUTFChars(str, nullptr), "GetStringUTFChars"), release);
+    return std::string(chars.get());
+}
+
+static jobjectArray new_object_array(JNIEnv* env, size_t size, const char* class_name) {
+    jclass cls = check_jni(env, env->FindClass(class_name), "FindClass");
+    return check_jni(env, env->NewObjectArray((jsize)size, cls, nullptr), "NewObjectArray");
+}
+
+static void set_string_element(JNIEnv* env, jobjectArray array, size_t i, const char* value) {
+    env->SetObjectArrayElement(array, (jsize)i, check_jni(env, env->NewStringUTF(value), "NewStringUTF"));
 }
 
 static void check_ort_status(const OrtApi* api, OrtStatus* status) {
@@ -61,6 +108,10 @@ static void check_ort_status(const OrtApi* api, OrtStatus* status) {
         throw std::runtime_error(err);
     }
 }
+
+using TypeInfoPtr = std::unique_ptr<OrtTypeInfo, decltype(OrtApi::ReleaseTypeInfo)>;
+using TensorInfoPtr =
+    std::unique_ptr<OrtTensorTypeAndShapeInfo, decltype(OrtApi::ReleaseTensorTypeAndShapeInfo)>;
 
 static std::once_flag g_init_flag;
 
@@ -73,18 +124,54 @@ static void init_ort_api() {
     });
 }
 
+static std::shared_ptr<SessionData> find_session(const std::string& session_id) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto it = g_sessions.find(session_id);
+    if (it == g_sessions.end()) {
+        throw std::runtime_error("Session not found: " + session_id);
+    }
+    return it->second;
+}
+
+static const char* type_to_string(ONNXTensorElementDataType type) {
+    switch (type) {
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: return "float32";
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32: return "int32";
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64: return "int64";
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8: return "uint8";
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8: return "int8";
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_DOUBLE: return "float64";
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_BOOL: return "bool";
+        default: return "unknown";
+    }
+}
+
+static jobjectArray names_to_java(JNIEnv* env, const std::vector<std::string>& names) {
+    jobjectArray result = new_object_array(env, names.size(), "java/lang/String");
+    for (size_t i = 0; i < names.size(); i++) {
+        set_string_element(env, result, i, names[i].c_str());
+    }
+    return result;
+}
+
+static jobjectArray types_to_java(JNIEnv* env, const std::vector<ONNXTensorElementDataType>& types) {
+    jobjectArray result = new_object_array(env, types.size(), "java/lang/String");
+    for (size_t i = 0; i < types.size(); i++) {
+        set_string_element(env, result, i, type_to_string(types[i]));
+    }
+    return result;
+}
+
 extern "C" {
 
 JNIEXPORT jstring JNICALL
 Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeCreateSession(
-    JNIEnv* env, jobject thiz, jstring model_path, jint num_threads) {
+    JNIEnv* env, jobject /* thiz */, jstring model_path, jint num_threads) {
 
     try {
         init_ort_api();
 
-        const char* path = env->GetStringUTFChars(model_path, nullptr);
-        std::string model_path_str(path);
-        env->ReleaseStringUTFChars(model_path, path);
+        std::string model_path_str = to_std_string(env, model_path);
 
         SessionData data;
 
@@ -109,12 +196,12 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeCreateSession(
 
             OrtTypeInfo* type_info;
             check_ort_status(g_ort, g_ort->SessionGetInputTypeInfo(data.session, i, &type_info));
+            TypeInfoPtr type_info_guard(type_info, g_ort->ReleaseTypeInfo);
             const OrtTensorTypeAndShapeInfo* tensor_info;
             check_ort_status(g_ort, g_ort->CastTypeInfoToTensorInfo(type_info, &tensor_info));
             ONNXTensorElementDataType elem_type;
             check_ort_status(g_ort, g_ort->GetTensorElementType(tensor_info, &elem_type));
             data.input_types.push_back(elem_type);
-            g_ort->ReleaseTypeInfo(type_info);
         }
 
         // Get output info
@@ -128,16 +215,19 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeCreateSession(
 
             OrtTypeInfo* type_info;
             check_ort_status(g_ort, g_ort->SessionGetOutputTypeInfo(data.session, i, &type_info));
+            TypeInfoPtr type_info_guard(type_info, g_ort->ReleaseTypeInfo);
             const OrtTensorTypeAndShapeInfo* tensor_info;
             check_ort_status(g_ort, g_ort->CastTypeInfoToTensorInfo(type_info, &tensor_info));
             ONNXTensorElementDataType elem_type;
             check_ort_status(g_ort, g_ort->GetTensorElementType(tensor_info, &elem_type));
             data.output_types.push_back(elem_type);
-            g_ort->ReleaseTypeInfo(type_info);
         }
 
         int id = g_session_counter.fetch_add(1);
         std::string session_id = "session_" + std::to_string(id);
+
+        // Create the Java string first so a failure here does not leave an unreachable session
+        jstring result = check_jni(env, env->NewStringUTF(session_id.c_str()), "NewStringUTF");
 
         {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -145,149 +235,58 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeCreateSession(
         }
 
         LOGI("Session created: %s (inputs=%zu, outputs=%zu)", session_id.c_str(), num_inputs, num_outputs);
-        return env->NewStringUTF(session_id.c_str());
+        return result;
 
-    } catch (const std::exception& e) {
-        LOGE("createSession error: %s", e.what());
-        throw_jni_exception(env, e.what());
+    } catch (...) {
+        rethrow_as_jni_exception(env, "createSession");
         return nullptr;
     }
 }
 
 JNIEXPORT jobjectArray JNICALL
 Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetInputNames(
-    JNIEnv* env, jobject thiz, jstring session_id_j) {
+    JNIEnv* env, jobject /* thiz */, jstring session_id_j) {
 
     try {
-        const char* sid = env->GetStringUTFChars(session_id_j, nullptr);
-        std::string session_id(sid);
-        env->ReleaseStringUTFChars(session_id_j, sid);
-
-        std::lock_guard<std::mutex> lock(g_mutex);
-        auto it = g_sessions.find(session_id);
-        if (it == g_sessions.end()) {
-            throw std::runtime_error("Session not found: " + session_id);
-        }
-
-        auto& names = it->second->input_names;
-        jclass str_cls = env->FindClass("java/lang/String");
-        jobjectArray result = env->NewObjectArray(names.size(), str_cls, nullptr);
-        for (size_t i = 0; i < names.size(); i++) {
-            env->SetObjectArrayElement(result, i, env->NewStringUTF(names[i].c_str()));
-        }
-        return result;
-
-    } catch (const std::exception& e) {
-        throw_jni_exception(env, e.what());
+        return names_to_java(env, find_session(to_std_string(env, session_id_j))->input_names);
+    } catch (...) {
+        rethrow_as_jni_exception(env, "getInputNames");
         return nullptr;
     }
 }
 
 JNIEXPORT jobjectArray JNICALL
 Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetOutputNames(
-    JNIEnv* env, jobject thiz, jstring session_id_j) {
+    JNIEnv* env, jobject /* thiz */, jstring session_id_j) {
 
     try {
-        const char* sid = env->GetStringUTFChars(session_id_j, nullptr);
-        std::string session_id(sid);
-        env->ReleaseStringUTFChars(session_id_j, sid);
-
-        std::lock_guard<std::mutex> lock(g_mutex);
-        auto it = g_sessions.find(session_id);
-        if (it == g_sessions.end()) {
-            throw std::runtime_error("Session not found: " + session_id);
-        }
-
-        auto& names = it->second->output_names;
-        jclass str_cls = env->FindClass("java/lang/String");
-        jobjectArray result = env->NewObjectArray(names.size(), str_cls, nullptr);
-        for (size_t i = 0; i < names.size(); i++) {
-            env->SetObjectArrayElement(result, i, env->NewStringUTF(names[i].c_str()));
-        }
-        return result;
-
-    } catch (const std::exception& e) {
-        throw_jni_exception(env, e.what());
+        return names_to_java(env, find_session(to_std_string(env, session_id_j))->output_names);
+    } catch (...) {
+        rethrow_as_jni_exception(env, "getOutputNames");
         return nullptr;
     }
 }
 
 JNIEXPORT jobjectArray JNICALL
 Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetInputTypes(
-    JNIEnv* env, jobject thiz, jstring session_id_j) {
+    JNIEnv* env, jobject /* thiz */, jstring session_id_j) {
 
     try {
-        const char* sid = env->GetStringUTFChars(session_id_j, nullptr);
-        std::string session_id(sid);
-        env->ReleaseStringUTFChars(session_id_j, sid);
-
-        std::lock_guard<std::mutex> lock(g_mutex);
-        auto it = g_sessions.find(session_id);
-        if (it == g_sessions.end()) {
-            throw std::runtime_error("Session not found: " + session_id);
-        }
-
-        auto& types = it->second->input_types;
-        jclass str_cls = env->FindClass("java/lang/String");
-        jobjectArray result = env->NewObjectArray(types.size(), str_cls, nullptr);
-        for (size_t i = 0; i < types.size(); i++) {
-            std::string type_str;
-            switch (types[i]) {
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: type_str = "float32"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32: type_str = "int32"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64: type_str = "int64"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8: type_str = "uint8"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8: type_str = "int8"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_DOUBLE: type_str = "float64"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_BOOL: type_str = "bool"; break;
-                default: type_str = "unknown"; break;
-            }
-            env->SetObjectArrayElement(result, i, env->NewStringUTF(type_str.c_str()));
-        }
-        return result;
-
-    } catch (const std::exception& e) {
-        throw_jni_exception(env, e.what());
+        return types_to_java(env, find_session(to_std_string(env, session_id_j))->input_types);
+    } catch (...) {
+        rethrow_as_jni_exception(env, "getInputTypes");
         return nullptr;
     }
 }
 
 JNIEXPORT jobjectArray JNICALL
 Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetOutputTypes(
-    JNIEnv* env, jobject thiz, jstring session_id_j) {
+    JNIEnv* env, jobject /* thiz */, jstring session_id_j) {
 
     try {
-        const char* sid = env->GetStringUTFChars(session_id_j, nullptr);
-        std::string session_id(sid);
-        env->ReleaseStringUTFChars(session_id_j, sid);
-
-        std::lock_guard<std::mutex> lock(g_mutex);
-        auto it = g_sessions.find(session_id);
-        if (it == g_sessions.end()) {
-            throw std::runtime_error("Session not found: " + session_id);
-        }
-
-        auto& types = it->second->output_types;
-        jclass str_cls = env->FindClass("java/lang/String");
-        jobjectArray result = env->NewObjectArray(types.size(), str_cls, nullptr);
-        for (size_t i = 0; i < types.size(); i++) {
-            std::string type_str;
-            switch (types[i]) {
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: type_str = "float32"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32: type_str = "int32"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64: type_str = "int64"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8: type_str = "uint8"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8: type_str = "int8"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_DOUBLE: type_str = "float64"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_BOOL: type_str = "bool"; break;
-                default: type_str = "unknown"; break;
-            }
-            env->SetObjectArrayElement(result, i, env->NewStringUTF(type_str.c_str()));
-        }
-        return result;
-
-    } catch (const std::exception& e) {
-        throw_jni_exception(env, e.what());
+        return types_to_java(env, find_session(to_std_string(env, session_id_j))->output_types);
+    } catch (...) {
+        rethrow_as_jni_exception(env, "getOutputTypes");
         return nullptr;
     }
 }
@@ -317,84 +316,96 @@ static ONNXTensorElementDataType type_from_string(const char* type_str) {
     return ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED;
 }
 
+// Owns what nativeRunSession acquires, so every exit path releases it.
+struct RunResources {
+    struct InputRef { jbyteArray data_j; jbyte* data_ptr; };
+
+    JNIEnv* env;
+    OrtMemoryInfo* memory_info = nullptr;
+    std::vector<OrtValue*> input_tensors;
+    std::vector<InputRef> input_refs;
+    std::vector<OrtValue*> output_tensors;
+
+    explicit RunResources(JNIEnv* e) : env(e) {}
+    RunResources(const RunResources&) = delete;
+    RunResources& operator=(const RunResources&) = delete;
+
+    ~RunResources() {
+        release_inputs();
+        for (auto* t : output_tensors) { if (t) g_ort->ReleaseValue(t); }
+    }
+
+    // Safe to call twice. The Release* JNI calls are legal with a Java exception pending.
+    void release_inputs() {
+        for (auto* t : input_tensors) { if (t) g_ort->ReleaseValue(t); }
+        input_tensors.clear();
+        for (auto& ref : input_refs) {
+            if (ref.data_ptr) env->ReleaseByteArrayElements(ref.data_j, ref.data_ptr, JNI_ABORT);
+        }
+        input_refs.clear();
+        if (memory_info) g_ort->ReleaseMemoryInfo(memory_info);
+        memory_info = nullptr;
+    }
+};
+
 // nativeRunSession:
 // inputNames: String[], inputTypes: String[], inputShapes: int[][], inputData: byte[][]
 // Returns: RunResult object with outputNames, outputTypes, outputShapes, outputData
 JNIEXPORT jobject JNICALL
 Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeRunSession(
-    JNIEnv* env, jobject thiz, jstring session_id_j,
+    JNIEnv* env, jobject /* thiz */, jstring session_id_j,
     jobjectArray input_names_j, jobjectArray input_types_j,
     jobjectArray input_shapes_j, jobjectArray input_data_j) {
 
-    // Hoisted for exception-safe cleanup in catch block
-    OrtMemoryInfo* memory_info = nullptr;
-    struct InputRef { jbyteArray data_j; jbyte* data_ptr; };
-    std::vector<OrtValue*> input_tensors;
-    std::vector<InputRef> input_refs;
-    std::vector<OrtValue*> output_tensors;
-
     try {
-        const char* sid = env->GetStringUTFChars(session_id_j, nullptr);
-        std::string session_id(sid);
-        env->ReleaseStringUTFChars(session_id_j, sid);
+        std::string session_id = to_std_string(env, session_id_j);
+        std::shared_ptr<SessionData> session_data = find_session(session_id);
 
-        std::shared_ptr<SessionData> session_data;
-        {
-            std::lock_guard<std::mutex> lock(g_mutex);
-            auto it = g_sessions.find(session_id);
-            if (it == g_sessions.end()) {
-                throw std::runtime_error("Session not found: " + session_id);
-            }
-            session_data = it->second;
-        }
+        RunResources res(env);
 
         OrtAllocator* allocator;
         check_ort_status(g_ort, g_ort->GetAllocatorWithDefaultOptions(&allocator));
 
-        check_ort_status(g_ort, g_ort->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memory_info));
+        check_ort_status(g_ort, g_ort->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &res.memory_info));
 
         int num_inputs = env->GetArrayLength(input_names_j);
 
-        input_tensors.resize(num_inputs, nullptr);
-        input_refs.resize(num_inputs, {nullptr, nullptr});
+        res.input_tensors.resize(num_inputs, nullptr);
+        res.input_refs.resize(num_inputs, {nullptr, nullptr});
         std::vector<const char*> input_name_ptrs(num_inputs);
         std::vector<std::string> input_name_strs(num_inputs);
 
         for (int i = 0; i < num_inputs; i++) {
             // Get input name
             jstring name_j = (jstring)env->GetObjectArrayElement(input_names_j, i);
-            const char* name = env->GetStringUTFChars(name_j, nullptr);
-            input_name_strs[i] = name;
+            input_name_strs[i] = to_std_string(env, name_j);
             input_name_ptrs[i] = input_name_strs[i].c_str();
-            env->ReleaseStringUTFChars(name_j, name);
 
             // Get input type
             jstring type_j = (jstring)env->GetObjectArrayElement(input_types_j, i);
-            const char* type_str = env->GetStringUTFChars(type_j, nullptr);
-            ONNXTensorElementDataType elem_type = type_from_string(type_str);
-            env->ReleaseStringUTFChars(type_j, type_str);
+            ONNXTensorElementDataType elem_type = type_from_string(to_std_string(env, type_j).c_str());
 
             if (elem_type == ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED) {
                 throw std::runtime_error("Unsupported tensor type for input: " + input_name_strs[i]);
             }
 
             // Get shape
-            jintArray shape_j = (jintArray)env->GetObjectArrayElement(input_shapes_j, i);
+            jintArray shape_j = (jintArray)check_jni(env, env->GetObjectArrayElement(input_shapes_j, i), "input shape");
             int num_dims = env->GetArrayLength(shape_j);
-            jint* shape_data = env->GetIntArrayElements(shape_j, nullptr);
+            std::vector<jint> shape_data(num_dims);
+            env->GetIntArrayRegion(shape_j, 0, num_dims, shape_data.data());
             std::vector<int64_t> shape(num_dims);
             size_t total_elements = 1;
             for (int d = 0; d < num_dims; d++) {
                 shape[d] = shape_data[d];
                 total_elements *= shape_data[d];
             }
-            env->ReleaseIntArrayElements(shape_j, shape_data, 0);
 
             // Get data — keep reference alive until after OrtRun
-            jbyteArray data_j = (jbyteArray)env->GetObjectArrayElement(input_data_j, i);
+            jbyteArray data_j = (jbyteArray)check_jni(env, env->GetObjectArrayElement(input_data_j, i), "input data");
             int data_len = env->GetArrayLength(data_j);
-            jbyte* data_ptr = env->GetByteArrayElements(data_j, nullptr);
-            input_refs[i] = {data_j, data_ptr};
+            jbyte* data_ptr = check_jni(env, env->GetByteArrayElements(data_j, nullptr), "GetByteArrayElements");
+            res.input_refs[i] = {data_j, data_ptr};
 
             size_t expected_size = total_elements * element_size_for_type(elem_type);
             if ((size_t)data_len != expected_size) {
@@ -405,8 +416,8 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeRunSession(
             }
 
             check_ort_status(g_ort, g_ort->CreateTensorWithDataAsOrtValue(
-                memory_info, (void*)data_ptr, data_len,
-                shape.data(), num_dims, elem_type, &input_tensors[i]));
+                res.memory_info, (void*)data_ptr, data_len,
+                shape.data(), num_dims, elem_type, &res.input_tensors[i]));
         }
 
         // Prepare output names
@@ -417,63 +428,41 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeRunSession(
         }
 
         // Run
-        output_tensors.resize(num_outputs, nullptr);
+        res.output_tensors.resize(num_outputs, nullptr);
         LOGI("Running session %s with %d inputs, %zu outputs", session_id.c_str(), num_inputs, num_outputs);
 
         check_ort_status(g_ort, g_ort->Run(
             session_data->session, nullptr,
-            input_name_ptrs.data(), (const OrtValue* const*)input_tensors.data(), num_inputs,
-            output_name_ptrs.data(), num_outputs, output_tensors.data()));
+            input_name_ptrs.data(), (const OrtValue* const*)res.input_tensors.data(), num_inputs,
+            output_name_ptrs.data(), num_outputs, res.output_tensors.data()));
 
-        // Release input tensors and JNI byte array refs (nullify to prevent double-free in catch)
-        for (int i = 0; i < num_inputs; i++) {
-            g_ort->ReleaseValue(input_tensors[i]);
-            input_tensors[i] = nullptr;
-            env->ReleaseByteArrayElements(input_refs[i].data_j, input_refs[i].data_ptr, JNI_ABORT);
-            input_refs[i].data_ptr = nullptr;
-        }
-
-        g_ort->ReleaseMemoryInfo(memory_info);
-        memory_info = nullptr;
+        // Inputs are no longer needed once Run returns
+        res.release_inputs();
 
         // Build result object: RunResult(outputNames, outputTypes, outputShapes, outputData)
-        jclass result_cls = env->FindClass("net/siteed/sherpaonnx/handlers/OnnxRunResult");
-        jmethodID ctor = env->GetMethodID(result_cls, "<init>",
-            "([Ljava/lang/String;[Ljava/lang/String;[[I[[B)V");
+        jclass result_cls = check_jni(
+            env, env->FindClass("net/siteed/sherpaonnx/handlers/OnnxRunResult"), "FindClass");
+        jmethodID ctor = check_jni(env, env->GetMethodID(result_cls, "<init>",
+            "([Ljava/lang/String;[Ljava/lang/String;[[I[[B)V"), "GetMethodID");
 
-        jclass str_cls = env->FindClass("java/lang/String");
-        jobjectArray out_names = env->NewObjectArray(num_outputs, str_cls, nullptr);
-        jobjectArray out_types = env->NewObjectArray(num_outputs, str_cls, nullptr);
-
-        jclass int_arr_cls = env->FindClass("[I");
-        jobjectArray out_shapes = env->NewObjectArray(num_outputs, int_arr_cls, nullptr);
-
-        jclass byte_arr_cls = env->FindClass("[B");
-        jobjectArray out_data = env->NewObjectArray(num_outputs, byte_arr_cls, nullptr);
+        jobjectArray out_names = new_object_array(env, num_outputs, "java/lang/String");
+        jobjectArray out_types = new_object_array(env, num_outputs, "java/lang/String");
+        jobjectArray out_shapes = new_object_array(env, num_outputs, "[I");
+        jobjectArray out_data = new_object_array(env, num_outputs, "[B");
 
         for (size_t i = 0; i < num_outputs; i++) {
             // Name
-            env->SetObjectArrayElement(out_names, i, env->NewStringUTF(session_data->output_names[i].c_str()));
+            set_string_element(env, out_names, i, session_data->output_names[i].c_str());
 
             // Get tensor info
             OrtTensorTypeAndShapeInfo* tensor_info;
-            check_ort_status(g_ort, g_ort->GetTensorTypeAndShape(output_tensors[i], &tensor_info));
+            check_ort_status(g_ort, g_ort->GetTensorTypeAndShape(res.output_tensors[i], &tensor_info));
+            TensorInfoPtr tensor_info_guard(tensor_info, g_ort->ReleaseTensorTypeAndShapeInfo);
 
             ONNXTensorElementDataType elem_type;
             check_ort_status(g_ort, g_ort->GetTensorElementType(tensor_info, &elem_type));
 
-            std::string type_str;
-            switch (elem_type) {
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: type_str = "float32"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32: type_str = "int32"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64: type_str = "int64"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8: type_str = "uint8"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8: type_str = "int8"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_DOUBLE: type_str = "float64"; break;
-                case ONNX_TENSOR_ELEMENT_DATA_TYPE_BOOL: type_str = "bool"; break;
-                default: type_str = "unknown"; break;
-            }
-            env->SetObjectArrayElement(out_types, i, env->NewStringUTF(type_str.c_str()));
+            set_string_element(env, out_types, i, type_to_string(elem_type));
 
             // Shape
             size_t num_dims;
@@ -481,7 +470,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeRunSession(
             std::vector<int64_t> dims(num_dims);
             check_ort_status(g_ort, g_ort->GetDimensions(tensor_info, dims.data(), num_dims));
 
-            jintArray shape_arr = env->NewIntArray(num_dims);
+            jintArray shape_arr = check_jni(env, env->NewIntArray(num_dims), "NewIntArray");
             std::vector<jint> shape_ints(num_dims);
             size_t total_elements = 1;
             for (size_t d = 0; d < num_dims; d++) {
@@ -491,47 +480,34 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeRunSession(
             env->SetIntArrayRegion(shape_arr, 0, num_dims, shape_ints.data());
             env->SetObjectArrayElement(out_shapes, i, shape_arr);
 
-            g_ort->ReleaseTensorTypeAndShapeInfo(tensor_info);
-
             // Data
             void* output_data;
-            check_ort_status(g_ort, g_ort->GetTensorMutableData(output_tensors[i], &output_data));
+            check_ort_status(g_ort, g_ort->GetTensorMutableData(res.output_tensors[i], &output_data));
             size_t data_size = total_elements * element_size_for_type(elem_type);
 
-            jbyteArray data_arr = env->NewByteArray(data_size);
+            jbyteArray data_arr = check_jni(env, env->NewByteArray(data_size), "NewByteArray");
             env->SetByteArrayRegion(data_arr, 0, data_size, (const jbyte*)output_data);
             env->SetObjectArrayElement(out_data, i, data_arr);
 
-            g_ort->ReleaseValue(output_tensors[i]);
-            output_tensors[i] = nullptr;
+            g_ort->ReleaseValue(res.output_tensors[i]);
+            res.output_tensors[i] = nullptr;
         }
 
         LOGI("Session %s run complete", session_id.c_str());
         return env->NewObject(result_cls, ctor, out_names, out_types, out_shapes, out_data);
 
-    } catch (const std::exception& e) {
-        // Release any resources not yet cleaned up
-        for (auto* t : input_tensors) { if (t) g_ort->ReleaseValue(t); }
-        for (auto& ref : input_refs) {
-            if (ref.data_ptr) env->ReleaseByteArrayElements(ref.data_j, ref.data_ptr, JNI_ABORT);
-        }
-        if (memory_info) g_ort->ReleaseMemoryInfo(memory_info);
-        for (auto* t : output_tensors) { if (t) g_ort->ReleaseValue(t); }
-
-        LOGE("runSession error: %s", e.what());
-        throw_jni_exception(env, e.what());
+    } catch (...) {
+        rethrow_as_jni_exception(env, "runSession");
         return nullptr;
     }
 }
 
 JNIEXPORT void JNICALL
 Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeReleaseSession(
-    JNIEnv* env, jobject thiz, jstring session_id_j) {
+    JNIEnv* env, jobject /* thiz */, jstring session_id_j) {
 
     try {
-        const char* sid = env->GetStringUTFChars(session_id_j, nullptr);
-        std::string session_id(sid);
-        env->ReleaseStringUTFChars(session_id_j, sid);
+        std::string session_id = to_std_string(env, session_id_j);
 
         {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -545,9 +521,8 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeReleaseSession(
         // SessionData destructor releases ORT resources when last shared_ptr drops
         LOGI("Session released: %s", session_id.c_str());
 
-    } catch (const std::exception& e) {
-        LOGE("releaseSession error: %s", e.what());
-        throw_jni_exception(env, e.what());
+    } catch (...) {
+        rethrow_as_jni_exception(env, "releaseSession");
     }
 }
 

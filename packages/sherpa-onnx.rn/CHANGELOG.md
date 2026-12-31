@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- ONNX inference on Android: any native error reaches JavaScript as a rejected promise. Before, a C++ exception that is not a `std::exception`, or a failed JNI call such as an out-of-memory allocation, ended the app.
+- ONNX inference on Android: a failed `createSession()` or `run()` no longer leaks ONNX Runtime type and shape info.
+
 ## [3.1.3] - 2026-12-31
 
 From [#590](https://github.com/deeeed/audiolab/pull/590).
