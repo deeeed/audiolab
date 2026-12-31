@@ -4,7 +4,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 import { useFont } from '@shopify/react-native-skia'
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
+import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { ActivityIndicator, IconButton, Text } from 'react-native-paper'
 
 import type {
@@ -37,6 +37,14 @@ import type { SelectedAudioVisualizerProps } from './AudioRecordingConfigForm'
 import type { SegmentDuration } from './SegmentDurationSelector'
 
 const logger = baseLogger.extend('AudioRecording')
+
+const formatShortDate = (timestamp: number | undefined, withTime: boolean) =>
+    timestamp &&
+    new Date(timestamp).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        ...(withTime && { hour: 'numeric', minute: '2-digit' }),
+    })
 
 const getStyles = ({
     isPlaying,
@@ -160,8 +168,8 @@ const getStyles = ({
             flexDirection: 'row',
             alignItems: 'center',
             gap: 8,
-            paddingVertical: 6,
-            paddingHorizontal: 8,
+            paddingVertical: 3,
+            paddingHorizontal: 6,
             backgroundColor: theme.colors.surface,
             borderRadius: 8,
             marginHorizontal: theme.margin.s,
@@ -173,11 +181,6 @@ const getStyles = ({
         compactTitle: {
             fontWeight: '600',
             color: theme.colors.onSurface,
-        },
-        compactMeta: {
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            columnGap: 12,
         },
         compactMetaText: {
             color: theme.colors.onSurfaceVariant,
@@ -221,6 +224,7 @@ export const AudioRecordingView = ({
     const audioUri = recording.fileUri
     const font = useFont(require('@assets/Roboto/Roboto-Regular.ttf'), 10)
     const theme = useTheme()
+    const { width: windowWidth } = useWindowDimensions()
     const [selectedDataPoint, setSelectedDataPoint] = useState<DataPoint>()
     
     // New state for analysis configuration
@@ -454,18 +458,14 @@ export const AudioRecordingView = ({
                     <Text variant="bodyMedium" numberOfLines={1} style={styles.compactTitle}>
                         {recording.filename}
                     </Text>
-                    <View style={styles.compactMeta}>
-                        <Text variant="bodySmall" numberOfLines={1} style={styles.compactMetaText}>
-                            {new Date(recording.createdAt ?? Date.now()).toLocaleString()}
-                        </Text>
-                        <Text variant="bodySmall" numberOfLines={1} style={styles.compactMetaText}>
-                            {[
-                                formatDuration(recording.durationMs),
-                                formatBytes(compression?.size ?? recording.size, 1),
-                                (compression?.format ?? 'wav').toUpperCase(),
-                            ].join(' · ')}
-                        </Text>
-                    </View>
+                    <Text variant="bodySmall" numberOfLines={1} style={styles.compactMetaText}>
+                        {[
+                            formatDuration(recording.durationMs),
+                            formatBytes(compression?.size ?? recording.size, 1),
+                            (compression?.format ?? 'wav').toUpperCase(),
+                            formatShortDate(recording.createdAt, windowWidth >= 600),
+                        ].filter(Boolean).join(' · ')}
+                    </Text>
                 </View>
                 <View style={styles.compactActions}>
                     {onActionPress && (

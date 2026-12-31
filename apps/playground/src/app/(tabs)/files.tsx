@@ -1,5 +1,5 @@
 // playground/src/app/(tabs)/files.tsx
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useFocusEffect, useRouter } from 'expo-router'
 import { FlatList, StyleSheet, View } from 'react-native'
@@ -16,15 +16,13 @@ import {
     ScreenWrapper,
     Skeleton,
     useTheme,
-    useToast,
 } from '@siteed/design-system'
-import type { AudioRecording } from '@siteed/audio-studio'
 import { getLogger } from '@siteed/react-native-logger'
-
 
 import { AudioRecordingView } from '../../component/AudioRecordingView'
 import { useAudioFiles } from '../../context/AudioFilesProvider'
-import { formatBytes } from '../../utils/utils'
+import { useDeleteRecordings } from '../../hooks/useDeleteRecordings'
+import { countRecordings, formatBytes, isWeb } from '../../utils/utils'
 const logger = getLogger('FilesScreen')
 
 const getStyles = ({ theme, insets }: { theme: AppTheme, insets?: { bottom: number, top: number } }) => {
@@ -34,7 +32,7 @@ const getStyles = ({ theme, insets }: { theme: AppTheme, insets?: { bottom: numb
             backgroundColor: theme.colors.background,
         },
         contentContainer: {
-            gap: theme.spacing.gap ?? 10,
+            gap: 6,
             paddingHorizontal: theme.padding.s,
             paddingBottom: (insets?.bottom ?? 0) + 16,
             paddingTop: 0,
@@ -66,17 +64,17 @@ const getStyles = ({ theme, insets }: { theme: AppTheme, insets?: { bottom: numb
         },
         clearButtonText: {
             color: theme.dark ? '#000' : 'white',
-        }
+        },
+        confirmText: {
+            color: theme.colors.error,
+        },
     })
 }
 
-const countRecordings = (count: number) =>
-    `${count} recording${count === 1 ? '' : 's'}`
-
 const FilesScreen = () => {
-    const { show } = useToast()
     const [confirmVisible, setConfirmVisible] = useState(false)
     const [clearing, setClearing] = useState(false)
+    const deleteRecordings = useDeleteRecordings()
     const router = useRouter()
     const theme = useTheme()
     const { bottom, top } = useSafeAreaInsets()
@@ -86,8 +84,6 @@ const FilesScreen = () => {
         ready,
         files,
         totalAudioStorageSize,
-        removeFile,
-        clearFiles,
         refreshFiles,
     } = useAudioFiles()
 
@@ -110,44 +106,28 @@ const FilesScreen = () => {
         }, [refreshFiles])
     )
 
-    const handleDelete = useCallback(
-        async (recording: AudioRecording) => {
-            logger.debug(`Deleting recording: ${recording.filename}`)
-            try {
-                await removeFile(recording)
-                show({ type: 'success', message: 'Recording deleted' })
-            } catch (error) {
-                logger.error(
-                    `Failed to delete recording: ${recording.filename}`,
-                    error
-                )
-                show({ type: 'error', message: 'Failed to delete recording' })
-            }
-        },
-        [removeFile, show]
-    )
+    // Enter and Space cancel until the user moves to the other button
+    useEffect(() => {
+        if (!confirmVisible || !isWeb) return
+        let frame = 0
+        // The dialog mounts a few frames after it is made visible
+        const focusCancel = () => {
+            const button = document.querySelector<HTMLElement>(
+                '[data-testid="clear-directory-dialog-cancel-button"]'
+            )
+            if (button) button.focus()
+            else frame = requestAnimationFrame(focusCancel)
+        }
+        focusCancel()
+        return () => cancelAnimationFrame(frame)
+    }, [confirmVisible])
 
     const handleClear = useCallback(async () => {
         setConfirmVisible(false)
         setClearing(true)
-        try {
-            const { removed, failed } = await clearFiles()
-            if (failed > 0) {
-                show({
-                    type: 'error',
-                    message: `Removed ${countRecordings(removed)}`,
-                    subMessage: `${failed} could not be removed. Try again.`,
-                })
-            } else {
-                show({ type: 'success', message: `Removed ${countRecordings(removed)}` })
-            }
-        } catch (error) {
-            logger.error('Failed to clear recordings', error)
-            show({ type: 'error', message: 'Could not clear recordings. Try again.' })
-        } finally {
-            setClearing(false)
-        }
-    }, [clearFiles, show])
+        await deleteRecordings(files)
+        setClearing(false)
+    }, [deleteRecordings, files])
 
     if (!ready) {
         return (
@@ -208,7 +188,7 @@ const FilesScreen = () => {
                 renderItem={({ item }) => (
                     <AudioRecordingView
                         recording={item}
-                        onDelete={() => handleDelete(item)}
+                        onDelete={() => deleteRecordings([item])}
                         onActionPress={() => {
                             router.navigate(`(recordings)/${item.filename}`)
                         }}
@@ -223,13 +203,14 @@ const FilesScreen = () => {
                     testID="clear-directory-dialog"
                     visible={confirmVisible}
                     title="Clear all recordings?"
-                    notice={`This permanently deletes ${countRecordings(files.length)} (${formatBytes(totalAudioStorageSize)}) from this device.`}
+                    notice={`This deletes ${countRecordings(files.length)} (${formatBytes(totalAudioStorageSize)}) from this device. You can undo it for a few seconds.`}
                     confirmButton={{
                         label: 'Delete all',
                         onPress: handleClear,
-                        style: styles.clearButton,
-                        labelStyle: styles.clearButtonText,
+                        mode: 'text',
+                        labelStyle: styles.confirmText,
                     }}
+                    cancelButton={{ mode: 'contained' }}
                     onDismiss={() => setConfirmVisible(false)}
                     dialogStyle={styles.dialog}
                 />

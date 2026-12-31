@@ -16,13 +16,25 @@ import { getLogger } from '@siteed/react-native-logger'
 import {
     deleteAudioFile,
     listAudioFiles as listIndexedDBAudioFiles,
+    restoreAudioFile,
 } from '../utils/indexedDB'
+import { emptyTrash, restoreRecording, trashRecording } from '../utils/recordingTrash'
 import { isWeb } from '../utils/utils'
 
-export interface ClearFilesResult {
-    removed: number
+export interface RestoreFilesResult {
+    restored: number
     failed: number
 }
+
+export interface DeleteFilesResult {
+    removed: number
+    failed: number
+    /** Puts the removed recordings back. Restores nothing once the undo window has passed. */
+    restore: () => Promise<RestoreFilesResult>
+}
+
+/** How long deleted recordings are kept. Longer than the message that offers Undo. */
+const UNDO_WINDOW_MS = 12_000
 
 interface AudioFilesContextValue {
     ready: boolean
@@ -30,7 +42,7 @@ interface AudioFilesContextValue {
     totalAudioStorageSize: number
     refreshFiles: () => Promise<void>
     removeFile: (audioRecording: AudioRecording) => Promise<void>
-    clearFiles: () => Promise<ClearFilesResult>
+    deleteFiles: (recordings: AudioRecording[]) => Promise<DeleteFilesResult>
 }
 
 const AudioFilesContext = createContext<AudioFilesContextValue>({
@@ -39,7 +51,11 @@ const AudioFilesContext = createContext<AudioFilesContextValue>({
     totalAudioStorageSize: 0,
     refreshFiles: async () => {},
     removeFile: async () => {},
-    clearFiles: async () => ({ removed: 0, failed: 0 }),
+    deleteFiles: () => Promise.resolve({
+        removed: 0,
+        failed: 0,
+        restore: () => Promise.resolve({ restored: 0, failed: 0 }),
+    }),
 })
 
 const logger = getLogger('AudioFilesProvider')
@@ -146,7 +162,7 @@ export const AudioFilesProvider = ({
         []
     )
 
-    const listAudioFiles = useCallback(async () => {
+    const listAudioFiles = useCallback(async (removeOrphans: boolean) => {
         try {
             if (isWeb) {
                 const records = await listIndexedDBAudioFiles()
@@ -245,7 +261,7 @@ export const AudioFilesProvider = ({
                 )
 
                 // Clean up orphaned audio files
-                for (const file of fileList) {
+                for (const file of removeOrphans ? fileList : []) {
                     if (file.match(/\.(wav|mp3|opus|aac)$/)) {
                         const baseName = file.replace(/\.(wav|mp3|opus|aac)$/, '')
                         if (!processedFiles.has(baseName) && !file.includes('AV-Recording')) {
@@ -272,14 +288,16 @@ export const AudioFilesProvider = ({
     }, [deleteAudioAndMetadata])
 
 
-    const refreshFiles = useCallback(async () => {
+    const loadFiles = useCallback(async (removeOrphans: boolean) => {
         try {
-            const loadedFiles = (await listAudioFiles()) ?? []
+            const loadedFiles = (await listAudioFiles(removeOrphans)) ?? []
             setFiles(loadedFiles)
         } catch (error) {
             logger.error(`Failed to refresh files`, error)
         }
     }, [listAudioFiles])
+
+    const refreshFiles = useCallback(() => loadFiles(true), [loadFiles])
 
     const removeFile = useCallback(
         async (audioRecording: AudioRecording) => {
@@ -341,39 +359,38 @@ export const AudioFilesProvider = ({
         [deleteAudioAndMetadata, refreshFiles]
     )
 
-    // Deletes only the listed recordings: the native document directory also holds downloaded models
-    const clearFiles = useCallback(async (): Promise<ClearFilesResult> => {
-        const stored = new Set(
-            isWeb ? (await listIndexedDBAudioFiles()).map((record) => record.fileName) : []
+    // Deletes only the given recordings: the native document directory also holds downloaded models
+    const deleteFiles = useCallback(async (recordings: AudioRecording[]): Promise<DeleteFilesResult> => {
+        const batchId = String(Date.now())
+        const stored = new Map(
+            isWeb ? (await listIndexedDBAudioFiles()).map((record) => [record.fileName, record]) : []
         )
         const cleared = new Set<string>()
-        let removed = 0
+        let undoSteps: (() => Promise<void>)[] = []
         let failed = 0
 
         // One at a time: a storage worker error rejects every delete that is still pending
-        for (const { filename, fileUri, compression } of files) {
+        for (const recording of recordings) {
+            const { filename, fileUri } = recording
             try {
+                // A recording that is already gone loses its row without being counted
                 if (isWeb) {
-                    const key = storageKeys.current.get(fileUri)
-                    // Another tab may have deleted it already: drop the row without counting it
-                    if (key && stored.has(key)) {
-                        await deleteAudioFile({ fileName: key })
-                        removed += 1
+                    const record = stored.get(storageKeys.current.get(fileUri) ?? '')
+                    // Another tab may have saved a new recording under the same name
+                    if (
+                        record?.metadata.createdAt === recording.createdAt &&
+                        record?.metadata.size === recording.size
+                    ) {
+                        await deleteAudioFile({ fileName: record.fileName })
+                        undoSteps.push(() => restoreAudioFile(record))
                     }
                     storageKeys.current.delete(fileUri)
                     URL.revokeObjectURL(fileUri)
                 } else {
-                    const paths = [fileUri]
-                    if (compression?.compressedFileUri) {
-                        paths.push(compression.compressedFileUri)
+                    const moved = await trashRecording(recording, batchId)
+                    if (moved.length > 0) {
+                        undoSteps.push(() => restoreRecording(moved))
                     }
-                    // Metadata goes last, so a recording whose audio cannot be deleted stays listed
-                    paths.push(fileUri.replace(/\.[^./]+$/, '.json'))
-                    for (const path of paths) {
-                        const uri = path.startsWith('file://') ? path : `file://${path}`
-                        await FileSystem.deleteAsync(uri, { idempotent: true })
-                    }
-                    removed += 1
                 }
                 cleared.add(fileUri)
             } catch (error) {
@@ -384,8 +401,48 @@ export const AudioFilesProvider = ({
 
         setFiles((prevFiles) => prevFiles.filter((file) => !cleared.has(file.fileUri)))
 
-        return { removed, failed }
-    }, [files])
+        const purge = () => {
+            undoSteps = []
+            if (!isWeb) void emptyTrash(batchId)
+        }
+        let purgeTimer = setTimeout(purge, UNDO_WINDOW_MS)
+
+        const restore = async (): Promise<RestoreFilesResult> => {
+            const steps = undoSteps
+            if (steps.length === 0) return { restored: 0, failed: 0 }
+            clearTimeout(purgeTimer)
+            undoSteps = []
+            const failedSteps: typeof steps = []
+            for (const step of steps) {
+                try {
+                    await step()
+                } catch (error) {
+                    failedSteps.push(step)
+                    logger.error('Failed to restore a recording', error)
+                }
+            }
+            // Keep orphans: a recording in progress has no metadata yet
+            await loadFiles(false)
+            if (failedSteps.length > 0) {
+                // Keep what is left for another try
+                undoSteps = failedSteps
+                purgeTimer = setTimeout(purge, UNDO_WINDOW_MS)
+            } else {
+                purge()
+            }
+            return {
+                restored: steps.length - failedSteps.length,
+                failed: failedSteps.length,
+            }
+        }
+
+        return { removed: undoSteps.length, failed, restore }
+    }, [loadFiles])
+
+    useEffect(() => {
+        // Recordings deleted just before the app was closed
+        if (!isWeb) void emptyTrash()
+    }, [])
 
     useEffect(() => {
         refreshFiles()
@@ -403,7 +460,7 @@ export const AudioFilesProvider = ({
                 totalAudioStorageSize,
                 refreshFiles,
                 removeFile,
-                clearFiles,
+                deleteFiles,
             }}
         >
             {children}

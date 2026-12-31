@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Deleting one recording or clearing the directory offers **Undo** for 8 seconds.
+
+### Changed
+- Clear Directory makes Cancel the default button. Files rows are 44 px tall, with duration, size, format and date on one line.
+
+### Fixed
+- iOS and Android: dialogs cover the screen again. React Native 0.88 dropped a style constant that react-native-paper 5.15.0 still uses.
+
 ## [2.5.0] - 2026-12-31
 
 ### Added
