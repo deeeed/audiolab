@@ -1,3 +1,5 @@
+import { seconds, type LiveFigures } from './liveStats'
+
 export const SHARE_URL = 'https://deeeed.github.io/audiolab/playground/stt-benchmark'
 
 // Edge also says Chrome, and Android also says Linux, so the order matters.
@@ -36,5 +38,19 @@ export function shareText(device: string, clipCount: number, results: SharedResu
         ),
         '',
         SHARE_URL,
+    ].join('\n')
+}
+
+export function shareLiveText(device: string, clipCount: number, results: { engineName: string; figures: LiveFigures }[]): string {
+    return [
+        `Live speech-to-text benchmark, ${clipCount} recordings at the speed of speech, preview scoring`,
+        device,
+        '',
+        ...results.map(({ engineName, figures }) => {
+            const first = figures.firstWordsMs === null ? 'no words' : `first words after ${seconds(figures.firstWordsMs)}`
+            return `${engineName}: ${first}, finished ${seconds(figures.finalTextMs)} after the end, ${seconds(figures.longestBacklogMs)} of audio waiting at most, ${(figures.wordErrors * 100).toFixed(1)}% word errors`
+        }),
+        '',
+        `${SHARE_URL}?mode=live`,
     ].join('\n')
 }

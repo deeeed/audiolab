@@ -8,8 +8,9 @@ import { BenchMetrics } from '../../modules/bench-metrics/src'
 import whisperVersion from '../../node_modules/whisper.rn/src/version.json'
 import whisperPackage from '../../node_modules/whisper.rn/package.json'
 import { cooldown, START_SIGNAL, stopIfAborted } from './cooldown'
-import { loadEngine, type FileResult, type LiveResult, type LoadedEngine } from './engines'
+import { loadEngine, type LoadedEngine } from './engines'
 import { downloadModel, prepareClip, type PreparedClip } from './files'
+import type { FileResult, LiveResult } from './liveClock'
 import type { ProgressEvent, StepId } from './progress'
 import { describeBrowser } from './share'
 import { countWordErrors, MANIFEST, MANIFEST_SHA256, pickClips, type SttClip, type SttEngineInfo } from './suite'
@@ -122,7 +123,7 @@ function engineVersion(engine: SttEngineInfo): { package_version: string; runtim
     }
 }
 
-function describeDevice(soc: string | null): RawReceipt['device'] {
+export function describeDevice(soc: string | null): RawReceipt['device'] {
     const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     if (Platform.OS === 'web') {
         const { name, version, os } = describeBrowser(navigator.userAgent)
@@ -299,7 +300,10 @@ async function runEngine(
     }
 }
 
-async function prepareClips(clips: SttClip[], options: RunOptions): Promise<void> {
+export async function prepareClips(
+    clips: SttClip[],
+    options: Pick<RunOptions, 'clipsUrl' | 'signal' | 'onProgress'>,
+): Promise<void> {
     stopIfAborted(options.signal)
     let next = 0
     let done = 0

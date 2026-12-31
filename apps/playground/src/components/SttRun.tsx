@@ -14,6 +14,8 @@ import {
     type RunProgress,
     type StepId,
 } from '../sttBenchmark/progress'
+import type { Caption } from '../sttBenchmark/live'
+import { seconds } from '../sttBenchmark/liveStats'
 import type { SttEngineInfo } from '../sttBenchmark/suite'
 
 type Mark = 'waiting' | 'running' | 'done' | 'failed'
@@ -68,6 +70,10 @@ const getStyles = (theme: AppTheme) =>
         },
         fill: { height: 6, borderRadius: 3, backgroundColor: theme.colors.primary },
         latest: { gap: 4, padding: 12, borderRadius: 8, backgroundColor: theme.colors.surfaceVariant },
+        caption: { gap: 10, padding: 14, borderRadius: 8, backgroundColor: theme.colors.surfaceVariant },
+        captionText: { minHeight: 84, fontSize: 20, lineHeight: 28, color: theme.colors.onSurface },
+        captionTrack: { height: 4, overflow: 'hidden', borderRadius: 2, backgroundColor: theme.colors.outlineVariant },
+        captionFill: { height: 4, backgroundColor: theme.colors.primary },
         latestText: { fontSize: 15, lineHeight: 21, color: theme.colors.onSurface },
     })
 
@@ -113,6 +119,26 @@ function Step({ label, mark, count, detail }: { label: string; mark: Mark; count
     )
 }
 
+/** The words as the engine writes them, while the recording plays. */
+function LiveCaption({ caption }: { caption: Caption }) {
+    const theme = useTheme()
+    const styles = useMemo(() => getStyles(theme), [theme])
+    const { backlogMs, durationMs, finalTextMs, heardMs, text } = caption
+    return (
+        <View style={styles.caption} testID="stt-caption">
+            <Text style={[styles.captionText, !text && styles.body]}>{text || 'Listening'}</Text>
+            <View style={styles.captionTrack}>
+                <View style={[styles.captionFill, { width: `${Math.min(100, (heardMs / durationMs) * 100)}%` }]} />
+            </View>
+            <Text style={styles.numbers}>
+                {finalTextMs === null
+                    ? `${(heardMs / 1000).toFixed(1)} of ${(durationMs / 1000).toFixed(1)} s heard, ${seconds(backlogMs)} waiting`
+                    : `Finished ${seconds(finalTextMs)} after the end`}
+            </Text>
+        </View>
+    )
+}
+
 function stepMark(progress: EngineProgress, step: StepId): Mark {
     if (progress.state === 'done') return 'done'
     if (progress.step === null) return 'waiting'
@@ -122,7 +148,14 @@ function stepMark(progress: EngineProgress, step: StepId): Mark {
     return progress.state === 'failed' ? 'failed' : 'running'
 }
 
-function EngineCard({ engine, progress, steps }: { engine: SttEngineInfo; progress: EngineProgress; steps: StepId[] }) {
+interface EngineCardProps {
+    engine: SttEngineInfo
+    progress: EngineProgress
+    steps: StepId[]
+    caption: Caption | null
+}
+
+function EngineCard({ engine, progress, steps, caption }: EngineCardProps) {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
     const { counts, latest, state } = progress
@@ -134,7 +167,7 @@ function EngineCard({ engine, progress, steps }: { engine: SttEngineInfo; progre
                 <Text style={styles.numbers}>
                     {state === 'waiting' ? 'Up next' : null}
                     {state === 'failed' ? 'Failed' : null}
-                    {state === 'done' && latest ? 'Done' : null}
+                    {state === 'done' ? 'Done' : null}
                 </Text>
             </View>
             {running
@@ -151,6 +184,7 @@ function EngineCard({ engine, progress, steps }: { engine: SttEngineInfo; progre
                       )
                   })
                 : null}
+            {running && caption ? <LiveCaption caption={caption} /> : null}
             {running && latest ? (
                 <View style={styles.latest}>
                     <Text style={styles.latestText} numberOfLines={3}>
@@ -168,7 +202,10 @@ function EngineCard({ engine, progress, steps }: { engine: SttEngineInfo; progre
 interface SttRunProps {
     engines: SttEngineInfo[]
     progress: RunProgress
-    live: boolean
+    /** The recordings all at once, streamed, or both. */
+    tests: ('file' | 'live')[]
+    /** Set while a recording plays in a live test. */
+    caption: Caption | null
     /** The first engine only rests in runs that get published. */
     restS: number
     restFirst: boolean
@@ -177,7 +214,7 @@ interface SttRunProps {
 }
 
 /** What the benchmark is doing right now. */
-export function SttRun({ engines, progress, live, restS, restFirst, stopping, onCancel }: SttRunProps) {
+export function SttRun({ engines, progress, tests, caption, restS, restFirst, stopping, onCancel }: SttRunProps) {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
     const { audio } = progress
@@ -186,7 +223,8 @@ export function SttRun({ engines, progress, live, restS, restFirst, stopping, on
     const stepsOf = (engine: SttEngineInfo, index: number): StepId[] =>
         STEP_ORDER.filter((step) => {
             if (step === 'rest') return restS > 0 && (index > 0 || restFirst)
-            return step !== 'live' || (live && engine.streaming)
+            if (step === 'live') return tests.includes('live') && engine.streaming
+            return step !== 'file' || tests.includes('file')
         })
     return (
         <View style={styles.panel} testID="stt-progress">
@@ -212,7 +250,7 @@ export function SttRun({ engines, progress, live, restS, restFirst, stopping, on
             {progress.engines.map((item, index) => {
                 const engine = engines.find(({ id }) => id === item.engineId)
                 return engine ? (
-                    <EngineCard key={engine.id} engine={engine} progress={item} steps={stepsOf(engine, index)} />
+                    <EngineCard key={engine.id} engine={engine} progress={item} steps={stepsOf(engine, index)} caption={caption} />
                 ) : null
             })}
             <Text style={styles.body}>Keep this screen open. Other apps and tabs can slow the test down.</Text>

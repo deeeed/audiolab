@@ -9,16 +9,27 @@ import { Button, LabelSwitch, Notice, ScreenWrapper, Text, useTheme } from '@sit
 
 import { setAgenticPageState } from '../agentic-bridge'
 import { NEAREST_DEVICE, SttComparison } from '../components/SttComparison'
+import { SttLiveResults } from '../components/SttLiveResults'
 import { SttResults } from '../components/SttResults'
 import { SttRun } from '../components/SttRun'
 import { useScreenHeader } from '../hooks/useScreenHeader'
-import { useSttBenchmark } from '../hooks/useSttBenchmark'
+import { useSttBenchmark, type RunMode } from '../hooks/useSttBenchmark'
 import { MANIFEST, downloadBytes, type SttEngineInfo } from '../sttBenchmark/suite'
 
 const SIZES = [
     { label: 'Quick', clips: 10 },
     { label: 'Short', clips: 40 },
     { label: 'Full', clips: MANIFEST.clips.length },
+]
+// These run at the speed of speech, so the length of the recordings is the length of the test.
+const LIVE_SIZES = [
+    { label: '25 seconds', clips: 3 },
+    { label: '1.5 minutes', clips: 10 },
+    { label: '6 minutes', clips: MANIFEST.live_clip_ids.length },
+]
+const MODES: { mode: RunMode; name: string; detail: string }[] = [
+    { mode: 'recordings', name: 'Recordings', detail: 'As fast as it can' },
+    { mode: 'live', name: 'Live', detail: 'At speaking speed' },
 ]
 // Phones slow down when they get warm. A browser on a computer mostly does not.
 const REST_S = Platform.OS === 'web' ? 0 : 60
@@ -78,16 +89,40 @@ function EngineOption({ engine, on, onPress }: { engine: SttEngineInfo; on: bool
     )
 }
 
-type Params = Partial<Record<'autorun' | 'engines' | 'clips' | 'live' | 'cooldown' | 'clipsUrl' | 'collect', string>>
+type Params = Partial<Record<'autorun' | 'mode' | 'engines' | 'clips' | 'live' | 'cooldown' | 'clipsUrl' | 'collect', string>>
 
 export default function SttBenchmarkScreen() {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
     const params = useLocalSearchParams<Params>()
-    const { cancel, copyResults, engines, error, exportReceipts, finishedRuns, progress, run, running, stopping, summaries } =
-        useSttBenchmark()
-    const [selected, setSelected] = useState<string[]>(() => params.engines?.split(',') ?? [engines[0].id])
-    const [clipCount, setClipCount] = useState(() => Number(params.clips) || SIZES[0].clips)
+    const {
+        cancel,
+        caption,
+        copyLiveResults,
+        copyResults,
+        engines: allEngines,
+        error,
+        exportReceipts,
+        finishedRuns,
+        liveSummaries,
+        progress,
+        run,
+        running,
+        soundBlocked,
+        stopping,
+        summaries,
+    } = useSttBenchmark()
+    const [mode, setMode] = useState<RunMode>(params.mode === 'live' ? 'live' : 'recordings')
+    const isLive = mode === 'live'
+    const engines = isLive ? allEngines.filter((engine) => engine.streaming) : allEngines
+    const [selected, setSelected] = useState<string[]>(() => params.engines?.split(',') ?? [allEngines[0].id])
+    const [clipCounts, setClipCounts] = useState(() => ({
+        recordings: Number(params.clips) || SIZES[0].clips,
+        live: Number(params.clips) || LIVE_SIZES[0].clips,
+    }))
+    const clipCount = clipCounts[mode]
+    // Browsers only allow sound after a press, and a run that starts by itself has none.
+    const [sound, setSound] = useState(params.autorun !== '1')
     // Slow, because the audio goes in piece by piece, so a visitor has to ask for it.
     const [live, setLive] = useState(params.live === undefined ? params.autorun === '1' : params.live !== '0')
     const startedRef = useRef(false)
@@ -96,7 +131,9 @@ export default function SttBenchmarkScreen() {
     useScreenHeader({ title: 'Speech-to-Text Benchmark', backBehavior: { fallbackUrl: '/more' } })
 
     const settings = {
-        engineIds: selected,
+        mode,
+        sound,
+        engineIds: engines.map(({ id }) => id).filter((id) => selected.includes(id)),
         clipCount,
         live,
         cooldownS: params.cooldown === undefined ? REST_S : Number(params.cooldown) || 0,
@@ -113,8 +150,8 @@ export default function SttBenchmarkScreen() {
     })
 
     useEffect(() => {
-        setAgenticPageState({ error, finishedRuns, running, progress, selected, clipCount, live, summaries })
-    }, [clipCount, error, finishedRuns, live, progress, running, selected, summaries])
+        setAgenticPageState({ mode, error, finishedRuns, running, progress, selected, clipCount, live, summaries, liveSummaries })
+    }, [clipCount, error, finishedRuns, live, liveSummaries, mode, progress, running, selected, summaries])
 
     const chosen = engines.filter((engine) => selected.includes(engine.id))
     const downloadMb = Math.round(chosen.reduce((sum, engine) => sum + downloadBytes(engine) / 1e6, 0))
@@ -133,13 +170,18 @@ export default function SttBenchmarkScreen() {
         >
             {error ? <Notice type="error" title="Benchmark failed" message={error} /> : null}
 
+            {soundBlocked ? (
+                <Notice type="warning" title="No sound" message="The recordings could not be played out loud. The test itself is not affected." />
+            ) : null}
+
             {progress ? (
                 <SttRun
                     engines={chosen}
                     progress={progress}
-                    live={live}
+                    tests={isLive ? ['live'] : live ? ['file', 'live'] : ['file']}
+                    caption={caption}
                     restS={settings.cooldownS}
-                    restFirst={settings.restFirst}
+                    restFirst={settings.restFirst && !isLive}
                     stopping={stopping}
                     onCancel={cancel}
                 />
@@ -152,14 +194,38 @@ export default function SttBenchmarkScreen() {
                 onExport={() => void exportReceipts()}
             />
 
+            <SttLiveResults
+                summaries={liveSummaries}
+                running={running}
+                clipsUrl={params.clipsUrl}
+                onCopy={copyLiveResults}
+            />
+
             {progress ? null : (
                 <View style={styles.panel} testID="stt-setup">
                     <View style={styles.group}>
-                        <Text style={styles.title}>{summaries.length > 0 ? 'Run it again' : 'Test speech-to-text on this device'}</Text>
+                        <Text style={styles.title}>{summaries.length + liveSummaries.length > 0 ? 'Run it again' : 'Test speech-to-text on this device'}</Text>
                         <Text style={styles.body}>
-                            Each engine transcribes the same recordings here, without a server. You see how accurate and how
-                            fast it is.
+                            {isLive
+                                ? 'The recordings play at normal speed, and you watch the words appear. You see how soon they come and whether the engine keeps up with the speaker.'
+                                : 'Each engine transcribes the same recordings here, without a server. You see how accurate and how fast it is.'}
                         </Text>
+                    </View>
+
+                    <View style={styles.sizes} accessibilityRole="radiogroup">
+                        {MODES.map((item) => (
+                            <Pressable
+                                key={item.mode}
+                                accessibilityRole="radio"
+                                accessibilityState={{ checked: mode === item.mode }}
+                                onPress={() => setMode(item.mode)}
+                                style={[styles.option, styles.size, mode === item.mode && styles.optionOn]}
+                                testID={`stt-mode-${item.mode}`}
+                            >
+                                <Text style={styles.subtitle}>{item.name}</Text>
+                                <Text style={styles.body}>{item.detail}</Text>
+                            </Pressable>
+                        ))}
                     </View>
 
                     <View style={styles.group}>
@@ -174,7 +240,9 @@ export default function SttBenchmarkScreen() {
                         ))}
                         {Platform.OS === 'web' ? (
                             <Text style={styles.body}>
-                                Whisper, Zipformer, Parakeet 0.6B and the larger Moonshine models only run in the phone app.
+                                {isLive
+                                    ? 'In a browser, only TinyASR works live. The phone app also has Zipformer and two Moonshine models.'
+                                    : 'Whisper, Zipformer, Parakeet 0.6B and the larger Moonshine models only run in the phone app.'}
                             </Text>
                         ) : null}
                     </View>
@@ -182,12 +250,12 @@ export default function SttBenchmarkScreen() {
                     <View style={styles.group}>
                         <Text style={styles.subtitle}>Number of clips</Text>
                         <View style={styles.sizes} accessibilityRole="radiogroup">
-                            {SIZES.map(({ label, clips }) => (
+                            {(isLive ? LIVE_SIZES : SIZES).map(({ label, clips }) => (
                                 <Pressable
                                     key={clips}
                                     accessibilityRole="radio"
                                     accessibilityState={{ checked: clipCount === clips }}
-                                    onPress={() => setClipCount(clips)}
+                                    onPress={() => setClipCounts((previous) => ({ ...previous, [mode]: clips }))}
                                     style={[styles.option, styles.size, clipCount === clips && styles.optionOn]}
                                     testID={`stt-clips-${clips}`}
                                 >
@@ -196,8 +264,10 @@ export default function SttBenchmarkScreen() {
                                 </Pressable>
                             ))}
                         </View>
-                        {canStream ? (
-                            <LabelSwitch label="Also test live transcription (slower)" value={live} onValueChange={setLive} />
+                        {isLive ? (
+                            <LabelSwitch label="Play the recordings out loud" value={sound} onValueChange={setSound} />
+                        ) : canStream ? (
+                            <LabelSwitch label="Also test streaming speed (slower)" value={live} onValueChange={setLive} />
                         ) : null}
                     </View>
 

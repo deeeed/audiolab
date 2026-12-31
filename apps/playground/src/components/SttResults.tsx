@@ -46,7 +46,7 @@ function ResultCard({ summary }: { summary: EngineSummary }) {
                 <View style={styles.figures}>
                     <Figure value={`${(previewWer * 100).toFixed(1)}%`} label="word errors, estimate" />
                     <Figure value={`${fileSpeed.toFixed(1)}x`} label="real time" />
-                    {liveSpeed === null ? null : <Figure value={`${liveSpeed.toFixed(1)}x`} label="live" />}
+                    {liveSpeed === null ? null : <Figure value={`${liveSpeed.toFixed(1)}x`} label="streaming" />}
                     <Figure value={`${(receipt.cold_load_ms / 1000).toFixed(1)} s`} label="to load" />
                     {peak == null ? null : <Figure value={`${Math.round(peak)} MiB`} label="peak memory" />}
                 </View>
