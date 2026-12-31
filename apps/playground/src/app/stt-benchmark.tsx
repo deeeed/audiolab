@@ -135,7 +135,10 @@ export default function SttBenchmarkScreen() {
                     />
                 ))}
                 {Platform.OS === 'web' ? (
-                    <Text style={styles.body}>Whisper, Sherpa-ONNX and the larger Moonshine models run in the phone apps only.</Text>
+                    <Text style={styles.body}>
+                        To run Whisper, Moonshine small or medium, Sherpa-ONNX Zipformer or Parakeet TDT 0.6B v2 in this benchmark,
+                        use the phone apps.
+                    </Text>
                 ) : null}
             </View>
 
