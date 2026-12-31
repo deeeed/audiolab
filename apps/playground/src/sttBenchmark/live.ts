@@ -12,7 +12,9 @@ export interface Caption {
     text: string
     heardMs: number
     durationMs: number
-    behindMs: number
+    backlogMs: number
+    /** From the end of the recording to the finished text. Null until then. */
+    finalTextMs: number | null
 }
 
 export interface LiveSummary {
@@ -26,6 +28,8 @@ export interface LiveSummary {
 
 export interface LiveOptions extends Pick<RunOptions, 'engines' | 'clipCount' | 'cooldownS' | 'clipsUrl' | 'signal' | 'onProgress'> {
     sound: boolean
+    /** The recording could not be played out loud. The test goes on without sound. */
+    onSoundError: () => void
     onCaption: (caption: Caption | null) => void
     onSummary: (summary: LiveSummary) => void
 }
@@ -54,25 +58,33 @@ async function runEngine(engine: SttEngineInfo, clips: SttClip[], restS: number,
         for (const clip of clips) {
             stopIfAborted(signal)
             const prepared = await prepareClip(clip, options.clipsUrl, signal)
-            const sound = options.sound ? await openSound(prepared) : null
+            const sound = options.sound ? await openSound(prepared, options.onSoundError) : null
+            const silence = () => sound?.close()
+            signal.addEventListener('abort', silence)
             const durationMs = clip.duration_s * 1000
-            let furthestBehindMs = 0
+            let longestBacklogMs = 0
             try {
-                onCaption({ text: '', heardMs: 0, durationMs, behindMs: 0 })
+                stopIfAborted(signal)
+                onCaption({ text: '', heardMs: 0, durationMs, backlogMs: 0, finalTextMs: null })
                 const result = await loaded.live(prepared, {
                     signal,
-                    onStart: () => sound?.play(),
-                    onPiece: (text, heardMs, behindMs) => {
-                        furthestBehindMs = Math.max(furthestBehindMs, behindMs)
-                        onCaption({ text, heardMs, durationMs, behindMs })
+                    onStart: () => {
+                        stopIfAborted(signal)
+                        sound?.play()
+                    },
+                    onPiece: (text, heardMs, backlogMs) => {
+                        longestBacklogMs = Math.max(longestBacklogMs, backlogMs)
+                        onCaption({ text, heardMs, durationMs, backlogMs, finalTextMs: null })
                     },
                 })
-                results.push(scoreLiveClip(clip, result, furthestBehindMs))
-                onCaption({ text: result.text, heardMs: durationMs, durationMs, behindMs: 0 })
+                const scored = scoreLiveClip(clip, result, longestBacklogMs)
+                results.push(scored)
+                onCaption({ text: result.text, heardMs: durationMs, durationMs, backlogMs: 0, finalTextMs: scored.finalTextMs })
                 report('live', results.length, clips.length)
                 await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
             } finally {
-                sound?.close()
+                signal.removeEventListener('abort', silence)
+                silence()
             }
         }
         return results

@@ -108,6 +108,7 @@ export default function SttBenchmarkScreen() {
         progress,
         run,
         running,
+        soundBlocked,
         stopping,
         summaries,
     } = useSttBenchmark()
@@ -169,6 +170,10 @@ export default function SttBenchmarkScreen() {
         >
             {error ? <Notice type="error" title="Benchmark failed" message={error} /> : null}
 
+            {soundBlocked ? (
+                <Notice type="warning" title="No sound" message="The recordings could not be played out loud. The test itself is not affected." />
+            ) : null}
+
             {progress ? (
                 <SttRun
                     engines={chosen}
@@ -202,7 +207,7 @@ export default function SttBenchmarkScreen() {
                         <Text style={styles.title}>{summaries.length + liveSummaries.length > 0 ? 'Run it again' : 'Test speech-to-text on this device'}</Text>
                         <Text style={styles.body}>
                             {isLive
-                                ? 'The recordings play at normal speed, and you watch the words appear. You see how soon they come and how far the engine falls behind the speaker.'
+                                ? 'The recordings play at normal speed, and you watch the words appear. You see how soon they come and whether the engine keeps up with the speaker.'
                                 : 'Each engine transcribes the same recordings here, without a server. You see how accurate and how fast it is.'}
                         </Text>
                     </View>

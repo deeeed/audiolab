@@ -33,8 +33,9 @@ export interface LiveResult extends FileResult {
 export interface LivePace {
     signal: AbortSignal
     onStart: () => void
-    /** After each piece of audio. `behindMs` is how long ago the end of that piece was spoken. */
-    onPiece: (text: string, heardMs: number, behindMs: number) => void
+    /** After each piece of audio. `backlogMs` is how long ago the end of that piece was spoken. An engine
+     *  can be done with the audio and still hold its words back, so this says nothing about when words appear. */
+    onPiece: (text: string, heardMs: number, backlogMs: number) => void
 }
 
 export interface LoadedEngine {

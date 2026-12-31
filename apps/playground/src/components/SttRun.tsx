@@ -123,7 +123,7 @@ function Step({ label, mark, count, detail }: { label: string; mark: Mark; count
 function LiveCaption({ caption }: { caption: Caption }) {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
-    const { behindMs, durationMs, heardMs, text } = caption
+    const { backlogMs, durationMs, finalTextMs, heardMs, text } = caption
     return (
         <View style={styles.caption} testID="stt-caption">
             <Text style={[styles.captionText, !text && styles.body]}>{text || 'Listening'}</Text>
@@ -131,7 +131,9 @@ function LiveCaption({ caption }: { caption: Caption }) {
                 <View style={[styles.captionFill, { width: `${Math.min(100, (heardMs / durationMs) * 100)}%` }]} />
             </View>
             <Text style={styles.numbers}>
-                {(heardMs / 1000).toFixed(1)} of {(durationMs / 1000).toFixed(1)} s heard, {seconds(behindMs)} behind
+                {finalTextMs === null
+                    ? `${(heardMs / 1000).toFixed(1)} of ${(durationMs / 1000).toFixed(1)} s heard, ${seconds(backlogMs)} waiting`
+                    : `Finished ${seconds(finalTextMs)} after the end`}
             </Text>
         </View>
     )

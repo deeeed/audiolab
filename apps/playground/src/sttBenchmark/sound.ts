@@ -13,7 +13,7 @@ export interface ClipSound {
 }
 
 /** Opens a clip ahead of time, so the sound starts together with the test. */
-export async function openSound({ path, samples }: PreparedClip): Promise<ClipSound> {
+export async function openSound({ path, samples }: PreparedClip, onError: () => void): Promise<ClipSound> {
     await setAudioModeAsync({ playsInSilentMode: true })
     const blobUrl =
         Platform.OS === 'web'
@@ -24,7 +24,15 @@ export async function openSound({ path, samples }: PreparedClip): Promise<ClipSo
               )
             : null
     const player = createAudioPlayer({ uri: blobUrl ?? path ?? '' })
+    // A browser that refuses to play says so here, not when play() is called.
+    const errors = player.addListener('playbackStatusUpdate', (status) => {
+        if (status.error) onError()
+    })
+    let closed = false
     const close = () => {
+        if (closed) return
+        closed = true
+        errors.remove()
         player.pause()
         player.remove()
         if (blobUrl) URL.revokeObjectURL(blobUrl)

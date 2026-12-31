@@ -75,6 +75,7 @@ export function useSttBenchmark() {
     const [summaries, setSummaries] = useState<EngineSummary[]>([])
     const [liveSummaries, setLiveSummaries] = useState<LiveSummary[]>([])
     const [caption, setCaption] = useState<Caption | null>(null)
+    const [soundBlocked, setSoundBlocked] = useState(false)
     const [finishedRuns, setFinishedRuns] = useState(0)
 
     const cancel = useCallback(() => {
@@ -92,6 +93,7 @@ export function useSttBenchmark() {
             setError(null)
             setSummaries([])
             setLiveSummaries([])
+            setSoundBlocked(false)
             const chosen = engines.filter((engine) => settings.engineIds.includes(engine.id))
             setProgress(startProgress(chosen.map((engine) => engine.id), settings.clipCount))
             const uploads: Promise<void>[] = []
@@ -104,6 +106,7 @@ export function useSttBenchmark() {
                 if (!response.ok) throw new Error(`The collector answered ${response.status}`)
             }
             try {
+                if (chosen.length === 0) throw new Error('None of the chosen engines can run this test here')
                 for (const url of [settings.clipsUrl, settings.collectUrl]) {
                     if (url && !isLocalUrl(url)) throw new Error('clipsUrl and collect must be local addresses')
                 }
@@ -121,6 +124,7 @@ export function useSttBenchmark() {
                     await runLiveBenchmark({
                         ...shared,
                         sound: settings.sound,
+                        onSoundError: () => setSoundBlocked(true),
                         onCaption: setCaption,
                         onSummary: (summary) => setLiveSummaries((previous) => [...previous, summary]),
                     })
@@ -182,5 +186,5 @@ export function useSttBenchmark() {
         return Clipboard.setStringAsync(shareLiveText(deviceName(describeDevice(null)), clipCount, results)).catch(() => false)
     }, [liveSummaries])
 
-    return { cancel, caption, copyLiveResults, copyResults, liveSummaries, engines, error, exportReceipts, finishedRuns, progress, run, running, stopping, summaries }
+    return { cancel, caption, copyLiveResults, copyResults, liveSummaries, engines, error, exportReceipts, finishedRuns, progress, run, running, soundBlocked, stopping, summaries }
 }

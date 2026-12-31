@@ -63,7 +63,12 @@ function useClipSound(clipsUrl?: string) {
         const mine: NonNullable<typeof currentRef.current> = {}
         currentRef.current = mine
         try {
-            const sound = await openSound(await prepareClip(clip, clipsUrl))
+            const sound = await openSound(await prepareClip(clip, clipsUrl), () => {
+                if (currentRef.current !== mine) return
+                stop()
+                setPlayingId(null)
+                setFailed(true)
+            })
             // Another press, or leaving the screen, came first.
             if (currentRef.current !== mine) return sound.close()
             mine.sound = sound
@@ -135,8 +140,9 @@ export function SttLiveResults({ summaries, running, clipsUrl, onCopy }: SttLive
             <Text style={styles.title}>{running ? 'Live results so far' : 'Your live results'}</Text>
             {clips === undefined ? null : (
                 <Text style={styles.body}>
-                    {clips} recordings at the speed of speech. The times are for a typical recording. “Furthest behind” is the
-                    worst moment: how long the engine still needed for words that were already spoken.
+                    {clips} recordings at the speed of speech. The first two times are for a typical recording. “Most audio
+                    waiting” is the worst moment: speech the engine had not worked through yet. An engine that keeps up can
+                    still hold words back until it is sure of them.
                 </Text>
             )}
             {summaries.map(({ engineId, engineName, clips: results, error, figures }) => (
@@ -146,7 +152,7 @@ export function SttLiveResults({ summaries, running, clipsUrl, onCopy }: SttLive
                         <View style={styles.figures}>
                             <Figure value={figures.firstWordsMs === null ? 'None' : seconds(figures.firstWordsMs)} label="to the first words" />
                             <Figure value={seconds(figures.finalTextMs)} label="to finish after the end" />
-                            <Figure value={seconds(figures.furthestBehindMs)} label="furthest behind" />
+                            <Figure value={seconds(figures.longestBacklogMs)} label="most audio waiting" />
                             <Figure value={`${(figures.wordErrors * 100).toFixed(1)}%`} label="word errors, estimate" />
                         </View>
                     ) : (

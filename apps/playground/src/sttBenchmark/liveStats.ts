@@ -9,8 +9,8 @@ export interface LiveClipResult {
     firstWordsMs: number | null
     /** From the end of the recording to the finished text. */
     finalTextMs: number
-    /** The longest time between hearing a piece of audio and being done with it. */
-    furthestBehindMs: number
+    /** The longest time between hearing a piece of audio and being done with it. Words can come later still. */
+    longestBacklogMs: number
 }
 
 export interface LiveFigures {
@@ -18,13 +18,13 @@ export interface LiveFigures {
     wordErrors: number
     firstWordsMs: number | null
     finalTextMs: number
-    furthestBehindMs: number
+    longestBacklogMs: number
 }
 
 export function scoreLiveClip(
     clip: SttClip,
     result: { text: string; wall_ms: number; first_text_ms: number | null },
-    furthestBehindMs: number,
+    longestBacklogMs: number,
 ): LiveClipResult {
     return {
         clip,
@@ -32,7 +32,7 @@ export function scoreLiveClip(
         ...countWordErrors(clip.reference, result.text),
         firstWordsMs: result.first_text_ms,
         finalTextMs: Math.max(0, result.wall_ms - clip.duration_s * 1000),
-        furthestBehindMs,
+        longestBacklogMs,
     }
 }
 
@@ -42,7 +42,7 @@ function median(values: number[]): number {
     return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
-/** Times are the median clip, so one odd clip does not decide them. The furthest behind is the worst clip. */
+/** Times are the median clip, so one odd clip does not decide them. The backlog is the one of the worst clip. */
 export function liveFigures(clips: LiveClipResult[]): LiveFigures {
     const first = clips.flatMap(({ firstWordsMs }) => (firstWordsMs === null ? [] : [firstWordsMs]))
     const sum = (pick: (clip: LiveClipResult) => number) => clips.reduce((total, clip) => total + pick(clip), 0)
@@ -50,7 +50,7 @@ export function liveFigures(clips: LiveClipResult[]): LiveFigures {
         wordErrors: sum((clip) => clip.errors) / sum((clip) => clip.words),
         firstWordsMs: first.length > 0 ? median(first) : null,
         finalTextMs: median(clips.map((clip) => clip.finalTextMs)),
-        furthestBehindMs: Math.max(...clips.map((clip) => clip.furthestBehindMs)),
+        longestBacklogMs: Math.max(...clips.map((clip) => clip.longestBacklogMs)),
     }
 }
 

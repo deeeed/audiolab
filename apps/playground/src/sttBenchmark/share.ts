@@ -48,7 +48,7 @@ export function shareLiveText(device: string, clipCount: number, results: { engi
         '',
         ...results.map(({ engineName, figures }) => {
             const first = figures.firstWordsMs === null ? 'no words' : `first words after ${seconds(figures.firstWordsMs)}`
-            return `${engineName}: ${first}, finished ${seconds(figures.finalTextMs)} after the end, at most ${seconds(figures.furthestBehindMs)} behind, ${(figures.wordErrors * 100).toFixed(1)}% word errors`
+            return `${engineName}: ${first}, finished ${seconds(figures.finalTextMs)} after the end, ${seconds(figures.longestBacklogMs)} of audio waiting at most, ${(figures.wordErrors * 100).toFixed(1)}% word errors`
         }),
         '',
         `${SHARE_URL}?mode=live`,
