@@ -163,7 +163,8 @@ export const restoreAudioFile = async (record: AudioFileRecord): Promise<void> =
 
     return new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve()
-        transaction.onabort = () => reject(transaction.error)
+        transaction.onabort = () =>
+            reject(new Error(`Could not restore ${record.fileName}: ${transaction.error?.message}`))
     })
 }
 

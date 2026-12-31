@@ -51,10 +51,10 @@ const AudioFilesContext = createContext<AudioFilesContextValue>({
     totalAudioStorageSize: 0,
     refreshFiles: async () => {},
     removeFile: async () => {},
-    deleteFiles: async () => ({
+    deleteFiles: () => Promise.resolve({
         removed: 0,
         failed: 0,
-        restore: async () => ({ restored: 0, failed: 0 }),
+        restore: () => Promise.resolve({ restored: 0, failed: 0 }),
     }),
 })
 
@@ -403,7 +403,7 @@ export const AudioFilesProvider = ({
 
         const purge = () => {
             undoSteps = []
-            if (!isWeb) emptyTrash(batchId)
+            if (!isWeb) void emptyTrash(batchId)
         }
         let purgeTimer = setTimeout(purge, UNDO_WINDOW_MS)
 
@@ -441,7 +441,7 @@ export const AudioFilesProvider = ({
 
     useEffect(() => {
         // Recordings deleted just before the app was closed
-        if (!isWeb) emptyTrash()
+        if (!isWeb) void emptyTrash()
     }, [])
 
     useEffect(() => {
