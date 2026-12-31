@@ -72,7 +72,7 @@ Open the [web playground](https://deeeed.github.io/audiolab/playground/). There 
 
 ### Run it from source
 
-You need Node.js 22, Yarn through Corepack, and [Git LFS](https://git-lfs.com), which holds the models and some native libraries. iOS also needs Xcode and CocoaPods. Android needs JDK 17 and the Android SDK, with `ANDROID_HOME` set.
+You need Node.js 22, Yarn through Corepack, and [Git LFS](https://git-lfs.com), which holds the models and some native libraries. iOS also needs Xcode and CocoaPods. Android needs JDK 17 and the Android SDK, with `ANDROID_HOME` set and `adb` and `emulator` on your `PATH`.
 
 ```bash
 git clone https://github.com/deeeed/audiolab.git
@@ -91,13 +91,13 @@ yarn ios      # iOS simulator
 yarn android  # Android emulator
 ```
 
-Before the first `yarn android`, generate the native project:
+Before the first `yarn android`, create an emulator named `audiolab` in Android Studio's Device Manager, or put the name of one you have in `ANDROID_DEVICE`. Then generate the native project:
 
 ```bash
 APP_VARIANT=development yarn expo prebuild --platform android
 ```
 
-`yarn ios` creates a simulator named `playground-1` if you don't have one. `yarn android` starts an emulator named `audiolab`. To use another emulator, put its name in `ANDROID_DEVICE`. For a connected phone, put `DEVICE_MODE=device` in front of either command.
+`yarn ios` creates a simulator named `playground-1` if you don't have one. For a connected phone, put `DEVICE_MODE=device` in front of either command.
 
 ## Example Use Cases
 

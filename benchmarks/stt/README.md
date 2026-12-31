@@ -60,7 +60,7 @@ Receipts never change. Each carries a hash of its content, `publish` never overw
 - **Moonshine 0.1.6 needs a new transcriber for every clip.** One reused transcriber started 6 of 50 clips with a "Yeah" nobody said, and the check rejected the run.
 - **Speed is withheld on a busy computer**: a load above 0.35 per core at the start, or other programs using more than 0.15 of the cores during the run. In Chrome, that measurement starts when the cooldown ends.
 - **Parakeet MLX needs a Python with `parakeet-mlx`.** Pass it to `rerun.sh host` as `--parakeet-mlx-python`. Without it, name the other engines with `--engine`.
-- **Parakeet TDT loads as `zipformer2` on phones.** `sherpa-onnx.rn` 3.1.2 gives `nemo_transducer` a single CTC file there. `sherpa-onnx.rn` 3.1.3 loads it as `nemo_transducer`.
+- **Parakeet TDT loads as `zipformer2` on phones.** `sherpa-onnx.rn` 3.1.2 gives `nemo_transducer` a single CTC file there. `sherpa-onnx.rn` 3.1.3 loads it as `nemo_transducer`, but the app still passes `zipformer2`.
 - **Speeds in the app are measured from JavaScript**, so they include the bridge, as in a real app.
 - **Moonshine on web runs other models.** The package maps `small-streaming` to tiny and `medium-streaming` to base, so web receipts name those.
 - **The small Sherpa Zipformer (`en-20M-2023-02-17`) is not in the list.** With the published ONNX files, it gets the first word wrong in most clips: 19.6% word errors against 3.94% published, with sherpa-onnx 1.13.8 and 2.0.4, in INT8 and FP32.
