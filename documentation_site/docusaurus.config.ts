@@ -5,8 +5,8 @@ import type * as Preset from '@docusaurus/preset-classic';
 const baseUrl = '/audiolab/docs';
 
 const config: Config = {
-  title: 'Expo Audio Studio',
-  tagline: 'Comprehensive audio studio library for React Native and Expo with recording, analysis, visualization, and streaming capabilities across iOS, Android, and web platforms.',
+  title: 'AudioLab',
+  tagline: 'Audio recording, analysis, visualization and on-device speech for React Native and Expo on iOS, Android and web.',
   favicon: 'img/favicon.ico',
 
   // Set the production url of your site here
@@ -51,12 +51,11 @@ const config: Config = {
   ],
 
   themeConfig: {
-    // Replace with your project's social card
-    image: 'img/icon-192x192.png',
+    image: 'img/audiolab-social-card.png',
     navbar: {
-      title: 'Expo Audio Studio',
+      title: 'AudioLab',
       logo: {
-        alt: 'Expo Audio Studio Logo',
+        alt: 'AudioLab logo',
         src: 'img/logo.svg',
       },
       items: [
