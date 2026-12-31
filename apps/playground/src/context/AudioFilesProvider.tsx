@@ -4,6 +4,7 @@ import React, {
     useCallback,
     useContext,
     useEffect,
+    useRef,
     useState,
 } from 'react'
 
@@ -50,6 +51,8 @@ export const AudioFilesProvider = ({
 }) => {
     const [files, setFiles] = useState<AudioRecording[]>([])
     const [ready, setReady] = useState<boolean>(false)
+    // IndexedDB key of each listed web recording, by blob URL. The key can differ from the filename.
+    const storageKeys = useRef(new Map<string, string>())
     const [totalAudioStorageSize, setTotalAudioStorageSize] =
         useState<number>(0)
 
@@ -157,6 +160,7 @@ export const AudioFilesProvider = ({
                             type: record.metadata.mimeType,
                         })
                         const webAudioUri = URL.createObjectURL(blob)
+                        storageKeys.current.set(webAudioUri, record.fileName)
                         return { ...record.metadata, fileUri: webAudioUri }
                     } catch (error) {
                         logger.error(`Failed to create blob for record: ${record.fileName}`, error)
@@ -339,43 +343,48 @@ export const AudioFilesProvider = ({
 
     // Deletes only the listed recordings: the native document directory also holds downloaded models
     const clearFiles = useCallback(async (): Promise<ClearFilesResult> => {
-        const records = isWeb ? await listIndexedDBAudioFiles() : []
-        const removed = new Set<string>()
+        const stored = new Set(
+            isWeb ? (await listIndexedDBAudioFiles()).map((record) => record.fileName) : []
+        )
+        const cleared = new Set<string>()
+        let removed = 0
         let failed = 0
 
         // One at a time: a storage worker error rejects every delete that is still pending
         for (const { filename, fileUri, compression } of files) {
             try {
                 if (isWeb) {
-                    for (const record of records) {
-                        if (record.metadata.filename === filename) {
-                            await deleteAudioFile({ fileName: record.fileName })
-                        }
+                    const key = storageKeys.current.get(fileUri)
+                    // Another tab may have deleted it already: drop the row without counting it
+                    if (key && stored.has(key)) {
+                        await deleteAudioFile({ fileName: key })
+                        removed += 1
                     }
+                    storageKeys.current.delete(fileUri)
                     URL.revokeObjectURL(fileUri)
                 } else {
-                    const basePath = fileUri.replace(/\.[^./]+$/, '')
-                    const paths = ['wav', 'mp3', 'opus', 'aac', 'm4a'].map((ext) => `${basePath}.${ext}`)
+                    const paths = [fileUri]
                     if (compression?.compressedFileUri) {
                         paths.push(compression.compressedFileUri)
                     }
                     // Metadata goes last, so a recording whose audio cannot be deleted stays listed
-                    paths.push(`${basePath}.json`)
+                    paths.push(fileUri.replace(/\.[^./]+$/, '.json'))
                     for (const path of paths) {
                         const uri = path.startsWith('file://') ? path : `file://${path}`
                         await FileSystem.deleteAsync(uri, { idempotent: true })
                     }
+                    removed += 1
                 }
-                removed.add(filename)
+                cleared.add(fileUri)
             } catch (error) {
                 failed += 1
                 logger.error(`Failed to delete recording: ${filename}`, error)
             }
         }
 
-        setFiles((prevFiles) => prevFiles.filter((file) => !removed.has(file.filename)))
+        setFiles((prevFiles) => prevFiles.filter((file) => !cleared.has(file.fileUri)))
 
-        return { removed: files.length - failed, failed }
+        return { removed, failed }
     }, [files])
 
     useEffect(() => {
