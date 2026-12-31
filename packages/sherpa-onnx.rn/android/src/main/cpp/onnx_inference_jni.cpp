@@ -7,6 +7,7 @@
 #include <atomic>
 #include <memory>
 #include <cstring>
+#include <exception>
 #include <stdexcept>
 #include <android/log.h>
 
@@ -61,10 +62,10 @@ static void throw_jni_exception(JNIEnv* env, const char* msg) {
     env->ThrowNew(cls, msg);
 }
 
-// Call only from a catch block. Turns the C++ exception being handled into a Java one.
-static void rethrow_as_jni_exception(JNIEnv* env, const char* where) {
+// Turns a caught C++ exception into a Java one.
+static void throw_as_jni_exception(JNIEnv* env, std::exception_ptr error, const char* where) {
     try {
-        throw;
+        std::rethrow_exception(error);
     } catch (const std::exception& e) {
         LOGE("%s error: %s", where, e.what());
         throw_jni_exception(env, e.what());
@@ -102,10 +103,8 @@ static void set_string_element(JNIEnv* env, jobjectArray array, size_t i, const 
 
 static void check_ort_status(const OrtApi* api, OrtStatus* status) {
     if (status != nullptr) {
-        const char* msg = api->GetErrorMessage(status);
-        std::string err(msg);
-        api->ReleaseStatus(status);
-        throw std::runtime_error(err);
+        std::unique_ptr<OrtStatus, decltype(OrtApi::ReleaseStatus)> guard(status, api->ReleaseStatus);
+        throw std::runtime_error(api->GetErrorMessage(status));
     }
 }
 
@@ -122,6 +121,28 @@ static void init_ort_api() {
         check_ort_status(g_ort, g_ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "onnx_inference", &g_env));
         LOGI("Global OrtEnv created");
     });
+}
+
+// Copies a name that ONNX Runtime allocated, then frees the original.
+static std::string take_ort_name(OrtAllocator* allocator, char* name) {
+    auto free_name = [allocator](char* p) {
+        OrtStatus* status = g_ort->AllocatorFree(allocator, p);
+        if (status) g_ort->ReleaseStatus(status);
+    };
+    std::unique_ptr<char, decltype(free_name)> guard(name, free_name);
+    return std::string(name);
+}
+
+// Reads the element type, then releases type_info.
+static ONNXTensorElementDataType take_tensor_type(OrtTypeInfo* type_info, const std::string& name) {
+    TypeInfoPtr guard(type_info, g_ort->ReleaseTypeInfo);
+    const OrtTensorTypeAndShapeInfo* tensor_info = nullptr;
+    check_ort_status(g_ort, g_ort->CastTypeInfoToTensorInfo(type_info, &tensor_info));
+    // ONNX Runtime reports success with a null result for sequences and maps
+    if (tensor_info == nullptr) throw std::runtime_error("Not a tensor: " + name);
+    ONNXTensorElementDataType elem_type;
+    check_ort_status(g_ort, g_ort->GetTensorElementType(tensor_info, &elem_type));
+    return elem_type;
 }
 
 static std::shared_ptr<SessionData> find_session(const std::string& session_id) {
@@ -191,17 +212,11 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeCreateSession(
         for (size_t i = 0; i < num_inputs; i++) {
             char* name;
             check_ort_status(g_ort, g_ort->SessionGetInputName(data.session, i, allocator, &name));
-            data.input_names.push_back(name);
-            check_ort_status(g_ort, g_ort->AllocatorFree(allocator, name));
+            data.input_names.push_back(take_ort_name(allocator, name));
 
             OrtTypeInfo* type_info;
             check_ort_status(g_ort, g_ort->SessionGetInputTypeInfo(data.session, i, &type_info));
-            TypeInfoPtr type_info_guard(type_info, g_ort->ReleaseTypeInfo);
-            const OrtTensorTypeAndShapeInfo* tensor_info;
-            check_ort_status(g_ort, g_ort->CastTypeInfoToTensorInfo(type_info, &tensor_info));
-            ONNXTensorElementDataType elem_type;
-            check_ort_status(g_ort, g_ort->GetTensorElementType(tensor_info, &elem_type));
-            data.input_types.push_back(elem_type);
+            data.input_types.push_back(take_tensor_type(type_info, data.input_names.back()));
         }
 
         // Get output info
@@ -210,17 +225,11 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeCreateSession(
         for (size_t i = 0; i < num_outputs; i++) {
             char* name;
             check_ort_status(g_ort, g_ort->SessionGetOutputName(data.session, i, allocator, &name));
-            data.output_names.push_back(name);
-            check_ort_status(g_ort, g_ort->AllocatorFree(allocator, name));
+            data.output_names.push_back(take_ort_name(allocator, name));
 
             OrtTypeInfo* type_info;
             check_ort_status(g_ort, g_ort->SessionGetOutputTypeInfo(data.session, i, &type_info));
-            TypeInfoPtr type_info_guard(type_info, g_ort->ReleaseTypeInfo);
-            const OrtTensorTypeAndShapeInfo* tensor_info;
-            check_ort_status(g_ort, g_ort->CastTypeInfoToTensorInfo(type_info, &tensor_info));
-            ONNXTensorElementDataType elem_type;
-            check_ort_status(g_ort, g_ort->GetTensorElementType(tensor_info, &elem_type));
-            data.output_types.push_back(elem_type);
+            data.output_types.push_back(take_tensor_type(type_info, data.output_names.back()));
         }
 
         int id = g_session_counter.fetch_add(1);
@@ -238,7 +247,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeCreateSession(
         return result;
 
     } catch (...) {
-        rethrow_as_jni_exception(env, "createSession");
+        throw_as_jni_exception(env, std::current_exception(), "createSession");
         return nullptr;
     }
 }
@@ -250,7 +259,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetInputNames(
     try {
         return names_to_java(env, find_session(to_std_string(env, session_id_j))->input_names);
     } catch (...) {
-        rethrow_as_jni_exception(env, "getInputNames");
+        throw_as_jni_exception(env, std::current_exception(), "getInputNames");
         return nullptr;
     }
 }
@@ -262,7 +271,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetOutputNames(
     try {
         return names_to_java(env, find_session(to_std_string(env, session_id_j))->output_names);
     } catch (...) {
-        rethrow_as_jni_exception(env, "getOutputNames");
+        throw_as_jni_exception(env, std::current_exception(), "getOutputNames");
         return nullptr;
     }
 }
@@ -274,7 +283,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetInputTypes(
     try {
         return types_to_java(env, find_session(to_std_string(env, session_id_j))->input_types);
     } catch (...) {
-        rethrow_as_jni_exception(env, "getInputTypes");
+        throw_as_jni_exception(env, std::current_exception(), "getInputTypes");
         return nullptr;
     }
 }
@@ -286,7 +295,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeGetOutputTypes(
     try {
         return types_to_java(env, find_session(to_std_string(env, session_id_j))->output_types);
     } catch (...) {
-        rethrow_as_jni_exception(env, "getOutputTypes");
+        throw_as_jni_exception(env, std::current_exception(), "getOutputTypes");
         return nullptr;
     }
 }
@@ -497,7 +506,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeRunSession(
         return env->NewObject(result_cls, ctor, out_names, out_types, out_shapes, out_data);
 
     } catch (...) {
-        rethrow_as_jni_exception(env, "runSession");
+        throw_as_jni_exception(env, std::current_exception(), "runSession");
         return nullptr;
     }
 }
@@ -522,7 +531,7 @@ Java_net_siteed_sherpaonnx_handlers_OnnxInferenceHandler_nativeReleaseSession(
         LOGI("Session released: %s", session_id.c_str());
 
     } catch (...) {
-        rethrow_as_jni_exception(env, "releaseSession");
+        throw_as_jni_exception(env, std::current_exception(), "releaseSession");
     }
 }
 

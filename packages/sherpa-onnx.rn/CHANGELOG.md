@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- ONNX inference on Android: any native error reaches JavaScript as a rejected promise. Before, a C++ exception that is not a `std::exception`, or a failed JNI call such as an out-of-memory allocation, ended the app.
-- ONNX inference on Android: a failed `createSession()` or `run()` no longer leaks ONNX Runtime type and shape info.
+- ONNX inference on Android: a C++ exception of any type rejects the promise. Before, one that is not a `std::exception` ended the app. A failed JNI call raises its Java exception; before, it crashed in native code.
+- ONNX inference on Android: `createSession()` returns an error for a model with an input or output that is not a tensor, such as a sequence or map. Before, the app crashed.
+- ONNX inference on Android: a failed `createSession()` or `run()` no longer leaks ONNX Runtime names, type and shape info.
 
 ## [3.1.3] - 2026-12-31
 

@@ -1,9 +1,11 @@
 // Fails every JNI and ONNX Runtime call that onnx_inference_jni.cpp makes, one at a time, and
 // checks that each entry point reports a Java exception, leaks nothing and makes no illegal
 // JNI call. Run with ./run.sh.
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <new>
 #include <set>
 
 #include "../../android/src/main/cpp/onnx_inference_jni.cpp"
@@ -18,6 +20,17 @@
     } while (0)
 
 static std::string g_case;
+
+// Makes the next allocation throw, to test copies that run out of memory.
+static bool g_fail_new = false;
+void* operator new(size_t size) {
+    void* p = g_fail_new ? nullptr : std::malloc(size ? size : 1);
+    g_fail_new = false;
+    if (p == nullptr) throw std::bad_alloc();
+    return p;
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, size_t) noexcept { std::free(p); }
 
 // ---- fault injection ----
 // REPORT is the API's own error: null plus a pending exception for JNI, an OrtStatus for ORT.
@@ -66,8 +79,20 @@ static bool g_java_fault = false;  // the pending exception came from a failed J
 static bool g_no_classes = false;
 static int g_throw_new = 0;
 static std::string g_message;
-static _jclass g_class;
 static _jobject g_result;
+static std::vector<Objects*> g_result_args;  // names, types, shapes, data
+
+static std::map<std::string, _jclass> g_classes;
+static std::map<const _jobject*, std::string> g_types;  // class of each value; component class of each object array
+static const char* const kString = "java/lang/String";
+
+static const std::string& class_name(jclass cls) {
+    for (auto& entry : g_classes) {
+        if (&entry.second == cls) return entry.first;
+    }
+    CHECK(!"unknown class");
+    std::abort();
+}
 
 // Most JNI functions are undefined behaviour with an exception pending.
 static bool jni_fails() {
@@ -82,6 +107,7 @@ static bool jni_fails() {
 static jstring str(const char* value) {
     auto* s = new Str;
     s->value = value;
+    g_types[s] = kString;
     return s;
 }
 
@@ -94,12 +120,12 @@ static Array* array_of(std::vector<Item> items) {
 }
 
 bool JNIEnv::ExceptionCheck() { return g_pending; }
-jclass JNIEnv::FindClass(const char*) {
+jclass JNIEnv::FindClass(const char* name) {
     if (g_no_classes) {
         CHECK(!g_pending);
         return nullptr;
     }
-    return jni_fails() ? nullptr : &g_class;
+    return jni_fails() ? nullptr : &g_classes[name];
 }
 jint JNIEnv::ThrowNew(jclass cls, const char* msg) {
     CHECK(!g_pending);
@@ -111,10 +137,15 @@ jint JNIEnv::ThrowNew(jclass cls, const char* msg) {
 }
 jmethodID JNIEnv::GetMethodID(jclass cls, const char*, const char*) {
     CHECK(cls != nullptr);
-    return jni_fails() ? nullptr : reinterpret_cast<jmethodID>(&g_class);
+    return jni_fails() ? nullptr : reinterpret_cast<jmethodID>(&g_result);
 }
 jobject JNIEnv::NewObject(jclass cls, jmethodID ctor, ...) {
     CHECK(cls != nullptr && ctor != nullptr);
+    va_list args;
+    va_start(args, ctor);
+    g_result_args.clear();
+    for (int i = 0; i < 4; i++) g_result_args.push_back(static_cast<Objects*>(va_arg(args, jobjectArray)));
+    va_end(args);
     return jni_fails() ? nullptr : &g_result;
 }
 jstring JNIEnv::NewStringUTF(const char* chars) { return jni_fails() ? nullptr : str(chars); }
@@ -135,7 +166,10 @@ jsize JNIEnv::GetArrayLength(jarray array) {
 }
 jobjectArray JNIEnv::NewObjectArray(jsize size, jclass cls, jobject) {
     CHECK(cls != nullptr);
-    return jni_fails() ? nullptr : array_of<Objects>(std::vector<jobject>(size));
+    if (jni_fails()) return nullptr;
+    auto* array = array_of<Objects>(std::vector<jobject>(size));
+    g_types[array] = class_name(cls);
+    return array;
 }
 jobject JNIEnv::GetObjectArrayElement(jobjectArray array, jsize i) {
     CHECK(array != nullptr);
@@ -143,10 +177,14 @@ jobject JNIEnv::GetObjectArrayElement(jobjectArray array, jsize i) {
 }
 void JNIEnv::SetObjectArrayElement(jobjectArray array, jsize i, jobject value) {
     CHECK(array != nullptr && value != nullptr && !g_pending);
+    CHECK(g_types.at(array) == g_types.at(value));  // ArrayStoreException
     static_cast<Objects*>(array)->items.at(i) = value;
 }
 jintArray JNIEnv::NewIntArray(jsize size) {
-    return jni_fails() ? nullptr : array_of<Ints>(std::vector<jint>(size));
+    if (jni_fails()) return nullptr;
+    auto* array = array_of<Ints>(std::vector<jint>(size));
+    g_types[array] = "[I";
+    return array;
 }
 void JNIEnv::GetIntArrayRegion(jintArray array, jsize start, jsize len, jint* out) {
     CHECK(array != nullptr && !g_pending);
@@ -157,18 +195,24 @@ void JNIEnv::SetIntArrayRegion(jintArray array, jsize start, jsize len, const ji
     for (jsize i = 0; i < len; i++) static_cast<Ints*>(array)->items.at(start + i) = in[i];
 }
 jbyteArray JNIEnv::NewByteArray(jsize size) {
-    return jni_fails() ? nullptr : array_of<Bytes>(std::vector<jbyte>(size));
+    if (jni_fails()) return nullptr;
+    auto* array = array_of<Bytes>(std::vector<jbyte>(size));
+    g_types[array] = "[B";
+    return array;
+}
+static std::string bytes_key(const jbyte* data) {
+    return "bytes " + std::to_string(reinterpret_cast<uintptr_t>(data));
 }
 jbyte* JNIEnv::GetByteArrayElements(jbyteArray array, jboolean*) {
     CHECK(array != nullptr);
     if (jni_fails()) return nullptr;
-    g_live.insert("bytes");
-    return static_cast<Bytes*>(array)->items.data();
+    jbyte* data = static_cast<Bytes*>(array)->items.data();
+    g_live.insert(bytes_key(data));
+    return data;
 }
 void JNIEnv::ReleaseByteArrayElements(jbyteArray array, jbyte* data, jint mode) {
-    CHECK(array != nullptr && data != nullptr && mode == JNI_ABORT);
-    CHECK(g_live.count("bytes") > 0);
-    g_live.erase(g_live.find("bytes"));
+    CHECK(data != nullptr && data == static_cast<Bytes*>(array)->items.data() && mode == JNI_ABORT);
+    CHECK(g_live.erase(bytes_key(data)) == 1);
     g_released["bytes"]++;
 }
 void JNIEnv::SetByteArrayRegion(jbyteArray array, jsize start, jsize len, const jbyte* in) {
@@ -193,11 +237,18 @@ static OrtStatus* ort_get(T* out, T value) {
     return status;
 }
 
-static char g_name[] = "tensor";
+static const char kLongText[] = "text that is too long for the small string buffer of std::string";
+static bool g_not_a_tensor = false;
+static char g_tensor_info;
 static float g_output[] = {1.0f, 2.0f};
 
 static OrtStatus* get_name(const OrtSession*, size_t, OrtAllocator*, char** out) {
-    return ort_get<char*>(out, g_name);
+    OrtStatus* status = ort_status();
+    if (status == nullptr) {
+        *out = strdup(kLongText);
+        g_live.insert("name");
+    }
+    return status;
 }
 static OrtStatus* get_count(const OrtSession*, size_t* out) { return ort_get<size_t>(out, 2); }
 static OrtStatus* get_type_info(const OrtSession*, size_t, OrtTypeInfo** out) {
@@ -206,7 +257,7 @@ static OrtStatus* get_type_info(const OrtSession*, size_t, OrtTypeInfo** out) {
 
 static OrtApi make_api() {
     OrtApi api{};
-    api.GetErrorMessage = [](const OrtStatus*) { return "injected"; };
+    api.GetErrorMessage = [](const OrtStatus*) { return g_fail_at ? "injected" : kLongText; };
     api.CreateEnv = [](OrtLoggingLevel, const char*, OrtEnv** out) { return ort_new("env", out); };
     api.CreateSessionOptions = [](OrtSessionOptions** out) { return ort_new("options", out); };
     api.SetIntraOpNumThreads = [](OrtSessionOptions*, int) { return ort_status(); };
@@ -219,7 +270,11 @@ static OrtApi make_api() {
     api.GetAllocatorWithDefaultOptions = [](OrtAllocator** out) {
         return ort_get<OrtAllocator*>(out, nullptr);
     };
-    api.AllocatorFree = [](OrtAllocator*, void*) { return ort_status(); };
+    api.AllocatorFree = [](OrtAllocator*, void* name) -> OrtStatus* {
+        CHECK(g_live.erase("name") == 1);  // each name is freed before the next is read
+        std::free(name);
+        return nullptr;
+    };
     api.SessionGetInputCount = get_count;
     api.SessionGetOutputCount = get_count;
     api.SessionGetInputName = get_name;
@@ -227,9 +282,11 @@ static OrtApi make_api() {
     api.SessionGetInputTypeInfo = get_type_info;
     api.SessionGetOutputTypeInfo = get_type_info;
     api.CastTypeInfoToTensorInfo = [](const OrtTypeInfo*, const OrtTensorTypeAndShapeInfo** out) {
-        return ort_get<const OrtTensorTypeAndShapeInfo*>(out, nullptr);
+        auto* info = reinterpret_cast<const OrtTensorTypeAndShapeInfo*>(&g_tensor_info);
+        return ort_get<const OrtTensorTypeAndShapeInfo*>(out, g_not_a_tensor ? nullptr : info);
     };
-    api.GetTensorElementType = [](const OrtTensorTypeAndShapeInfo*, ONNXTensorElementDataType* out) {
+    api.GetTensorElementType = [](const OrtTensorTypeAndShapeInfo* info, ONNXTensorElementDataType* out) {
+        CHECK(info != nullptr);
         return ort_get(out, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT);
     };
     api.CreateCpuMemoryInfo = [](OrtAllocatorType, OrtMemType, OrtMemoryInfo** out) {
@@ -280,7 +337,7 @@ static void reset(int fail_at = 0, Fault fault = Fault::REPORT) {
     g_calls = 0;
     g_fail_at = fail_at;
     g_fault = fault;
-    g_pending = g_java_fault = g_no_classes = false;
+    g_pending = g_java_fault = g_no_classes = g_not_a_tensor = false;
     g_throw_new = 0;
     g_message.clear();
     g_released.clear();
@@ -368,6 +425,57 @@ static void test_env_creation() {
     std::printf("ok CreateEnv\n");
 }
 
+static void test_out_of_memory_copies() {
+    reset();
+    OrtStatus* status = acquire<OrtStatus>("status");
+    char* name = strdup(kLongText);
+    g_live.insert("name");
+    const auto run_out = [](auto call) {
+        bool thrown = false;
+        g_fail_new = true;
+        try {
+            call();
+        } catch (const std::bad_alloc&) {
+            thrown = true;
+        }
+        CHECK(thrown);
+    };
+    g_case = "out of memory copying an ORT error";
+    run_out([&] { check_ort_status(g_ort, status); });
+    CHECK(g_live.count("status") == 0);
+    g_case = "out of memory copying an ORT name";
+    run_out([&] { take_ort_name(nullptr, name); });
+    CHECK(g_live.count("name") == 0);
+    std::printf("ok out of memory copies\n");
+}
+
+static void test_not_a_tensor() {
+    g_case = "model with a non-tensor input";
+    const auto before = g_live;
+    reset();
+    g_not_a_tensor = true;
+    CHECK(create() == nullptr);
+    CHECK(g_pending && g_message == std::string("Not a tensor: ") + kLongText);
+    CHECK(g_live == before);
+    std::printf("ok non-tensor input\n");
+}
+
+static void test_run_result(jstring id) {
+    g_case = "runSession result";
+    reset();
+    CHECK(run(id) == &g_result);
+    const std::vector<std::string> classes = {kString, kString, "[I", "[B"};
+    for (size_t i = 0; i < 4; i++) CHECK(g_types.at(g_result_args[i]) == classes[i]);
+    for (size_t i = 0; i < 2; i++) {
+        CHECK(static_cast<Str*>(g_result_args[0]->items.at(i))->value == kLongText);
+        CHECK(static_cast<Str*>(g_result_args[1]->items.at(i))->value == "float32");
+        CHECK(static_cast<Ints*>(g_result_args[2]->items.at(i))->items == std::vector<jint>{2});
+        auto& data = static_cast<Bytes*>(g_result_args[3]->items.at(i))->items;
+        CHECK(data.size() == sizeof(g_output) && std::memcmp(data.data(), g_output, data.size()) == 0);
+    }
+    std::printf("ok runSession result\n");
+}
+
 // The sweep covers this too. Spelled out here because it is the case that used to abort the app.
 static void test_run_cleanup(jstring id) {
     reset();
@@ -398,6 +506,10 @@ int main() {
     reset();
     jstring id = create();
     CHECK(id != nullptr);
+
+    test_out_of_memory_copies();
+    test_not_a_tensor();
+    test_run_result(id);
 
     jstring created = nullptr;
     sweep("createSession", [&] { return (created = create()) != nullptr; }, [&] { release_session(created); });
