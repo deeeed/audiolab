@@ -32,6 +32,7 @@
     "build": "rollup -c rollup.config.mjs",
     "build:clean": "yarn clean && yarn build",
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "test": "node --test \"tests/*.test.ts\"",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "format": "prettier --write src",

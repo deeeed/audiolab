@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-webpack5'
 import React, { useState } from 'react'
-import { View } from 'react-native'
+import { Text, View } from 'react-native'
 
 import { WaveformPreview } from './WaveformPreview'
+import { SPEECH_AMPLITUDE_RANGE } from '../AudioPlayerWidget/amplitudePresets'
 import type { WaveformPoint } from '../types/waveform'
 
 const meta: Meta<typeof WaveformPreview> = {
@@ -23,6 +24,18 @@ const meta: Meta<typeof WaveformPreview> = {
             description:
                 'Bar-height scaling. `sqrt` (default) is perceptually accurate for speech; `linear` is a peak-meter look; `log` lifts whisper-quiet content.',
         },
+        variant: {
+            control: 'select',
+            options: ['bars', 'wave', 'mirror-wave'],
+        },
+        sensitivity: {
+            control: { type: 'range', min: 0.5, max: 4, step: 0.1 },
+        },
+        minBarHeight: { control: { type: 'range', min: 0, max: 8, step: 1 } },
+        barRadius: { control: { type: 'range', min: 0, max: 4, step: 0.5 } },
+        strokeWidth: { control: { type: 'range', min: 0, max: 4, step: 0.5 } },
+        fillOpacity: { control: { type: 'range', min: 0, max: 1, step: 0.02 } },
+        smoothing: { control: 'boolean' },
         gap: { control: { type: 'range', min: 0, max: 4, step: 1 } },
         showPlayButton: { control: 'boolean' },
         isPlaying: { control: 'boolean' },
@@ -135,4 +148,94 @@ export const Interactive: Story = {
             },
         },
     },
+}
+
+const STRIP_POINT_COUNT = 56
+
+/** One point per 100 ms, at the levels a phone held in the hand records. */
+function createStripPoints(
+    amplitudeAt: (index: number) => number
+): WaveformPoint[] {
+    return Array.from({ length: STRIP_POINT_COUNT }, (_, index) => {
+        const amplitude = amplitudeAt(index)
+        return { id: index, amplitude, silent: amplitude < 0.008 }
+    })
+}
+
+const roomNoise = (index: number) =>
+    0.002 + 0.002 * Math.abs(Math.sin(index * 2.3))
+
+/** Phrases with syllables between 0.01 and 0.08, separated by pauses. */
+function handheldSpeech(index: number): number {
+    const inPause = index % 19 > 14
+    if (inPause) return roomNoise(index)
+    const phrase = Math.sin(((index % 19) / 15) * Math.PI)
+    const syllable = 0.35 + 0.65 * Math.abs(Math.sin(index * 1.15))
+    return 0.01 + 0.07 * phrase * syllable
+}
+
+const silencePoints = createStripPoints(roomNoise)
+const speechPoints = createStripPoints(handheldSpeech)
+const loudPeakPoints = createStripPoints((index) => {
+    const distance = Math.abs(index - 28)
+    return distance < 5 ? 1 - distance * 0.18 : handheldSpeech(index)
+})
+
+const compactArgs = {
+    dataPoints: speechPoints,
+    width: 280,
+    height: 34,
+    amplitudeRange: SPEECH_AMPLITUDE_RANGE,
+    sensitivity: 1.4,
+    barColor: '#A78BFA',
+    silentBarColor: '#6B7280',
+    centerLineColor: 'rgba(255,255,255,0.08)',
+}
+
+const compactRows: {
+    label: string
+    props: Partial<React.ComponentProps<typeof WaveformPreview>>
+}[] = [
+    { label: 'Silence', props: { dataPoints: silencePoints } },
+    { label: 'Handheld speech', props: { dataPoints: speechPoints } },
+    { label: 'Loud peak', props: { dataPoints: loudPeakPoints } },
+    {
+        label: 'Speech, 45% played',
+        props: {
+            dataPoints: speechPoints,
+            playedRatio: 0.45,
+            playedBarColor: '#34D399',
+            playedSilentBarColor: '#065F46',
+        },
+    },
+]
+
+const CompactStory = (args: React.ComponentProps<typeof WaveformPreview>) => (
+    <View style={{ padding: 16, gap: 12, backgroundColor: '#111827' }}>
+        {compactRows.map(({ label, props }) => (
+            <View key={label} style={{ gap: 4 }}>
+                <Text style={{ color: '#9CA3AF', fontSize: 11 }}>{label}</Text>
+                <WaveformPreview
+                    {...args}
+                    backgroundColor="#1F2937"
+                    {...props}
+                />
+            </View>
+        ))}
+    </View>
+)
+
+export const CompactBars: Story = {
+    render: CompactStory,
+    args: { ...compactArgs, variant: 'bars', gap: 2, barRadius: 1.5 },
+}
+
+export const CompactWave: Story = {
+    render: CompactStory,
+    args: { ...compactArgs, variant: 'wave' },
+}
+
+export const CompactMirrorWave: Story = {
+    render: CompactStory,
+    args: { ...compactArgs, variant: 'mirror-wave' },
 }

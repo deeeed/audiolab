@@ -219,6 +219,32 @@ import { SPEECH_AMPLITUDE_RANGE, MUSIC_AMPLITUDE_RANGE, FULL_AMPLITUDE_RANGE } f
 />
 ```
 
+### Live waveform in a short strip
+
+Speech recorded on a handheld phone often stays between 0.01 and 0.08, which is
+hard to see in a 34px strip. Pin the range, raise `sensitivity`, and pick a
+shape:
+
+```tsx
+<WaveformPreview
+    dataPoints={liveBars}
+    width={280}
+    height={34}
+    variant="mirror-wave" // 'bars' (default) | 'wave' | 'mirror-wave'
+    amplitudeRange={SPEECH_AMPLITUDE_RANGE}
+    sensitivity={1.4}
+    centerLineColor="rgba(255,255,255,0.08)"
+/>
+```
+
+`minBarHeight`, `barRadius`, `smoothing`, `strokeWidth` and `fillOpacity` tune
+the drawing. Points flagged `silent` stay flat in the wave variants, and in
+`'bars'` once `sensitivity` differs from 1. `ChatRecordWidget` takes the same
+options, with the shape in `waveformVariant`.
+
+For `'wave'`, give live points increasing numeric `id`s: peaks then keep their
+side of the center as the window rolls.
+
 ### Migrating from `DataPoint[]`
 
 The UI components accept structural waveform points: `amplitude`, optional `rms`,

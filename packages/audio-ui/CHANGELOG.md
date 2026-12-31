@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `WaveformPreview` has a `variant` prop: `'bars'` (default, unchanged), `'wave'` (one curved line) and `'mirror-wave'` (a filled envelope mirrored around the center). New options: `sensitivity`, `minBarHeight`, `barRadius`, `smoothing`, `strokeWidth`, `fillOpacity` and `centerLineColor`.
+- `ChatRecordWidget` takes the same options. Its shape prop is `waveformVariant`, because `variant` already selects the widget layout.
+- `useWaveformLayout` takes `sensitivity` and `flattenSilence`. `computeWaveformLayout` and the path builders are exported for custom rendering.
+
 ## [1.1.3] - 2026-12-24
 
 ### Fixed

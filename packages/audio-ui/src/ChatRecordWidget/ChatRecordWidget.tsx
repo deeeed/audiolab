@@ -8,7 +8,11 @@ import {
     View,
 } from 'react-native'
 
-import { WaveformPreview } from '../WaveformPreview/WaveformPreview'
+import {
+    WaveformPreview,
+    type WaveformDisplayOptions,
+} from '../WaveformPreview/WaveformPreview'
+import type { WaveformVariant } from '../WaveformPreview/waveformPaths'
 import type { WaveformPoint } from '../types/waveform'
 
 import {
@@ -41,7 +45,7 @@ export interface ChatRecordWidgetPrimaryContext {
     iconColor: string
 }
 
-export interface ChatRecordWidgetProps {
+export interface ChatRecordWidgetProps extends WaveformDisplayOptions {
     state: ChatRecordWidgetState
     dataPoints?: WaveformPoint[]
     width: number
@@ -49,6 +53,8 @@ export interface ChatRecordWidgetProps {
     elapsedMs?: number
     interaction?: ChatRecordWidgetInteraction
     variant?: ChatRecordWidgetVariant
+    /** Shape of the live waveform. Default 'bars'. */
+    waveformVariant?: WaveformVariant
     onRecordPress?: () => void
     onStopPress?: () => void
     onRetryPress?: () => void
@@ -128,6 +134,14 @@ export function ChatRecordWidget({
     showElapsed = true,
     showPlaceholder = true,
     amplitudeRange,
+    waveformVariant,
+    sensitivity,
+    minBarHeight,
+    barRadius,
+    smoothing,
+    strokeWidth,
+    fillOpacity,
+    centerLineColor,
     primaryIcons,
     renderPrimary,
     formatElapsed,
@@ -227,6 +241,14 @@ export function ChatRecordWidget({
                                 barColor={barColor}
                                 silentBarColor={silentBarColor}
                                 amplitudeRange={amplitudeRange}
+                                variant={waveformVariant}
+                                sensitivity={sensitivity}
+                                minBarHeight={minBarHeight}
+                                barRadius={barRadius}
+                                smoothing={smoothing}
+                                strokeWidth={strokeWidth}
+                                fillOpacity={fillOpacity}
+                                centerLineColor={centerLineColor}
                                 testID={`${testID}-waveform`}
                             />
                         ) : showPlaceholder ? (

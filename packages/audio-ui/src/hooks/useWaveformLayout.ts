@@ -29,6 +29,18 @@ export interface UseWaveformLayoutOptions {
      * - 'log': stronger compression for whisper-quiet content.
      */
     amplitudeScale?: WaveformAmplitudeScale
+    /**
+     * Multiplier applied to the scaled amplitude before it is clamped to the
+     * height. Raise it for quiet speech in a short strip. Must be a finite
+     * positive number; anything else counts as 1 (default).
+     */
+    sensitivity?: number
+    /**
+     * Draw `silent` points at `minBarHeight` whatever their amplitude, so that
+     * background noise stays flat. Defaults to true once `sensitivity` differs
+     * from 1.
+     */
+    flattenSilence?: boolean
 }
 
 export interface UseWaveformLayoutResult {
@@ -45,8 +57,10 @@ function scaleAmplitude(
     peak: number,
     mode: WaveformAmplitudeScale
 ): number {
-    if (peak <= 0) return 0
-    const ratio = Math.max(0, Math.min(1, value / peak))
+    // Written this way round so that NaN counts as silence.
+    if (!(peak > 0 && value > 0)) return 0
+    // Can exceed 1: the caller clamps, after applying the sensitivity.
+    const ratio = value / peak
     switch (mode) {
         case 'linear':
             return ratio
@@ -63,7 +77,8 @@ function scaleAmplitude(
     }
 }
 
-export function useWaveformLayout({
+/** The layout behind `useWaveformLayout`, for use outside React. */
+export function computeWaveformLayout({
     width,
     height,
     dataPoints,
@@ -71,63 +86,106 @@ export function useWaveformLayout({
     minBarHeight = 1,
     amplitudeRange,
     amplitudeScale = 'sqrt',
+    sensitivity = 1,
+    flattenSilence,
 }: UseWaveformLayoutOptions): UseWaveformLayoutResult {
-    return useMemo(() => {
-        const n = dataPoints.length
-        if (n === 0 || width <= 0 || height <= 0) {
-            return { bars: [], barWidth: 0, amplitudeMin: 0, amplitudeMax: 0 }
+    const n = dataPoints.length
+    if (n === 0 || width <= 0 || height <= 0) {
+        return { bars: [], barWidth: 0, amplitudeMin: 0, amplitudeMax: 0 }
+    }
+
+    let min = amplitudeRange?.min ?? Number.POSITIVE_INFINITY
+    let max = amplitudeRange?.max ?? Number.NEGATIVE_INFINITY
+    if (!amplitudeRange) {
+        for (const point of dataPoints) {
+            const { amplitude } = point
+            if (amplitude < min) min = amplitude
+            if (amplitude > max) max = amplitude
         }
+        if (!Number.isFinite(min)) min = 0
+        if (!Number.isFinite(max)) max = 1
+    }
+    const peak = max > 0 ? max : 1
 
-        let min = amplitudeRange?.min ?? Number.POSITIVE_INFINITY
-        let max = amplitudeRange?.max ?? Number.NEGATIVE_INFINITY
-        if (!amplitudeRange) {
-            for (const point of dataPoints) {
-                const { amplitude } = point
-                if (amplitude < min) min = amplitude
-                if (amplitude > max) max = amplitude
-            }
-            if (!Number.isFinite(min)) min = 0
-            if (!Number.isFinite(max)) max = 1
+    // When the requested gap eats more pixels than we have bars, drop the
+    // gap to 0 and let bars touch — anything else clips the canvas.
+    // Bar widths can drop below 1px on narrow screens with high
+    // `pixelsPerBar`-derived counts; we floor to 0.5 so Skia's
+    // sub-pixel rasterizer still paints a visible stroke instead of
+    // collapsing to nothing. Callers that need pin-sharp bars on
+    // ultra-narrow screens should bump `pixelsPerBar` upstream.
+    const idealBarWidth = (width - gap * Math.max(0, n - 1)) / n
+    const effectiveGap = idealBarWidth < 1 ? 0 : gap
+    const barWidth = Math.max(
+        0.5,
+        (width - effectiveGap * Math.max(0, n - 1)) / n
+    )
+    const stride = barWidth + effectiveGap
+
+    const gain =
+        Number.isFinite(sensitivity) && sensitivity > 0 ? sensitivity : 1
+    const flatten = flattenSilence ?? gain !== 1
+
+    const bars = dataPoints.map((point, index) => {
+        const scaled =
+            flatten && point.silent
+                ? 0
+                : scaleAmplitude(point.amplitude, peak, amplitudeScale)
+        const norm = Math.min(1, scaled * gain)
+        const barHeight = Math.max(minBarHeight, norm * height)
+        return {
+            index,
+            x: index * stride,
+            width: barWidth,
+            height: barHeight,
+            silent: point.silent ?? false,
+            amplitude: point.amplitude,
         }
-        const peak = max > 0 ? max : 1
+    })
 
-        // When the requested gap eats more pixels than we have bars, drop the
-        // gap to 0 and let bars touch — anything else clips the canvas.
-        // Bar widths can drop below 1px on narrow screens with high
-        // `pixelsPerBar`-derived counts; we floor to 0.5 so Skia's
-        // sub-pixel rasterizer still paints a visible stroke instead of
-        // collapsing to nothing. Callers that need pin-sharp bars on
-        // ultra-narrow screens should bump `pixelsPerBar` upstream.
-        const idealBarWidth = (width - gap * Math.max(0, n - 1)) / n
-        const effectiveGap = idealBarWidth < 1 ? 0 : gap
-        const barWidth = Math.max(
-            0.5,
-            (width - effectiveGap * Math.max(0, n - 1)) / n
-        )
-        const stride = barWidth + effectiveGap
+    return { bars, barWidth, amplitudeMin: min, amplitudeMax: max }
+}
 
-        const bars = dataPoints.map((point, index) => {
-            const norm = scaleAmplitude(point.amplitude, peak, amplitudeScale)
-            const barHeight = Math.max(minBarHeight, norm * height)
-            return {
-                index,
-                x: index * stride,
-                width: barWidth,
-                height: barHeight,
-                silent: point.silent ?? false,
-                amplitude: point.amplitude,
-            }
-        })
-
-        return { bars, barWidth, amplitudeMin: min, amplitudeMax: max }
-    }, [
-        width,
-        height,
-        dataPoints,
-        gap,
-        minBarHeight,
-        amplitudeRange?.min,
-        amplitudeRange?.max,
-        amplitudeScale,
-    ])
+export function useWaveformLayout({
+    width,
+    height,
+    dataPoints,
+    gap,
+    minBarHeight,
+    amplitudeRange,
+    amplitudeScale,
+    sensitivity,
+    flattenSilence,
+}: UseWaveformLayoutOptions): UseWaveformLayoutResult {
+    const min = amplitudeRange?.min
+    const max = amplitudeRange?.max
+    return useMemo(
+        () =>
+            computeWaveformLayout({
+                width,
+                height,
+                dataPoints,
+                gap,
+                minBarHeight,
+                amplitudeRange:
+                    min === undefined || max === undefined
+                        ? undefined
+                        : { min, max },
+                amplitudeScale,
+                sensitivity,
+                flattenSilence,
+            }),
+        [
+            width,
+            height,
+            dataPoints,
+            gap,
+            minBarHeight,
+            min,
+            max,
+            amplitudeScale,
+            sensitivity,
+            flattenSilence,
+        ]
+    )
 }
