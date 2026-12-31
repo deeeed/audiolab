@@ -49,6 +49,9 @@ export function formatDuration(ms: number): string {
     return `${paddedMinutes}:${paddedSeconds}`
 }
 
+export const countRecordings = (count: number): string =>
+    `${count} recording${count === 1 ? '' : 's'}`
+
 const MAX_8BIT = 255
 const MAX_16BIT = 32768
 const MAX_24BIT = 8388608

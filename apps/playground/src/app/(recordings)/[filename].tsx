@@ -18,6 +18,7 @@ import {
 } from '../../component/AudioRecordingConfigForm'
 import { AudioRecordingView } from '../../component/AudioRecordingView'
 import { useAudioFiles } from '../../context/AudioFilesProvider'
+import { useDeleteRecordings } from '../../hooks/useDeleteRecordings'
 import { useScreenHeader } from '../../hooks/useScreenHeader'
 
 import type {
@@ -42,7 +43,8 @@ export const FullAudioViewerPage = () => {
         tab?: string
     }>()
 
-    const { files, removeFile } = useAudioFiles()
+    const { files } = useAudioFiles()
+    const deleteRecordings = useDeleteRecordings()
 
     useScreenHeader({
         title: 'Analysis',
@@ -110,7 +112,7 @@ export const FullAudioViewerPage = () => {
                             router.back()
                         }
 
-                        await removeFile(selectedFile)
+                        await deleteRecordings([selectedFile])
 
                         router.navigate('/files')
                     }}
