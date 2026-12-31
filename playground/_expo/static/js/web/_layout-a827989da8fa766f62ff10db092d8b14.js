@@ -21,27 +21,15 @@ __d((function(g,r,i,a,m,e,d){"use strict";var t,o=Object.create,n=Object.defineP
 __d((function(g,r,i,a,m,e,d){"use strict";var n,t=Object.create,o=Object.defineProperty,u=Object.getOwnPropertyDescriptor,s=Object.getOwnPropertyNames,c=Object.getPrototypeOf,l=Object.prototype.hasOwnProperty,f=(n,t,c,f)=>{if(t&&"object"==typeof t||"function"==typeof t)for(let p of s(t))l.call(n,p)||p===c||o(n,p,{get:()=>t[p],enumerable:!(f=u(t,p))||f.enumerable});return n},p=(n,u,s)=>(s=null!=n?t(c(n)):{},f(!u&&n&&n.__esModule?s:o(s,"default",{value:n,enumerable:!0}),n)),O={};((n,t)=>{for(var u in t)o(n,u,{get:t[u],enumerable:!0})})(O,{Presence:()=>v,Root:()=>P}),m.exports=(n=O,f(o({},"__esModule",{value:!0}),n));var N=p(r(d[0])),y=p(r(d[0]));function M(n,t){return y.useReducer(((n,o)=>t[n][o]??n),n)}var v=n=>{const{present:t,children:o}=n,u=T(t),s="function"==typeof o?o({present:u.isPresent}):N.Children.only(o),c=(0,r(d[1]).useComposedRefs)(u.ref,E(s));return"function"==typeof o||u.isPresent?N.cloneElement(s,{ref:c}):null};function T(n){const[t,o]=N.useState(),u=N.useRef(null),s=N.useRef(n),c=N.useRef("none"),l=n?"mounted":"unmounted",[f,p]=M(l,{mounted:{UNMOUNT:"unmounted",ANIMATION_OUT:"unmountSuspended"},unmountSuspended:{MOUNT:"mounted",ANIMATION_END:"unmounted"},unmounted:{MOUNT:"mounted"}});return N.useEffect((()=>{const n=b(u.current);c.current="mounted"===f?n:"none"}),[f]),(0,r(d[2]).useLayoutEffect)((()=>{const t=u.current,o=s.current;if(o!==n){const u=c.current,l=b(t);if(n)p("MOUNT");else if("none"===l||"none"===t?.display)p("UNMOUNT");else{p(o&&u!==l?"ANIMATION_OUT":"UNMOUNT")}s.current=n}}),[n,p]),(0,r(d[2]).useLayoutEffect)((()=>{if(t){let n;const o=t.ownerDocument.defaultView??window,l=c=>{const l=b(u.current).includes(CSS.escape(c.animationName));if(c.target===t&&l&&(p("ANIMATION_END"),!s.current)){const u=t.style.animationFillMode;t.style.animationFillMode="forwards",n=o.setTimeout((()=>{"forwards"===t.style.animationFillMode&&(t.style.animationFillMode=u)}))}},f=n=>{n.target===t&&(c.current=b(u.current))};return t.addEventListener("animationstart",f),t.addEventListener("animationcancel",l),t.addEventListener("animationend",l),()=>{o.clearTimeout(n),t.removeEventListener("animationstart",f),t.removeEventListener("animationcancel",l),t.removeEventListener("animationend",l)}}p("ANIMATION_END")}),[t,p]),{isPresent:["mounted","unmountSuspended"].includes(f),ref:N.useCallback((n=>{u.current=n?getComputedStyle(n):null,o(n)}),[])}}function b(n){return n?.animationName||"none"}function E(n){let t=Object.getOwnPropertyDescriptor(n.props,"ref")?.get,o=t&&"isReactWarning"in t&&t.isReactWarning;return o?n.ref:(t=Object.getOwnPropertyDescriptor(n,"ref")?.get,o=t&&"isReactWarning"in t&&t.isReactWarning,o?n.props.ref:n.props.ref||n.ref)}v.displayName="Presence";var P=v}),2033,[49,1918,2027]);
 __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, dependencyMap) {
   module.exports = Object.assign({
-    "emptyTabBadge": "EFtDwW_emptyTabBadge",
-    "navigationMenuTrigger": "EFtDwW_navigationMenuTrigger",
-    "tabText": "EFtDwW_tabText",
     "nativeTabsContainer": "EFtDwW_nativeTabsContainer",
     "tabContent": "EFtDwW_tabContent",
     "navigationMenuRoot": "EFtDwW_navigationMenuRoot",
-    "tabBadge": "EFtDwW_tabBadge"
+    "navigationMenuTrigger": "EFtDwW_navigationMenuTrigger",
+    "tabText": "EFtDwW_tabText",
+    "tabBadge": "EFtDwW_tabBadge",
+    "emptyTabBadge": "EFtDwW_emptyTabBadge"
   }, {
     unstable_styles: {
-      "emptyTabBadge": {
-        "$$css": true,
-        "_": "EFtDwW_emptyTabBadge"
-      },
-      "navigationMenuTrigger": {
-        "$$css": true,
-        "_": "EFtDwW_navigationMenuTrigger"
-      },
-      "tabText": {
-        "$$css": true,
-        "_": "EFtDwW_tabText"
-      },
       "nativeTabsContainer": {
         "$$css": true,
         "_": "EFtDwW_nativeTabsContainer"
@@ -54,9 +42,21 @@ __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, expor
         "$$css": true,
         "_": "EFtDwW_navigationMenuRoot"
       },
+      "navigationMenuTrigger": {
+        "$$css": true,
+        "_": "EFtDwW_navigationMenuTrigger"
+      },
+      "tabText": {
+        "$$css": true,
+        "_": "EFtDwW_tabText"
+      },
       "tabBadge": {
         "$$css": true,
         "_": "EFtDwW_tabBadge"
+      },
+      "emptyTabBadge": {
+        "$$css": true,
+        "_": "EFtDwW_emptyTabBadge"
       }
     }
   }, {});
