@@ -1,78 +1,80 @@
-import { useLocalSearchParams } from 'expo-router'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+
+import { Ionicons } from '@expo/vector-icons'
+import { useLocalSearchParams } from 'expo-router'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 
 import type { AppTheme } from '@siteed/design-system'
 import { Button, LabelSwitch, Notice, ScreenWrapper, Text, useTheme } from '@siteed/design-system'
 
 import { setAgenticPageState } from '../agentic-bridge'
-import { SttComparison } from '../components/SttComparison'
+import { NEAREST_DEVICE, SttComparison } from '../components/SttComparison'
+import { SttResults } from '../components/SttResults'
+import { SttRun } from '../components/SttRun'
 import { useScreenHeader } from '../hooks/useScreenHeader'
 import { useSttBenchmark } from '../hooks/useSttBenchmark'
-import type { EngineSummary } from '../sttBenchmark/runner'
-import { MANIFEST, downloadBytes } from '../sttBenchmark/suite'
+import { MANIFEST, downloadBytes, type SttEngineInfo } from '../sttBenchmark/suite'
 
 const SIZES = [
-    { label: 'Quick, 10 clips', clips: 10 },
-    { label: 'Short, 40 clips', clips: 40 },
-    { label: `Full, ${MANIFEST.clips.length} clips`, clips: MANIFEST.clips.length },
+    { label: 'Quick', clips: 10 },
+    { label: 'Short', clips: 40 },
+    { label: 'Full', clips: MANIFEST.clips.length },
 ]
-
-const COPY_LABEL = 'Copy results'
+// Phones slow down when they get warm. A browser on a computer mostly does not.
+const REST_S = Platform.OS === 'web' ? 0 : 60
 
 const getStyles = (theme: AppTheme) =>
     StyleSheet.create({
         container: {
-            gap: theme.spacing.gap,
-            paddingHorizontal: theme.padding.s,
-            paddingBottom: theme.padding.l,
-            paddingTop: theme.padding.s,
+            width: '100%',
+            maxWidth: 760,
+            alignSelf: 'center',
+            gap: 16,
+            padding: 12,
+            paddingBottom: 32,
         },
-        section: {
-            gap: theme.spacing.gap,
-            padding: theme.padding.s,
-            borderRadius: theme.roundness,
-            backgroundColor: theme.colors.surface,
-        },
-        title: { fontSize: 18, fontWeight: '700', color: theme.colors.onSurface },
+        panel: { gap: 16, padding: 16, borderRadius: 16, backgroundColor: theme.colors.surface },
+        title: { fontSize: 20, fontWeight: '700', color: theme.colors.onSurface },
+        subtitle: { fontSize: 16, fontWeight: '600', color: theme.colors.onSurface },
         body: { color: theme.colors.onSurfaceVariant },
-        row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.gap },
-        result: {
-            gap: 4,
-            padding: theme.padding.s,
-            borderRadius: theme.roundness,
-            backgroundColor: theme.colors.surfaceVariant,
+        group: { gap: 8 },
+        option: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            minHeight: 52,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            borderWidth: 1,
+            borderRadius: 12,
+            borderColor: theme.colors.outlineVariant,
         },
-        resultName: { fontWeight: '700', color: theme.colors.onSurface },
-        errorText: { color: theme.colors.error },
+        optionOn: { borderColor: theme.colors.primary, backgroundColor: theme.colors.surfaceVariant },
+        optionName: { flex: 1, fontSize: 16, color: theme.colors.onSurface },
+        sizes: { flexDirection: 'row', gap: 8 },
+        size: { flex: 1, flexDirection: 'column', justifyContent: 'center', gap: 0 },
     })
 
-function ResultCard({ summary }: { summary: EngineSummary }) {
+function EngineOption({ engine, on, onPress }: { engine: SttEngineInfo; on: boolean; onPress: () => void }) {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
-    const { receipt } = summary
-    const peak = receipt?.memory.file_peak_mib
     return (
-        <View style={styles.result} testID={`stt-result-${summary.engineId}`}>
-            <Text style={styles.resultName}>{summary.engineName}</Text>
-            {receipt && summary.previewWer !== null && summary.fileSpeed !== null ? (
-                <>
-                    <Text style={styles.body}>
-                        {(summary.previewWer * 100).toFixed(1)}% word errors, preview
-                    </Text>
-                    <Text style={styles.body}>
-                        {summary.fileSpeed.toFixed(1)}x real time
-                        {summary.liveSpeed === null ? '' : `, live ${summary.liveSpeed.toFixed(1)}x`}
-                    </Text>
-                    <Text style={styles.body}>
-                        Loaded in {Math.round(receipt.cold_load_ms)} ms
-                        {peak == null ? '' : `, up to ${Math.round(peak)} MiB of memory`}
-                    </Text>
-                </>
-            ) : (
-                <Text style={styles.errorText}>{summary.error}</Text>
-            )}
-        </View>
+        <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={engine.name}
+            onPress={onPress}
+            style={[styles.option, on && styles.optionOn]}
+            testID={`stt-engine-${engine.id}`}
+        >
+            <Ionicons
+                name={on ? 'checkbox' : 'square-outline'}
+                size={22}
+                color={on ? theme.colors.primary : theme.colors.outline}
+            />
+            <Text style={styles.optionName}>{engine.name}</Text>
+            <Text style={styles.body}>{Math.round(downloadBytes(engine) / 1e6)} MB</Text>
+        </Pressable>
     )
 }
 
@@ -82,13 +84,14 @@ export default function SttBenchmarkScreen() {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
     const params = useLocalSearchParams<Params>()
-    const { cancel, copyResults, engines, error, exportReceipts, finishedRuns, run, running, status, summaries } =
+    const { cancel, copyResults, engines, error, exportReceipts, finishedRuns, progress, run, running, stopping, summaries } =
         useSttBenchmark()
     const [selected, setSelected] = useState<string[]>(() => params.engines?.split(',') ?? [engines[0].id])
     const [clipCount, setClipCount] = useState(() => Number(params.clips) || SIZES[0].clips)
-    const [live, setLive] = useState(params.live !== '0')
-    const [copyLabel, setCopyLabel] = useState(COPY_LABEL)
+    // Slow, because the audio goes in piece by piece, so a visitor has to ask for it.
+    const [live, setLive] = useState(params.live === undefined ? params.autorun === '1' : params.live !== '0')
     const startedRef = useRef(false)
+    const [device, setDevice] = useState(NEAREST_DEVICE)
 
     useScreenHeader({ title: 'Speech-to-Text Benchmark', backBehavior: { fallbackUrl: '/more' } })
 
@@ -96,7 +99,8 @@ export default function SttBenchmarkScreen() {
         engineIds: selected,
         clipCount,
         live,
-        cooldownS: params.cooldown ? Number(params.cooldown) || 0 : selected.length > 1 ? 60 : 0,
+        cooldownS: params.cooldown === undefined ? REST_S : Number(params.cooldown) || 0,
+        restFirst: params.cooldown !== undefined,
         clipsUrl: params.clipsUrl,
         collectUrl: params.collect,
     }
@@ -109,101 +113,115 @@ export default function SttBenchmarkScreen() {
     })
 
     useEffect(() => {
-        setAgenticPageState({ error, finishedRuns, running, status, selected, clipCount, live, summaries })
-    }, [clipCount, error, finishedRuns, live, running, selected, status, summaries])
+        setAgenticPageState({ error, finishedRuns, running, progress, selected, clipCount, live, summaries })
+    }, [clipCount, error, finishedRuns, live, progress, running, selected, summaries])
 
-    useEffect(() => {
-        if (copyLabel === COPY_LABEL) return
-        const timer = setTimeout(() => setCopyLabel(COPY_LABEL), 2000)
-        return () => clearTimeout(timer)
-    }, [copyLabel])
-
-    const downloadMb = engines
-        .filter((engine) => selected.includes(engine.id))
-        .reduce((sum, engine) => sum + downloadBytes(engine) / 1e6, 0)
-    const hasReceipts = summaries.some((summary) => summary.receipt)
+    const chosen = engines.filter((engine) => selected.includes(engine.id))
+    const downloadMb = Math.round(chosen.reduce((sum, engine) => sum + downloadBytes(engine) / 1e6, 0))
+    const canStream = chosen.some((engine) => engine.streaming)
+    const toggle = (id: string) =>
+        setSelected((previous) => (previous.includes(id) ? previous.filter((other) => other !== id) : [...previous, id]))
 
     return (
-        <ScreenWrapper withScrollView useInsets={false} contentContainerStyle={styles.container} testID="stt-benchmark-screen">
-            <View style={styles.section}>
-                <Text style={styles.title}>Engines</Text>
-                <Text style={styles.body}>
-                    Every engine transcribes the same recorded sentences on this device. For fair numbers, unplug the charger,
-                    close other apps and keep this screen open.
-                </Text>
-                {engines.map((engine) => (
-                    <LabelSwitch
-                        key={engine.id}
-                        label={`${engine.name}, ${Math.round(downloadBytes(engine) / 1e6)} MB`}
-                        value={selected.includes(engine.id)}
-                        disabled={running}
-                        onValueChange={(on) =>
-                            setSelected((previous) =>
-                                on ? [...previous, engine.id] : previous.filter((id) => id !== engine.id),
-                            )
-                        }
-                    />
-                ))}
-                {Platform.OS === 'web' ? (
-                    <Text style={styles.body}>
-                        To run Whisper, Moonshine small or medium, Sherpa-ONNX Zipformer or Parakeet TDT 0.6B v2 in this benchmark,
-                        use the phone apps.
-                    </Text>
-                ) : null}
-            </View>
+        // The new key starts a run, and then its results, at the top of the page.
+        <ScreenWrapper
+            key={running ? 'run' : 'setup'}
+            withScrollView
+            useInsets={false}
+            contentContainerStyle={styles.container}
+            testID="stt-benchmark-screen"
+        >
+            {error ? <Notice type="error" title="Benchmark failed" message={error} /> : null}
 
-            <View style={styles.section}>
-                <Text style={styles.title}>Length</Text>
-                <View style={styles.row}>
-                    {SIZES.map(({ label, clips }) => (
-                        <Button
-                            key={clips}
-                            mode={clipCount === clips ? 'contained' : 'outlined'}
-                            disabled={running}
-                            onPress={() => setClipCount(clips)}
-                            testID={`stt-clips-${clips}`}
-                        >
-                            {label}
-                        </Button>
-                    ))}
-                </View>
-                <LabelSwitch label="Also test live transcription" value={live} disabled={running} onValueChange={setLive} />
-                <Text style={styles.body}>Downloads up to {Math.round(downloadMb)} MB of models, plus the audio, the first time.</Text>
-                <Button
-                    mode="contained"
-                    disabled={!running && selected.length === 0}
-                    onPress={() => (running ? cancel() : void run(settings))}
-                    testID={running ? 'stt-cancel' : 'stt-run'}
-                >
-                    {running ? 'Cancel' : 'Run benchmark'}
-                </Button>
-                {status ? <Text style={styles.body} testID="stt-status">{status}</Text> : null}
-                {error ? <Notice type="error" title="Benchmark failed" message={error} /> : null}
-            </View>
-
-            {summaries.length > 0 ? (
-                <View style={styles.section}>
-                    <Text style={styles.title}>Results</Text>
-                    {summaries.map((summary) => (
-                        <ResultCard key={summary.engineId} summary={summary} />
-                    ))}
-                    <View style={styles.row}>
-                        <Button
-                            mode="contained"
-                            disabled={running || !hasReceipts}
-                            onPress={() => void copyResults().then((copied) => setCopyLabel(copied ? 'Copied' : 'Could not copy'))}
-                            testID="stt-copy"
-                        >
-                            {copyLabel}
-                        </Button>
-                        <Button mode="outlined" disabled={running || !hasReceipts} onPress={() => void exportReceipts()} testID="stt-export">
-                            Export JSON
-                        </Button>
-                    </View>
-                </View>
+            {progress ? (
+                <SttRun
+                    engines={chosen}
+                    progress={progress}
+                    live={live}
+                    restS={settings.cooldownS}
+                    restFirst={settings.restFirst}
+                    stopping={stopping}
+                    onCancel={cancel}
+                />
             ) : null}
 
-            <SttComparison summaries={summaries} />
+            <SttResults
+                summaries={summaries}
+                running={running}
+                onCopy={copyResults}
+                onExport={() => void exportReceipts()}
+            />
+
+            {progress ? null : (
+                <View style={styles.panel} testID="stt-setup">
+                    <View style={styles.group}>
+                        <Text style={styles.title}>{summaries.length > 0 ? 'Run it again' : 'Test speech-to-text on this device'}</Text>
+                        <Text style={styles.body}>
+                            Each engine transcribes the same recordings here, without a server. You see how accurate and how
+                            fast it is.
+                        </Text>
+                    </View>
+
+                    <View style={styles.group}>
+                        <Text style={styles.subtitle}>Engines</Text>
+                        {engines.map((engine) => (
+                            <EngineOption
+                                key={engine.id}
+                                engine={engine}
+                                on={selected.includes(engine.id)}
+                                onPress={() => toggle(engine.id)}
+                            />
+                        ))}
+                        {Platform.OS === 'web' ? (
+                            <Text style={styles.body}>
+                                Whisper, Zipformer, Parakeet 0.6B and the larger Moonshine models only run in the phone app.
+                            </Text>
+                        ) : null}
+                    </View>
+
+                    <View style={styles.group}>
+                        <Text style={styles.subtitle}>Number of clips</Text>
+                        <View style={styles.sizes} accessibilityRole="radiogroup">
+                            {SIZES.map(({ label, clips }) => (
+                                <Pressable
+                                    key={clips}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ checked: clipCount === clips }}
+                                    onPress={() => setClipCount(clips)}
+                                    style={[styles.option, styles.size, clipCount === clips && styles.optionOn]}
+                                    testID={`stt-clips-${clips}`}
+                                >
+                                    <Text style={styles.subtitle}>{clips}</Text>
+                                    <Text style={styles.body}>{label}</Text>
+                                </Pressable>
+                            ))}
+                        </View>
+                        {canStream ? (
+                            <LabelSwitch label="Also test live transcription (slower)" value={live} onValueChange={setLive} />
+                        ) : null}
+                    </View>
+
+                    <View style={styles.group}>
+                        <Button
+                            mode="contained"
+                            textColor="#ffffff"
+                            disabled={chosen.length === 0}
+                            onPress={() => void run(settings)}
+                            testID="stt-run"
+                        >
+                            {chosen.length === 0
+                                ? 'Choose an engine'
+                                : `Test ${chosen.length} ${chosen.length === 1 ? 'engine' : 'engines'}`}
+                        </Button>
+                        <Text style={styles.body}>
+                            Downloads {downloadMb} MB of models and the recordings the first time.
+                            {Platform.OS === 'web' ? '' : ' For fair numbers, unplug the charger and close other apps.'}
+                        </Text>
+                    </View>
+                </View>
+            )}
+
+            <SttComparison device={device} onDevice={setDevice} />
         </ScreenWrapper>
     )
 }

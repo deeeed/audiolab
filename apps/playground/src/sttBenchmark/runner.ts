@@ -9,7 +9,8 @@ import whisperVersion from '../../node_modules/whisper.rn/src/version.json'
 import whisperPackage from '../../node_modules/whisper.rn/package.json'
 import { cooldown, START_SIGNAL, stopIfAborted } from './cooldown'
 import { loadEngine, type FileResult, type LiveResult, type LoadedEngine } from './engines'
-import { downloadModel, prepareClip, type PreparedClip } from './files'
+import { downloadModel, dropModelFiles, prepareClip, type PreparedClip } from './files'
+import type { ProgressEvent, StepId } from './progress'
 import { describeBrowser } from './share'
 import { countWordErrors, MANIFEST, MANIFEST_SHA256, pickClips, type SttClip, type SttEngineInfo } from './suite'
 
@@ -80,15 +81,20 @@ export interface RunOptions {
     engines: SttEngineInfo[]
     clipCount: number
     live: boolean
+    /** Rest before every engine, so one does not start on a phone the last one warmed up. */
     cooldownS: number
+    /** Also rest before the first engine, for results that get published. */
+    restFirst: boolean
     /** Folder of WAV files, for runs beside a computer. Without it, clips come from Hugging Face. */
     clipsUrl?: string
     signal: AbortSignal
-    onStatus: (message: string) => void
+    onProgress: (event: ProgressEvent) => void
     onSummary: (summary: EngineSummary) => void
 }
 
 const MIB = 1024 * 1024
+const SCREEN_UPDATE_MS = 30
+const PARALLEL_CLIPS = 3
 
 function round(value: number, digits = 1): number {
     return Number(value.toFixed(digits))
@@ -184,40 +190,65 @@ export function previewWer(rows: ClipRow[]): number {
 }
 
 async function runClips(
-    label: string,
+    engineId: string,
+    step: 'file' | 'live',
     clips: SttClip[],
     options: RunOptions,
     transcribe: (clip: PreparedClip) => Promise<FileResult>,
 ): Promise<ClipRow[]> {
     const rows: ClipRow[] = []
+    options.onProgress({ type: 'step', engineId, step, done: 0, total: clips.length })
     for (const clip of clips) {
         stopIfAborted(options.signal)
-        options.onStatus(`${label}: clip ${rows.length + 1} of ${clips.length}`)
-        const result = await transcribe(await prepareClip(clip, options.clipsUrl, options.signal))
+        const prepared = await prepareClip(clip, options.clipsUrl, options.signal)
+        // Lets the screen draw the last clip first, so drawing does not count as engine time.
+        await new Promise((resolve) => setTimeout(resolve, SCREEN_UPDATE_MS))
+        const result = await transcribe(prepared)
         rows.push({ id: clip.id, wav_sha256: clip.wav_sha256, ...result, wall_ms: round(result.wall_ms, 2) })
+        options.onProgress({
+            type: 'clip',
+            engineId,
+            step,
+            done: rows.length,
+            total: clips.length,
+            text: result.text,
+            wordErrors: previewWer(rows),
+            speed: speedOf(rows),
+        })
     }
     return rows
 }
 
-async function runEngine(engine: SttEngineInfo, clips: SttClip[], options: RunOptions): Promise<RawReceipt> {
-    if (Platform.OS !== 'web') await downloadModel(engine, options.onStatus)
+async function runEngine(
+    engine: SttEngineInfo,
+    clips: SttClip[],
+    restS: number,
+    options: RunOptions,
+): Promise<RawReceipt> {
+    const report = (step: StepId, done: number, total: number) =>
+        options.onProgress({ type: 'step', engineId: engine.id, step, done, total })
+    await downloadModel(engine, (done, total) => report('download', done, total), options.signal)
     stopIfAborted(options.signal)
-    await cooldown(options.cooldownS, options, () => console.log(START_SIGNAL, engine.id))
+    await cooldown(
+        restS,
+        { signal: options.signal, onTick: (left) => report('rest', restS - left, restS) },
+        () => console.log(START_SIGNAL, engine.id),
+    )
 
     const before = await read()
     const liveIds = new Set(MANIFEST.live_clip_ids)
     let loaded: LoadedEngine | undefined
     try {
-        options.onStatus(`${engine.name}: loading`)
+        report('load', 0, 1)
         const file = await withPeak(async () => {
             loaded = await loadEngine(engine)
-            return { engine: loaded, rows: await runClips(engine.name, clips, options, loaded.file) }
+            return { engine: loaded, rows: await runClips(engine.id, 'file', clips, options, loaded.file) }
         })
         const { live: transcribeLive, loadMs, threads } = file.value.engine
         const liveClips = clips.filter((clip) => liveIds.has(clip.id))
         const live =
             options.live && transcribeLive && liveClips.length > 0
-                ? await withPeak(() => runClips(`${engine.name}, live`, liveClips, options, transcribeLive))
+                ? await withPeak(() => runClips(engine.id, 'live', liveClips, options, transcribeLive))
                 : null
         const after = await read()
         return {
@@ -242,7 +273,7 @@ async function runEngine(engine: SttEngineInfo, clips: SttClip[], options: RunOp
                 release: !__DEV__,
             },
             conditions: {
-                cooldown_s: options.cooldownS,
+                cooldown_s: restS,
                 load_avg_1m: null,
                 cpu_count: before.cpuCount,
                 before: before.reading,
@@ -260,6 +291,27 @@ async function runEngine(engine: SttEngineInfo, clips: SttClip[], options: RunOp
         }
     } finally {
         await loaded?.release()
+        dropModelFiles()
+    }
+}
+
+async function prepareClips(clips: SttClip[], options: RunOptions): Promise<void> {
+    let next = 0
+    let done = 0
+    let failed = false
+    const work = async () => {
+        while (next < clips.length && !failed) {
+            stopIfAborted(options.signal)
+            const clip = clips[next++]
+            await prepareClip(clip, options.clipsUrl, options.signal)
+            options.onProgress({ type: 'audio', done: ++done, total: clips.length })
+        }
+    }
+    try {
+        await Promise.all(Array.from({ length: PARALLEL_CLIPS }, work))
+    } catch (error) {
+        failed = true
+        throw error
     }
 }
 
@@ -267,15 +319,11 @@ async function runEngine(engine: SttEngineInfo, clips: SttClip[], options: RunOp
 export async function runBenchmark(options: RunOptions): Promise<void> {
     const clips = pickClips(options.clipCount)
     // Everything is on the device before the first measurement, so no download warms it up later.
-    for (const [index, clip] of clips.entries()) {
-        stopIfAborted(options.signal)
-        options.onStatus(`Checking audio ${index + 1} of ${clips.length}`)
-        await prepareClip(clip, options.clipsUrl, options.signal)
-    }
-    for (const engine of options.engines) {
+    await prepareClips(clips, options)
+    for (const [index, engine] of options.engines.entries()) {
         const base = { engineId: engine.id, engineName: engine.name }
         try {
-            const receipt = await runEngine(engine, clips, options)
+            const receipt = await runEngine(engine, clips, index > 0 || options.restFirst ? options.cooldownS : 0, options)
             options.onSummary({
                 ...base,
                 receipt,
@@ -284,10 +332,12 @@ export async function runBenchmark(options: RunOptions): Promise<void> {
                 liveSpeed: receipt.live ? speedOf(receipt.live.clips) : null,
                 error: null,
             })
+            options.onProgress({ type: 'finished', engineId: engine.id, failed: false })
         } catch (error) {
             stopIfAborted(options.signal)
             const message = error instanceof Error ? error.message : String(error)
             options.onSummary({ ...base, receipt: null, previewWer: null, fileSpeed: null, liveSpeed: null, error: message })
+            options.onProgress({ type: 'finished', engineId: engine.id, failed: true })
         }
     }
 }

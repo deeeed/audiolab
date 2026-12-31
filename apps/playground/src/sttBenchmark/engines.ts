@@ -5,7 +5,7 @@ import { Platform } from 'react-native'
 import { initWhisper } from 'whisper.rn/index'
 
 import { toNativePath } from '../utils/fileUtils'
-import { fetchModelFile, localName, modelFolder, type PreparedClip } from './files'
+import { localName, modelFolder, takeModelFile, type PreparedClip } from './files'
 import type { SttEngineInfo } from './suite'
 
 export const SAMPLE_RATE = 16000
@@ -72,7 +72,7 @@ export async function loadTinyAsrModel(engine: SttEngineInfo): Promise<{ model: 
     const [recognizer, vad] = engine.model.files
     const config =
         Platform.OS === 'web'
-            ? { model: await fetchModelFile(recognizer), vad: await fetchModelFile(vad) }
+            ? { model: takeModelFile(recognizer), vad: takeModelFile(vad) }
             : {
                   model: modelFolder(engine) + localName(recognizer),
                   vad: modelFolder(engine) + localName(vad),
@@ -120,7 +120,7 @@ async function loadMoonshine(engine: SttEngineInfo): Promise<LoadedEngine> {
     if (isWeb) {
         // Loading from these runs the checked bytes, and keeps the download out of the load time.
         for (const file of engine.model.files) {
-            blobUrls.push(URL.createObjectURL(new Blob([await fetchModelFile(file)])))
+            blobUrls.push(URL.createObjectURL(new Blob([takeModelFile(file)])))
         }
     }
     const [webEncoderUrl, webDecoderUrl] = blobUrls
@@ -280,7 +280,7 @@ async function loadSherpaOffline(engine: SttEngineInfo): Promise<LoadedEngine> {
         modelFiles[role] = file.name
         if (isWeb) {
             // Loading from these runs the checked bytes, and keeps the download out of the load time.
-            const url = URL.createObjectURL(new Blob([await fetchModelFile(file)]))
+            const url = URL.createObjectURL(new Blob([takeModelFile(file)]))
             blobUrls.push(url)
             modelFiles[role] = url.slice(url.lastIndexOf('/') + 1)
         }
