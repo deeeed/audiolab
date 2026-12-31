@@ -4,10 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-31
+
 ### Added
+- A speech-to-text benchmark screen runs TinyASR, Moonshine and Sherpa-ONNX on the same clips and compares word errors and speed. A TinyASR demo is included. (#588)
+- Web: **Copy results** puts a short text summary of a benchmark run on the clipboard. (#598)
+- `@siteed/audio-ui` 1.2.0 adds `wave` and `mirror-wave` waveform variants, with settings for sensitivity, smoothing and stroke. (#594, #596)
 - The web app shows the `@siteed/audio-studio` version and the build commit in a footer.
 
+### Changed
+- Clear Directory asks for confirmation, then reports how many recordings it removed. The Files list shows one compact row per recording. (#593)
+- Web: the benchmark page says which engines run only in the phone apps. (#598)
+
 ### Fixed
+- Clear Directory deletes only the recordings in the list. On phones it also deleted downloaded speech models and benchmark results. (#593)
+- Android: an unexpected C++ error during Sherpa-ONNX inference raises a Java exception instead of ending the app. (#595)
+- The benchmark still runs when the device refuses to keep the screen on. (#598)
+- Web: benchmark results name Safari, Firefox, Edge and Android correctly. (#598)
+- Web: direct links such as `/stt-benchmark` open their screen instead of the home screen. (#598)
 - Web: the ASR benchmark names the Moonshine models that run in the browser, tiny and base. It listed them as small and medium streaming, so web results looked like phone results.
 - `yarn build:deps` now also builds `@siteed/sherpa-onnx.rn` and `@siteed/moonshine.rn`. Yarn 4 skips workspace `prepare` scripts, so the playground bundled stale `lib/` output for both, and web runs missed source fixes.
 - EAS cloud Android production builds no longer run out of memory ("Gradle build daemon disappeared"). The build runs at most 2 CMake tasks at once with one compile job each, and compiles the app's Kotlin in the Gradle process.
@@ -431,7 +445,8 @@ All notable changes to this project will be documented in this file.
 
 
 
-[unreleased]: https://github.com/deeeed/expo-audio-stream/compare/audio-playground@2.4.0...HEAD
+[unreleased]: https://github.com/deeeed/expo-audio-stream/compare/audio-playground@2.5.0...HEAD
+[2.5.0]: https://github.com/deeeed/expo-audio-stream/compare/audio-playground@2.4.0...audio-playground@2.5.0
 [2.4.0]: https://github.com/deeeed/expo-audio-stream/compare/audio-playground@2.3.2...audio-playground@2.4.0
 [2.3.1]: https://github.com/deeeed/expo-audio-stream/compare/audio-playground@2.3.0...audio-playground@2.3.1
 [2.3.0]: https://github.com/deeeed/expo-audio-stream/compare/audio-playground@2.2.0...audio-playground@2.3.0
