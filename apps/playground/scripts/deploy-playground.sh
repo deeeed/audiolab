@@ -329,7 +329,7 @@ deploy_web() {
   else
     echo -e "${CYAN}Deploying to web (production)...${NC}"
     # Metro caches the app config, so without --clear the footer can show an old commit.
-    NODE_ENV=production APP_VARIANT=production EXPO_WEB=true yarn expo export -p web --clear
+    yarn export:web
     if [ ! -d "dist" ]; then
       echo -e "${RED}❌ Export failed: dist/ directory not found${NC}"
       return 1

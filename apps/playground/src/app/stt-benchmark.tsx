@@ -18,6 +18,8 @@ const SIZES = [
     { label: `Full, ${MANIFEST.clips.length} clips`, clips: MANIFEST.clips.length },
 ]
 
+const COPY_LABEL = 'Copy results'
+
 const getStyles = (theme: AppTheme) =>
     StyleSheet.create({
         container: {
@@ -80,10 +82,12 @@ export default function SttBenchmarkScreen() {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
     const params = useLocalSearchParams<Params>()
-    const { cancel, engines, error, exportReceipts, finishedRuns, run, running, status, summaries } = useSttBenchmark()
+    const { cancel, copyResults, engines, error, exportReceipts, finishedRuns, run, running, status, summaries } =
+        useSttBenchmark()
     const [selected, setSelected] = useState<string[]>(() => params.engines?.split(',') ?? [engines[0].id])
     const [clipCount, setClipCount] = useState(() => Number(params.clips) || SIZES[0].clips)
     const [live, setLive] = useState(params.live !== '0')
+    const [copyLabel, setCopyLabel] = useState(COPY_LABEL)
     const startedRef = useRef(false)
 
     useScreenHeader({ title: 'Speech-to-Text Benchmark', backBehavior: { fallbackUrl: '/more' } })
@@ -107,6 +111,12 @@ export default function SttBenchmarkScreen() {
     useEffect(() => {
         setAgenticPageState({ error, finishedRuns, running, status, selected, clipCount, live, summaries })
     }, [clipCount, error, finishedRuns, live, running, selected, status, summaries])
+
+    useEffect(() => {
+        if (copyLabel === COPY_LABEL) return
+        const timer = setTimeout(() => setCopyLabel(COPY_LABEL), 2000)
+        return () => clearTimeout(timer)
+    }, [copyLabel])
 
     const downloadMb = engines
         .filter((engine) => selected.includes(engine.id))
@@ -135,7 +145,10 @@ export default function SttBenchmarkScreen() {
                     />
                 ))}
                 {Platform.OS === 'web' ? (
-                    <Text style={styles.body}>Whisper, Sherpa-ONNX and the larger Moonshine models run in the phone apps only.</Text>
+                    <Text style={styles.body}>
+                        To run Whisper, Moonshine small or medium, Sherpa-ONNX Zipformer or Parakeet TDT 0.6B v2 in this benchmark,
+                        use the phone apps.
+                    </Text>
                 ) : null}
             </View>
 
@@ -174,9 +187,19 @@ export default function SttBenchmarkScreen() {
                     {summaries.map((summary) => (
                         <ResultCard key={summary.engineId} summary={summary} />
                     ))}
-                    <Button mode="outlined" disabled={running || !hasReceipts} onPress={() => void exportReceipts()} testID="stt-export">
-                        Export JSON
-                    </Button>
+                    <View style={styles.row}>
+                        <Button
+                            mode="contained"
+                            disabled={running || !hasReceipts}
+                            onPress={() => void copyResults().then((copied) => setCopyLabel(copied ? 'Copied' : 'Could not copy'))}
+                            testID="stt-copy"
+                        >
+                            {copyLabel}
+                        </Button>
+                        <Button mode="outlined" disabled={running || !hasReceipts} onPress={() => void exportReceipts()} testID="stt-export">
+                            Export JSON
+                        </Button>
+                    </View>
                 </View>
             ) : null}
 
