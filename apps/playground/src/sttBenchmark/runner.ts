@@ -197,6 +197,8 @@ async function runClips(
     transcribe: (clip: PreparedClip) => Promise<FileResult>,
 ): Promise<ClipRow[]> {
     const rows: ClipRow[] = []
+    let errors = 0
+    let words = 0
     options.onProgress({ type: 'step', engineId, step, done: 0, total: clips.length })
     for (const clip of clips) {
         stopIfAborted(options.signal)
@@ -205,6 +207,9 @@ async function runClips(
         await new Promise((resolve) => setTimeout(resolve, SCREEN_UPDATE_MS))
         const result = await transcribe(prepared)
         rows.push({ id: clip.id, wav_sha256: clip.wav_sha256, ...result, wall_ms: round(result.wall_ms, 2) })
+        const score = countWordErrors(clip.reference, result.text)
+        errors += score.errors
+        words += score.words
         options.onProgress({
             type: 'clip',
             engineId,
@@ -212,7 +217,7 @@ async function runClips(
             done: rows.length,
             total: clips.length,
             text: result.text,
-            wordErrors: previewWer(rows),
+            wordErrors: errors / words,
             speed: speedOf(rows),
         })
     }
@@ -291,27 +296,39 @@ async function runEngine(
         }
     } finally {
         await loaded?.release()
-        dropModelFiles()
     }
 }
 
 async function prepareClips(clips: SttClip[], options: RunOptions): Promise<void> {
     let next = 0
     let done = 0
-    let failed = false
+    // One failed clip stops the others, and nothing is left running that could report into the next run.
+    const abort = new AbortController()
+    const stop = () => abort.abort()
+    options.signal.addEventListener('abort', stop)
     const work = async () => {
-        while (next < clips.length && !failed) {
-            stopIfAborted(options.signal)
-            const clip = clips[next++]
-            await prepareClip(clip, options.clipsUrl, options.signal)
-            options.onProgress({ type: 'audio', done: ++done, total: clips.length })
+        try {
+            while (next < clips.length) {
+                stopIfAborted(abort.signal)
+                const clip = clips[next++]
+                await prepareClip(clip, options.clipsUrl, abort.signal)
+                stopIfAborted(abort.signal)
+                options.onProgress({ type: 'audio', done: ++done, total: clips.length })
+            }
+        } catch (error) {
+            // Only the first failure says what went wrong. The others are the result of this abort.
+            const isFirst = !abort.signal.aborted
+            stop()
+            if (isFirst) throw error
         }
     }
     try {
-        await Promise.all(Array.from({ length: PARALLEL_CLIPS }, work))
-    } catch (error) {
-        failed = true
-        throw error
+        const results = await Promise.allSettled(Array.from({ length: PARALLEL_CLIPS }, work))
+        const failure = results.find((result) => result.status === 'rejected')
+        if (failure) throw failure.reason
+        stopIfAborted(options.signal)
+    } finally {
+        options.signal.removeEventListener('abort', stop)
     }
 }
 
@@ -338,6 +355,9 @@ export async function runBenchmark(options: RunOptions): Promise<void> {
             const message = error instanceof Error ? error.message : String(error)
             options.onSummary({ ...base, receipt: null, previewWer: null, fileSpeed: null, liveSpeed: null, error: message })
             options.onProgress({ type: 'finished', engineId: engine.id, failed: true })
+        } finally {
+            // Also when a cancelled or failed download never got to the engine.
+            dropModelFiles()
         }
     }
 }

@@ -44,7 +44,7 @@ function ResultCard({ summary }: { summary: EngineSummary }) {
             <Text style={styles.name}>{engineName}</Text>
             {receipt && previewWer !== null && fileSpeed !== null ? (
                 <View style={styles.figures}>
-                    <Figure value={`${(previewWer * 100).toFixed(1)}%`} label="word errors" />
+                    <Figure value={`${(previewWer * 100).toFixed(1)}%`} label="word errors, estimate" />
                     <Figure value={`${fileSpeed.toFixed(1)}x`} label="real time" />
                     {liveSpeed === null ? null : <Figure value={`${liveSpeed.toFixed(1)}x`} label="live" />}
                     <Figure value={`${(receipt.cold_load_ms / 1000).toFixed(1)} s`} label="to load" />
@@ -84,7 +84,8 @@ export function SttResults({ summaries, running, onCopy, onExport }: SttResultsP
             <Text style={styles.title}>{running ? 'Results so far' : 'Your results'}</Text>
             {clips === undefined ? null : (
                 <Text style={styles.body}>
-                    {clips} clips on this device, most accurate first. At 10x real time, 10 seconds of audio take 1 second.
+                    {clips} clips on this device, most accurate first. At 10x real time, 10 seconds of audio take 1
+                    second. The word errors are counted in a simpler way than for the published results, so they can differ a little.
                 </Text>
             )}
             {ranked.map((summary) => (

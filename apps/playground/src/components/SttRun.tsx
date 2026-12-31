@@ -157,7 +157,7 @@ function EngineCard({ engine, progress, steps }: { engine: SttEngineInfo; progre
                         {latest.text ? `“${latest.text}”` : 'No words heard'}
                     </Text>
                     <Text style={styles.numbers}>
-                        {(latest.wordErrors * 100).toFixed(1)}% word errors, {latest.speed.toFixed(1)}x real time so far
+                        About {(latest.wordErrors * 100).toFixed(1)}% word errors, {latest.speed.toFixed(1)}x real time so far
                     </Text>
                 </View>
             ) : null}

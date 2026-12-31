@@ -16,8 +16,17 @@ export interface PreparedClip {
 const documents = FileSystem.documentDirectory ?? ''
 const clipFolder = `${documents}stt-benchmark/clips/`
 
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms))
+/** Ends early when the run is cancelled. */
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+        const end = () => {
+            clearTimeout(timer)
+            signal?.removeEventListener('abort', end)
+            resolve()
+        }
+        const timer = setTimeout(end, ms)
+        signal?.addEventListener('abort', end)
+    })
 }
 
 async function fetchRetrying(url: string, signal?: AbortSignal): Promise<Response> {
@@ -37,7 +46,7 @@ async function fetchRetrying(url: string, signal?: AbortSignal): Promise<Respons
                     : `The download failed: no answer from ${host}. Check the connection and try again.`,
             )
         }
-        await sleep(2000 * attempt)
+        await sleep(2000 * attempt, signal)
     }
 }
 
