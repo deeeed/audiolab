@@ -6,6 +6,7 @@ import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
 
+import { reduceProgress, startProgress, type RunProgress } from '../sttBenchmark/progress'
 import { runBenchmark, type EngineSummary, type RawReceipt } from '../sttBenchmark/runner'
 import { shareText } from '../sttBenchmark/share'
 import { enginesFor } from '../sttBenchmark/suite'
@@ -17,6 +18,7 @@ export interface RunSettings {
     clipCount: number
     live: boolean
     cooldownS: number
+    restFirst: boolean
     clipsUrl?: string
     /** Address of `stt.py serve`, which stores each receipt as it is finished. */
     collectUrl?: string
@@ -55,13 +57,17 @@ export function useSttBenchmark() {
     const engines = useMemo(() => enginesFor(Platform.OS), [])
     const abortRef = useRef<AbortController | null>(null)
     const [running, setRunning] = useState(false)
-    const [status, setStatus] = useState<string | null>(null)
+    const [progress, setProgress] = useState<RunProgress | null>(null)
+    const [stopping, setStopping] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [summaries, setSummaries] = useState<EngineSummary[]>([])
     const [finishedRuns, setFinishedRuns] = useState(0)
 
-    const cancel = useCallback(() => abortRef.current?.abort(), [])
-    useEffect(() => cancel, [cancel])
+    const cancel = useCallback(() => {
+        abortRef.current?.abort()
+        setStopping(true)
+    }, [])
+    useEffect(() => () => abortRef.current?.abort(), [])
 
     const run = useCallback(
         async (settings: RunSettings) => {
@@ -71,6 +77,8 @@ export function useSttBenchmark() {
             setRunning(true)
             setError(null)
             setSummaries([])
+            const chosen = engines.filter((engine) => settings.engineIds.includes(engine.id))
+            setProgress(startProgress(chosen.map((engine) => engine.id), settings.clipCount))
             const uploads: Promise<void>[] = []
             const collect = async (url: string, receipt: RawReceipt) => {
                 const response = await fetch(`${url.replace(/\/$/, '')}/receipts`, {
@@ -87,13 +95,14 @@ export function useSttBenchmark() {
                 // Browsers refuse this in low power mode, and some do not have it. The benchmark runs without it.
                 await activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined)
                 await runBenchmark({
-                    engines: engines.filter((engine) => settings.engineIds.includes(engine.id)),
+                    engines: chosen,
                     clipCount: settings.clipCount,
                     live: settings.live,
                     cooldownS: settings.cooldownS,
+                    restFirst: settings.restFirst,
                     clipsUrl: settings.clipsUrl,
                     signal: abort.signal,
-                    onStatus: setStatus,
+                    onProgress: (event) => setProgress((previous) => previous && reduceProgress(previous, event)),
                     onSummary: (summary) => {
                         setSummaries((previous) => [...previous, summary])
                         if (!summary.receipt) return
@@ -108,7 +117,8 @@ export function useSttBenchmark() {
                 await Promise.allSettled(uploads)
                 await deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined)
                 abortRef.current = null
-                setStatus(null)
+                setProgress(null)
+                setStopping(false)
                 setRunning(false)
                 setFinishedRuns((count) => count + 1)
             }
@@ -139,5 +149,5 @@ export function useSttBenchmark() {
         return Clipboard.setStringAsync(shareText(name, file.clips.length, results)).catch(() => false)
     }, [summaries])
 
-    return { cancel, copyResults, engines, error, exportReceipts, finishedRuns, run, running, status, summaries }
+    return { cancel, copyResults, engines, error, exportReceipts, finishedRuns, progress, run, running, stopping, summaries }
 }

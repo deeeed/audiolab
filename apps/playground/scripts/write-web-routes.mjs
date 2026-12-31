@@ -1,5 +1,6 @@
 // GitHub Pages answers /stt-benchmark with stt-benchmark.html. Without that file it serves the 404 page of the whole
-// site, which opens the playground home screen. So each screen gets a copy of the app's index.html.
+// site, which opens the playground home screen. So each screen gets a copy of the app's index.html. The copy in a folder
+// answers the same address with a slash at the end.
 import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
@@ -12,8 +13,9 @@ const routes = readdirSync(path.join(app, 'src/app'), { recursive: true })
     .filter((route) => route !== 'index')
 
 for (const route of routes) {
-    const page = path.join(dist, `${route}.html`)
-    mkdirSync(path.dirname(page), { recursive: true })
-    copyFileSync(path.join(dist, 'index.html'), page)
+    for (const page of [`${route}.html`, `${route}/index.html`]) {
+        mkdirSync(path.dirname(path.join(dist, page)), { recursive: true })
+        copyFileSync(path.join(dist, 'index.html'), path.join(dist, page))
+    }
 }
 console.log(`Wrote ${routes.length} route pages: ${routes.sort().join(', ')}`)

@@ -8,10 +8,10 @@ import {
 } from '@siteed/audio-studio'
 import type { TinyAsrModel, TinyAsrSession } from '@siteed/tinyasr.rn'
 import { Asset } from 'expo-asset'
-import { Platform } from 'react-native'
 
 import { loadTinyAsrModel, SAMPLE_RATE } from '../sttBenchmark/engines'
 import { downloadModel } from '../sttBenchmark/files'
+import { stepDetail } from '../sttBenchmark/progress'
 import { ENGINES, type SttEngineInfo } from '../sttBenchmark/suite'
 import { decodeMonoPcm16Wav } from '../utils/wav'
 import { readFileAsArrayBuffer } from '../utils/fileUtils'
@@ -91,8 +91,9 @@ export function useTinyAsrDemo() {
         try {
             const engine = tinyAsrEngine()
             setStatus('Downloading the model')
-            if (Platform.OS !== 'web') await downloadModel(engine, setStatus)
-            const loaded = await loadTinyAsrModel(engine)
+            const modelBytes = await downloadModel(engine, (done, total) => setStatus(`Downloading the model, ${stepDetail('download', { done, total })}`))
+            setStatus('Loading the model')
+            const loaded = await loadTinyAsrModel(engine, modelBytes)
             if (!mountedRef.current) {
                 await loaded.model.unload()
                 return

@@ -5,7 +5,7 @@ import { Platform } from 'react-native'
 import { initWhisper } from 'whisper.rn/index'
 
 import { toNativePath } from '../utils/fileUtils'
-import { fetchModelFile, localName, modelFolder, type PreparedClip } from './files'
+import { localName, modelFolder, takeModelFile, type ModelBytes, type PreparedClip } from './files'
 import type { SttEngineInfo } from './suite'
 
 export const SAMPLE_RATE = 16000
@@ -68,11 +68,11 @@ async function timed(run: () => Promise<string>): Promise<FileResult> {
     return { text: text.trim(), wall_ms: performance.now() - startedAt }
 }
 
-export async function loadTinyAsrModel(engine: SttEngineInfo): Promise<{ model: TinyAsrModel; loadMs: number }> {
+export async function loadTinyAsrModel(engine: SttEngineInfo, modelBytes: ModelBytes): Promise<{ model: TinyAsrModel; loadMs: number }> {
     const [recognizer, vad] = engine.model.files
     const config =
         Platform.OS === 'web'
-            ? { model: await fetchModelFile(recognizer), vad: await fetchModelFile(vad) }
+            ? { model: takeModelFile(modelBytes, recognizer), vad: takeModelFile(modelBytes, vad) }
             : {
                   model: modelFolder(engine) + localName(recognizer),
                   vad: modelFolder(engine) + localName(vad),
@@ -83,8 +83,8 @@ export async function loadTinyAsrModel(engine: SttEngineInfo): Promise<{ model: 
     return { model, loadMs: performance.now() - startedAt - model.unpackMs }
 }
 
-async function loadTinyAsr(engine: SttEngineInfo): Promise<LoadedEngine> {
-    const { model, loadMs } = await loadTinyAsrModel(engine)
+async function loadTinyAsr(engine: SttEngineInfo, modelBytes: ModelBytes): Promise<LoadedEngine> {
+    const { model, loadMs } = await loadTinyAsrModel(engine, modelBytes)
     return {
         loadMs,
         threads: model.threads,
@@ -114,13 +114,13 @@ async function loadTinyAsr(engine: SttEngineInfo): Promise<LoadedEngine> {
     }
 }
 
-async function loadMoonshine(engine: SttEngineInfo): Promise<LoadedEngine> {
+async function loadMoonshine(engine: SttEngineInfo, modelBytes: ModelBytes): Promise<LoadedEngine> {
     const isWeb = Platform.OS === 'web'
     const blobUrls: string[] = []
     if (isWeb) {
         // Loading from these runs the checked bytes, and keeps the download out of the load time.
         for (const file of engine.model.files) {
-            blobUrls.push(URL.createObjectURL(new Blob([await fetchModelFile(file)])))
+            blobUrls.push(URL.createObjectURL(new Blob([takeModelFile(modelBytes, file)])))
         }
     }
     const [webEncoderUrl, webDecoderUrl] = blobUrls
@@ -271,7 +271,7 @@ async function loadSherpa(engine: SttEngineInfo): Promise<LoadedEngine> {
 }
 
 /** Sherpa-ONNX models that take a whole clip at once. */
-async function loadSherpaOffline(engine: SttEngineInfo): Promise<LoadedEngine> {
+async function loadSherpaOffline(engine: SttEngineInfo, modelBytes: ModelBytes): Promise<LoadedEngine> {
     const isWeb = Platform.OS === 'web'
     const blobUrls: string[] = []
     const modelFiles: Record<string, string> = {}
@@ -280,7 +280,7 @@ async function loadSherpaOffline(engine: SttEngineInfo): Promise<LoadedEngine> {
         modelFiles[role] = file.name
         if (isWeb) {
             // Loading from these runs the checked bytes, and keeps the download out of the load time.
-            const url = URL.createObjectURL(new Blob([await fetchModelFile(file)]))
+            const url = URL.createObjectURL(new Blob([takeModelFile(modelBytes, file)]))
             blobUrls.push(url)
             modelFiles[role] = url.slice(url.lastIndexOf('/') + 1)
         }
@@ -318,16 +318,16 @@ async function loadSherpaOffline(engine: SttEngineInfo): Promise<LoadedEngine> {
     }
 }
 
-export function loadEngine(engine: SttEngineInfo): Promise<LoadedEngine> {
+export function loadEngine(engine: SttEngineInfo, modelBytes: ModelBytes): Promise<LoadedEngine> {
     switch (engine.family) {
         case 'TinyASR':
-            return loadTinyAsr(engine)
+            return loadTinyAsr(engine, modelBytes)
         case 'Moonshine':
-            return loadMoonshine(engine)
+            return loadMoonshine(engine, modelBytes)
         case 'Whisper':
             return loadWhisper(engine)
         case 'Sherpa-ONNX':
-            return engine.streaming ? loadSherpa(engine) : loadSherpaOffline(engine)
+            return engine.streaming ? loadSherpa(engine) : loadSherpaOffline(engine, modelBytes)
         default:
             throw new Error(`No runner for ${engine.family}`)
     }

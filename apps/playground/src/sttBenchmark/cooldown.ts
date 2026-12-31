@@ -8,12 +8,12 @@ export function stopIfAborted(signal: AbortSignal): void {
 /** Rests, then calls `onDone` before anything else can run. */
 export async function cooldown(
     seconds: number,
-    options: { signal: AbortSignal; onStatus: (message: string) => void },
+    options: { signal: AbortSignal; onTick: (left: number) => void },
     onDone: () => void,
 ): Promise<void> {
     for (let left = seconds; left > 0; left -= 1) {
         stopIfAborted(options.signal)
-        options.onStatus(`Cooling down, ${left} s left`)
+        options.onTick(left)
         await new Promise((resolve) => setTimeout(resolve, 1000))
     }
     stopIfAborted(options.signal)

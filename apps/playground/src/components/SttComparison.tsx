@@ -1,13 +1,13 @@
-import React, { useMemo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import React, { memo, useMemo } from 'react'
+
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 
 import type { AppTheme } from '@siteed/design-system'
 import { Text, useTheme } from '@siteed/design-system'
 
 // Written by benchmarks/stt/stt.py from the published receipts.
 import published from '../../../../benchmarks/stt/comparison.json'
-import type { EngineSummary } from '../sttBenchmark/runner'
-import { ENGINES, type SttEngineInfo } from '../sttBenchmark/suite'
+import { ENGINES } from '../sttBenchmark/suite'
 
 interface Row {
     engine_id: string
@@ -15,108 +15,116 @@ interface Row {
     tier: string
     package_version: string
     accelerator: string
-    runtime: string
     wer_percent: number
     file_rtfx: number | null
     live_rtfx: number | null
-    cold_load_ms: number | null
     file_peak_mib: number | null
     receipt_sha256: string
 }
 
-const PUBLISHED: Row[] = published.rows
-const TIERS = ['this', 'phone', 'desktop', 'browser']
+const ROWS: Row[] = published.rows
+const TIERS = ['phone', 'desktop', 'browser']
+const DEVICES = [...new Map(ROWS.map((row) => [row.device, row.tier]))]
+    .sort(([a, tierA], [b, tierB]) => TIERS.indexOf(tierA) - TIERS.indexOf(tierB) || a.localeCompare(b))
+    .map(([device]) => device)
+const NEAREST = { ios: 'iPhone', android: 'Pixel', web: 'Chrome' }[Platform.OS as string] ?? ''
+export const NEAREST_DEVICE = DEVICES.find((name) => name.startsWith(NEAREST)) ?? DEVICES[0]
 
 const getStyles = (theme: AppTheme) =>
     StyleSheet.create({
-        section: {
-            gap: theme.spacing.gap,
-            padding: theme.padding.s,
-            borderRadius: theme.roundness,
-            backgroundColor: theme.colors.surface,
-        },
-        title: { fontSize: 18, fontWeight: '700', color: theme.colors.onSurface },
+        panel: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: theme.colors.surface },
+        title: { fontSize: 20, fontWeight: '700', color: theme.colors.onSurface },
         body: { color: theme.colors.onSurfaceVariant },
-        engine: {
-            gap: 6,
-            padding: theme.padding.s,
-            borderRadius: theme.roundness,
-            backgroundColor: theme.colors.surfaceVariant,
+        chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+        chip: {
+            minHeight: 40,
+            justifyContent: 'center',
+            paddingHorizontal: 14,
+            borderWidth: 1,
+            borderRadius: 20,
+            borderColor: theme.colors.outline,
         },
-        name: { fontWeight: '700', color: theme.colors.onSurface },
+        chipOn: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
+        chipText: { color: theme.colors.onSurface },
+        // The theme's onPrimary is a purple that is hard to read on its blue.
+        chipTextOn: { color: '#ffffff', fontWeight: '600' },
+        line: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingVertical: 10,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: theme.colors.outlineVariant,
+        },
+        engine: { flex: 1 },
+        name: { fontWeight: '600', color: theme.colors.onSurface },
         small: { fontSize: 12, color: theme.colors.onSurfaceVariant },
+        cell: { width: 54, textAlign: 'right', color: theme.colors.onSurface, fontVariant: ['tabular-nums'] },
+        head: { width: 54, textAlign: 'right', fontSize: 12, color: theme.colors.onSurfaceVariant },
     })
 
-function thisDevice({ engineId, fileSpeed, liveSpeed, previewWer, receipt }: EngineSummary): Row[] {
-    if (!receipt || previewWer === null) return []
-    return [
-        {
-            engine_id: engineId,
-            device: `This device, ${receipt.file.clips.length} clips, preview`,
-            tier: 'this',
-            package_version: receipt.engine.package_version,
-            accelerator: receipt.engine.accelerator,
-            runtime: receipt.engine.runtime,
-            wer_percent: previewWer * 100,
-            file_rtfx: fileSpeed,
-            live_rtfx: liveSpeed,
-            cold_load_ms: receipt.cold_load_ms,
-            file_peak_mib: receipt.memory.file_peak_mib,
-            receipt_sha256: 'this-device',
-        },
-    ]
+function versionOf(row: Row, packageName: string): string {
+    const version = /^\d/.test(row.package_version) ? `${packageName} ${row.package_version}` : row.package_version
+    return version.replace('@siteed/', '') + (row.accelerator === 'cpu' ? '' : `, ${row.accelerator.toUpperCase()}`)
 }
 
-function figures(row: Row, engine: SttEngineInfo): string {
-    const live = engine.segmentation === 'whole-clip' ? 'live' : `live, ${engine.segmentation}`
-    return [
-        `${row.wer_percent.toFixed(1)}% word errors`,
-        row.file_rtfx === null ? 'speed withheld, computer was busy' : `${row.file_rtfx.toFixed(1)}x (file, ${engine.segmentation})`,
-        row.live_rtfx === null ? null : `${row.live_rtfx.toFixed(1)}x (${live})`,
-        row.cold_load_ms === null ? null : `loads in ${Math.round(row.cold_load_ms)} ms`,
-        row.file_peak_mib === null ? null : `${Math.round(row.file_peak_mib)} MiB at most`,
-    ]
-        .filter(Boolean)
-        .join(' · ')
+interface SttComparisonProps {
+    device: string
+    onDevice: (device: string) => void
 }
 
-/** Published results of other devices, with the runs of this one on top. */
-export function SttComparison({ summaries }: { summaries: EngineSummary[] }) {
+/** Published results, one device at a time. Drawn once, so it costs nothing during a run. */
+export const SttComparison = memo(function SttComparison({ device, onDevice }: SttComparisonProps) {
     const theme = useTheme()
     const styles = useMemo(() => getStyles(theme), [theme])
-    const rows = [...summaries.flatMap(thisDevice), ...PUBLISHED]
-    const engines = ENGINES.filter((engine) => rows.some((row) => row.engine_id === engine.id))
-    if (engines.length === 0) return null
+    const rows = ROWS.filter((row) => row.device === device).sort((a, b) => a.wer_percent - b.wer_percent)
+    const hasMemory = rows.some((row) => row.file_peak_mib !== null)
     return (
-        <View style={styles.section} testID="stt-comparison">
-            <Text style={styles.title}>Phone or computer</Text>
-            <Text style={styles.body}>
-                Published results on the same 200 clips, with the runs of this device on top. Speed is
-                audio time divided by compute time.
-            </Text>
-            {engines.map((engine) => (
-                <View key={engine.id} style={styles.engine} testID={`stt-compare-${engine.id}`}>
-                    <Text style={styles.name}>
-                        {engine.name}, {Math.round(engine.model.files.reduce((sum, file) => sum + file.bytes, 0) / 1e6)} MB
-                    </Text>
-                    {rows
-                        .filter((row) => row.engine_id === engine.id)
-                        .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.device.localeCompare(b.device))
-                        .map((row) => (
-                            <View key={`${row.device}-${row.receipt_sha256}`}>
-                                <Text style={styles.body}>{row.device}</Text>
-                                <Text style={styles.small}>{figures(row, engine)}</Text>
-                                <Text style={styles.small}>
-                                    {[...new Set([/^\d/.test(row.package_version) ? `${engine.package} ${row.package_version}` : row.package_version, row.runtime, row.accelerator.toUpperCase()])].join(', ')}
-                                </Text>
-                            </View>
-                        ))}
+        <View style={styles.panel} testID="stt-comparison">
+            <Text style={styles.title}>Published results</Text>
+            <Text style={styles.body}>200 clips in English, most accurate first. Speed is a multiple of real time.</Text>
+            <View style={styles.chips} accessibilityRole="radiogroup">
+                {DEVICES.map((name) => (
+                    <Pressable
+                        key={name}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: name === device }}
+                        onPress={() => onDevice(name)}
+                        style={[styles.chip, name === device && styles.chipOn]}
+                    >
+                        <Text style={[styles.chipText, name === device && styles.chipTextOn]}>{name}</Text>
+                    </Pressable>
+                ))}
+            </View>
+            <View>
+                <View style={styles.line}>
+                    <Text style={[styles.engine, styles.small]}>Engine</Text>
+                    <Text style={styles.head}>Errors</Text>
+                    <Text style={styles.head}>Speed</Text>
+                    <Text style={styles.head}>Live</Text>
+                    {hasMemory ? <Text style={styles.head}>MiB</Text> : null}
                 </View>
-            ))}
-            <Text style={styles.body}>
-                This benchmark tests English only. TinyASR has a separate file for each group of languages. The one here covers
-                English, Russian and Ukrainian, so its size says nothing about models that pack dozens of languages in one file.
+                {rows.map((row) => {
+                    const engine = ENGINES.find(({ id }) => id === row.engine_id)
+                    return (
+                        <View key={row.receipt_sha256} style={styles.line} testID={`stt-compare-${row.engine_id}`}>
+                            <View style={styles.engine}>
+                                <Text style={styles.name}>{engine?.name ?? row.engine_id}</Text>
+                                <Text style={styles.small}>{versionOf(row, engine?.package ?? '')}</Text>
+                            </View>
+                            <Text style={styles.cell}>{row.wer_percent.toFixed(1)}%</Text>
+                            <Text style={styles.cell}>{row.file_rtfx === null ? '–' : `${row.file_rtfx.toFixed(1)}x`}</Text>
+                            <Text style={styles.cell}>{row.live_rtfx === null ? '–' : `${row.live_rtfx.toFixed(1)}x`}</Text>
+                            {hasMemory ? (
+                                <Text style={styles.cell}>{row.file_peak_mib === null ? '–' : Math.round(row.file_peak_mib)}</Text>
+                            ) : null}
+                        </View>
+                    )
+                })}
+            </View>
+            <Text style={styles.small}>
+                TinyASR has a separate file for each group of languages. The one here covers English, Russian and Ukrainian.
             </Text>
         </View>
     )
-}
+})
