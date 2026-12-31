@@ -259,6 +259,9 @@ export const AudioFilesProvider = ({
                     (result): result is AudioRecording => result !== null
                 )
             }
+        } catch (error) {
+            logger.error(`Failed to list audio files`, error)
+            return []
         } finally {
             setReady(true)
         }
@@ -267,7 +270,7 @@ export const AudioFilesProvider = ({
 
     const refreshFiles = useCallback(async () => {
         try {
-            const loadedFiles = await listAudioFiles()
+            const loadedFiles = (await listAudioFiles()) ?? []
             setFiles(loadedFiles)
         } catch (error) {
             logger.error(`Failed to refresh files`, error)
@@ -334,72 +337,46 @@ export const AudioFilesProvider = ({
         [deleteAudioAndMetadata, refreshFiles]
     )
 
+    // Deletes only the listed recordings: the native document directory also holds downloaded models
     const clearFiles = useCallback(async (): Promise<ClearFilesResult> => {
-        let total = files.length
-        const failedBaseNames = new Set<string>()
+        const records = isWeb ? await listIndexedDBAudioFiles() : []
+        const removed = new Set<string>()
+        let failed = 0
 
-        if (isWeb) {
-            const records = await listIndexedDBAudioFiles()
-            total = records.length
-
-            // One at a time: a worker error rejects every delete that is still pending
-            for (const { fileName } of records) {
-                try {
-                    await deleteAudioFile({ fileName })
-                } catch (error) {
-                    logger.error(`Failed to delete file: ${fileName}`, error)
-                }
-            }
-        } else {
-            const directoryUri = FileSystem.documentDirectory
-            if (!directoryUri) {
-                throw new Error(`No directoryUri found`)
-            }
-
-            // The document directory also holds downloaded models, so only touch recordings
-            const fileList = await FileSystem.readDirectoryAsync(directoryUri)
-            const audioFiles = fileList.filter((file) => /\.(wav|mp3|opus|aac)$/.test(file))
-            const metadataFiles = fileList.filter((file) => file.endsWith('.json'))
-
-            await Promise.all(
-                audioFiles.map(async (file) => {
-                    try {
-                        await FileSystem.deleteAsync(`${directoryUri}${file}`, { idempotent: true })
-                    } catch (error) {
-                        failedBaseNames.add(file.replace(/\.[^.]+$/, ''))
-                        logger.error(`Failed to delete file: ${file}`, error)
-                    }
-                })
-            )
-            // Keep the metadata of audio that could not be deleted, so it stays listed
-            await Promise.all(
-                metadataFiles
-                    .filter((file) => !failedBaseNames.has(file.replace(/\.json$/, '')))
-                    .map(async (file) => {
-                        try {
-                            await FileSystem.deleteAsync(`${directoryUri}${file}`, { idempotent: true })
-                        } catch (error) {
-                            logger.error(`Failed to delete file: ${file}`, error)
+        // One at a time: a storage worker error rejects every delete that is still pending
+        for (const { filename, fileUri, compression } of files) {
+            try {
+                if (isWeb) {
+                    for (const record of records) {
+                        if (record.metadata.filename === filename) {
+                            await deleteAudioFile({ fileName: record.fileName })
                         }
-                    })
-            )
-        }
-
-        // Count from storage rather than trusting each delete call
-        const remaining = await listAudioFiles()
-        files.forEach(({ fileUri }) => {
-            if (fileUri?.startsWith('blob:')) {
-                URL.revokeObjectURL(fileUri)
+                    }
+                    URL.revokeObjectURL(fileUri)
+                } else {
+                    const basePath = fileUri.replace(/\.[^./]+$/, '')
+                    const paths = ['wav', 'mp3', 'opus', 'aac', 'm4a'].map((ext) => `${basePath}.${ext}`)
+                    if (compression?.compressedFileUri) {
+                        paths.push(compression.compressedFileUri)
+                    }
+                    // Metadata goes last, so a recording whose audio cannot be deleted stays listed
+                    paths.push(`${basePath}.json`)
+                    for (const path of paths) {
+                        const uri = path.startsWith('file://') ? path : `file://${path}`
+                        await FileSystem.deleteAsync(uri, { idempotent: true })
+                    }
+                }
+                removed.add(filename)
+            } catch (error) {
+                failed += 1
+                logger.error(`Failed to delete recording: ${filename}`, error)
             }
-        })
-        setFiles(remaining)
-
-        return {
-            removed: Math.max(0, total - remaining.length),
-            // Audio without metadata is not listed, so count its failures too
-            failed: Math.max(remaining.length, failedBaseNames.size),
         }
-    }, [listAudioFiles, files])
+
+        setFiles((prevFiles) => prevFiles.filter((file) => !removed.has(file.filename)))
+
+        return { removed: files.length - failed, failed }
+    }, [files])
 
     useEffect(() => {
         refreshFiles()
