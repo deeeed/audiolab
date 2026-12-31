@@ -238,6 +238,12 @@ static OrtStatus* ort_get(T* out, T value) {
 }
 
 static const char kLongText[] = "text that is too long for the small string buffer of std::string";
+static char* g_name = nullptr;  // each name is freed before the next is read
+static char* new_name() {
+    CHECK(g_name == nullptr);
+    g_live.insert("name");
+    return g_name = strdup(kLongText);
+}
 static bool g_not_a_tensor = false;
 static char g_tensor_info;
 static float g_output[] = {1.0f, 2.0f};
@@ -245,8 +251,7 @@ static float g_output[] = {1.0f, 2.0f};
 static OrtStatus* get_name(const OrtSession*, size_t, OrtAllocator*, char** out) {
     OrtStatus* status = ort_status();
     if (status == nullptr) {
-        *out = strdup(kLongText);
-        g_live.insert("name");
+        *out = new_name();
     }
     return status;
 }
@@ -271,7 +276,9 @@ static OrtApi make_api() {
         return ort_get<OrtAllocator*>(out, nullptr);
     };
     api.AllocatorFree = [](OrtAllocator*, void* name) -> OrtStatus* {
-        CHECK(g_live.erase("name") == 1);  // each name is freed before the next is read
+        CHECK(name != nullptr && name == g_name);
+        g_name = nullptr;
+        g_live.erase("name");
         std::free(name);
         return nullptr;
     };
@@ -428,8 +435,7 @@ static void test_env_creation() {
 static void test_out_of_memory_copies() {
     reset();
     OrtStatus* status = acquire<OrtStatus>("status");
-    char* name = strdup(kLongText);
-    g_live.insert("name");
+    char* name = new_name();
     const auto run_out = [](auto call) {
         bool thrown = false;
         g_fail_new = true;
