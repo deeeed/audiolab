@@ -54,6 +54,8 @@ dist/src/WaveformPreview/SilenceTrack.d.ts
 dist/src/WaveformPreview/SilenceTrack.d.ts.map
 dist/src/WaveformPreview/WaveformPreview.d.ts
 dist/src/WaveformPreview/WaveformPreview.d.ts.map
+dist/src/WaveformPreview/waveformPaths.d.ts
+dist/src/WaveformPreview/waveformPaths.d.ts.map
 dist/src/YAxis/YAxis.d.ts
 dist/src/YAxis/YAxis.d.ts.map
 dist/src/adapters/audio-studio.d.ts

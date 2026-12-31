@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-31
+
+### Added
+
+- `WaveformPreview` has a `variant` prop: `'bars'` (default, unchanged), `'wave'` (one curved line) and `'mirror-wave'` (a filled envelope mirrored around the center). New options: `sensitivity`, `minBarHeight`, `barRadius`, `smoothing`, `strokeWidth`, `fillOpacity` and `centerLineColor`.
+- `ChatRecordWidget` takes the same options. Its shape prop is `waveformVariant`, because `variant` already selects the widget layout.
+- `useWaveformLayout` takes `sensitivity` and `flattenSilence`.
+- Exports for custom rendering: `computeWaveformLayout`, `buildWavePath`, `buildMirrorWavePaths` and `buildWaveformRegions`, plus the types `WaveformVariant` and `WaveformDisplayOptions`.
+
 ## [1.1.3] - 2026-12-24
 
 ### Fixed
@@ -137,7 +146,8 @@ Validated through playground 2.4.0 on Android Pixel 6a and iOS simulator, and sh
 - Feature: Seamless integration with @siteed/expo-audio-studio
 - Feature: Support for iOS, Android, and web platforms
 
-[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.3...HEAD
+[unreleased]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.2.0...HEAD
+[1.2.0]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.3...@siteed/audio-ui@1.2.0
 [1.1.3]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.2...@siteed/audio-ui@1.1.3
 [1.1.2]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.1...@siteed/audio-ui@1.1.2
 [1.1.1]: https://github.com/deeeed/audiolab/compare/@siteed/audio-ui@1.1.0...@siteed/audio-ui@1.1.1
