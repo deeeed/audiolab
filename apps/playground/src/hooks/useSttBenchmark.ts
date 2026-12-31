@@ -6,17 +6,29 @@ import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
 
-import { reduceProgress, startProgress, type RunProgress } from '../sttBenchmark/progress'
-import { runBenchmark, type EngineSummary, type RawReceipt } from '../sttBenchmark/runner'
-import { shareText } from '../sttBenchmark/share'
+import { runLiveBenchmark, type Caption, type LiveSummary } from '../sttBenchmark/live'
+import { reduceProgress, startProgress, type ProgressEvent, type RunProgress } from '../sttBenchmark/progress'
+import { describeDevice, runBenchmark, type EngineSummary, type RawReceipt } from '../sttBenchmark/runner'
+import { shareLiveText, shareText } from '../sttBenchmark/share'
 import { enginesFor } from '../sttBenchmark/suite'
 
 const KEEP_AWAKE_TAG = 'stt-benchmark'
 
+export type RunMode = 'recordings' | 'live'
+
+function deviceName(device: RawReceipt['device']): string {
+    return device.tier === 'browser' ? device.os : `${device.name}, ${device.os} ${device.os_version}`
+}
+
 export interface RunSettings {
+    /** `recordings` measures how fast an engine can go. `live` plays the audio at the speed of speech. */
+    mode: RunMode
     engineIds: string[]
     clipCount: number
+    /** Recordings mode: also stream them, as fast as the engine can. */
     live: boolean
+    /** Live mode: play the recordings out loud. */
+    sound: boolean
     cooldownS: number
     restFirst: boolean
     clipsUrl?: string
@@ -61,6 +73,8 @@ export function useSttBenchmark() {
     const [stopping, setStopping] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [summaries, setSummaries] = useState<EngineSummary[]>([])
+    const [liveSummaries, setLiveSummaries] = useState<LiveSummary[]>([])
+    const [caption, setCaption] = useState<Caption | null>(null)
     const [finishedRuns, setFinishedRuns] = useState(0)
 
     const cancel = useCallback(() => {
@@ -77,6 +91,7 @@ export function useSttBenchmark() {
             setRunning(true)
             setError(null)
             setSummaries([])
+            setLiveSummaries([])
             const chosen = engines.filter((engine) => settings.engineIds.includes(engine.id))
             setProgress(startProgress(chosen.map((engine) => engine.id), settings.clipCount))
             const uploads: Promise<void>[] = []
@@ -94,15 +109,27 @@ export function useSttBenchmark() {
                 }
                 // Browsers refuse this in low power mode, and some do not have it. The benchmark runs without it.
                 await activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined)
-                await runBenchmark({
+                const shared = {
                     engines: chosen,
                     clipCount: settings.clipCount,
-                    live: settings.live,
                     cooldownS: settings.cooldownS,
-                    restFirst: settings.restFirst,
                     clipsUrl: settings.clipsUrl,
                     signal: abort.signal,
-                    onProgress: (event) => setProgress((previous) => previous && reduceProgress(previous, event)),
+                    onProgress: (event: ProgressEvent) => setProgress((previous) => previous && reduceProgress(previous, event)),
+                }
+                if (settings.mode === 'live') {
+                    await runLiveBenchmark({
+                        ...shared,
+                        sound: settings.sound,
+                        onCaption: setCaption,
+                        onSummary: (summary) => setLiveSummaries((previous) => [...previous, summary]),
+                    })
+                    return
+                }
+                await runBenchmark({
+                    ...shared,
+                    live: settings.live,
+                    restFirst: settings.restFirst,
                     onSummary: (summary) => {
                         setSummaries((previous) => [...previous, summary])
                         if (!summary.receipt) return
@@ -145,9 +172,15 @@ export function useSttBenchmark() {
         )
         if (results.length === 0) return false
         const { device, file } = results[0].receipt
-        const name = device.tier === 'browser' ? device.os : `${device.name}, ${device.os} ${device.os_version}`
-        return Clipboard.setStringAsync(shareText(name, file.clips.length, results)).catch(() => false)
+        return Clipboard.setStringAsync(shareText(deviceName(device), file.clips.length, results)).catch(() => false)
     }, [summaries])
 
-    return { cancel, copyResults, engines, error, exportReceipts, finishedRuns, progress, run, running, stopping, summaries }
+    const copyLiveResults = useCallback(async (): Promise<boolean> => {
+        const results = liveSummaries.flatMap(({ engineName, figures }) => (figures ? [{ engineName, figures }] : []))
+        if (results.length === 0) return false
+        const clipCount = Math.max(...liveSummaries.map(({ clips }) => clips.length))
+        return Clipboard.setStringAsync(shareLiveText(deviceName(describeDevice(null)), clipCount, results)).catch(() => false)
+    }, [liveSummaries])
+
+    return { cancel, caption, copyLiveResults, copyResults, liveSummaries, engines, error, exportReceipts, finishedRuns, progress, run, running, stopping, summaries }
 }

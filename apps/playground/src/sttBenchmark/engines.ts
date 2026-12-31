@@ -5,6 +5,7 @@ import { Platform } from 'react-native'
 import { initWhisper } from 'whisper.rn/index'
 
 import { toNativePath } from '../utils/fileUtils'
+import { stopIfAborted } from './cooldown'
 import { localName, modelFolder, takeModelFile, type ModelBytes, type PreparedClip } from './files'
 import type { SttEngineInfo } from './suite'
 
@@ -28,12 +29,20 @@ export interface LiveResult extends FileResult {
     first_text_ms: number | null
 }
 
+/** Gives the audio at the speed of speech, as a microphone would. Without it, a live test runs as fast as it can. */
+export interface LivePace {
+    signal: AbortSignal
+    onStart: () => void
+    /** After each piece of audio. `behindMs` is how long ago the end of that piece was spoken. */
+    onPiece: (text: string, heardMs: number, behindMs: number) => void
+}
+
 export interface LoadedEngine {
     /** Time to load, without downloading or unpacking files. */
     loadMs: number
     threads: number | null
     file(clip: PreparedClip): Promise<FileResult>
-    live?(clip: PreparedClip): Promise<LiveResult>
+    live?(clip: PreparedClip, pace?: LivePace): Promise<LiveResult>
     release(): Promise<void>
 }
 
@@ -42,17 +51,29 @@ class LiveClock {
     private firstTextMs: number | null = null
     private heardMs = 0
 
+    constructor(private readonly pace?: LivePace) {
+        pace?.onStart()
+    }
+
     async feed(samples: Float32Array, send: (chunk: Float32Array) => Promise<string>): Promise<void> {
         for (let start = 0; start < samples.length; start += LIVE_CHUNK) {
             const chunk = samples.slice(start, start + LIVE_CHUNK)
             this.heardMs += (chunk.length / SAMPLE_RATE) * 1000
-            this.saw(await send(chunk))
+            if (this.pace) {
+                const early = this.heardMs - (performance.now() - this.startedAt)
+                if (early > 0) await new Promise((resolve) => setTimeout(resolve, early))
+                stopIfAborted(this.pace.signal)
+            }
+            const text = await send(chunk)
+            this.saw(text)
+            this.pace?.onPiece(text, this.heardMs, performance.now() - this.startedAt - this.heardMs)
         }
     }
 
     saw(text: string): void {
         if (this.firstTextMs === null && text.trim()) {
-            this.firstTextMs = this.heardMs + performance.now() - this.startedAt
+            const elapsedMs = performance.now() - this.startedAt
+            this.firstTextMs = this.pace ? elapsedMs : this.heardMs + elapsedMs
         }
     }
 
@@ -96,8 +117,8 @@ async function loadTinyAsr(engine: SttEngineInfo, modelBytes: ModelBytes): Promi
                     : await model.transcribeSamples(samples, options)
                 return result.text
             }),
-        live: async ({ samples }) => {
-            const clock = new LiveClock()
+        live: async ({ samples }, pace) => {
+            const clock = new LiveClock(pace)
             const session = await model.createSession('en')
             try {
                 await clock.feed(samples, async (chunk) => {
@@ -163,7 +184,7 @@ async function loadMoonshine(engine: SttEngineInfo, modelBytes: ModelBytes): Pro
             })
         },
         live: engine.streaming
-            ? async ({ samples }) => {
+            ? async ({ samples }, pace) => {
                   await fresh()
                   const lines = new Map<string, string>()
                   let failure: string | undefined
@@ -174,7 +195,7 @@ async function loadMoonshine(engine: SttEngineInfo, modelBytes: ModelBytes): Pro
                   const text = () => [...lines.values()].filter(Boolean).join(' ')
                   try {
                       await transcriber.start()
-                      const clock = new LiveClock()
+                      const clock = new LiveClock(pace)
                       await clock.feed(samples, async (chunk) => {
                           await transcriber.addAudio(Array.from(chunk), SAMPLE_RATE)
                           return text()
@@ -258,9 +279,9 @@ async function loadSherpa(engine: SttEngineInfo): Promise<LoadedEngine> {
                 return finish()
             })
         },
-        live: async ({ samples }) => {
+        live: async ({ samples }, pace) => {
             await open()
-            const clock = new LiveClock()
+            const clock = new LiveClock(pace)
             await clock.feed(samples, send)
             return clock.result(await finish())
         },

@@ -122,7 +122,7 @@ function engineVersion(engine: SttEngineInfo): { package_version: string; runtim
     }
 }
 
-function describeDevice(soc: string | null): RawReceipt['device'] {
+export function describeDevice(soc: string | null): RawReceipt['device'] {
     const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     if (Platform.OS === 'web') {
         const { name, version, os } = describeBrowser(navigator.userAgent)
@@ -299,7 +299,10 @@ async function runEngine(
     }
 }
 
-async function prepareClips(clips: SttClip[], options: RunOptions): Promise<void> {
+export async function prepareClips(
+    clips: SttClip[],
+    options: Pick<RunOptions, 'clipsUrl' | 'signal' | 'onProgress'>,
+): Promise<void> {
     stopIfAborted(options.signal)
     let next = 0
     let done = 0
