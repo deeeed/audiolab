@@ -27,7 +27,7 @@ export interface SharedResult {
 
 export function shareText(device: string, clipCount: number, results: SharedResult[]): string {
     return [
-        `Speech-to-text benchmark, ${clipCount} clips`,
+        `Speech-to-text benchmark, ${clipCount} clips, preview scoring`,
         device,
         '',
         ...results.map(

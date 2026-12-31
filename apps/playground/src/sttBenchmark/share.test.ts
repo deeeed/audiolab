@@ -25,7 +25,7 @@ test('the shared text has the device, the clips, every engine and the link', () 
             { engineName: 'TinyASR', wordErrors: 0.0441, speed: 28.68 },
             { engineName: 'Parakeet TDT 110M', wordErrors: 0, speed: 11 },
         ]),
-        `Speech-to-text benchmark, 10 clips
+        `Speech-to-text benchmark, 10 clips, preview scoring
 Chrome 159 on Mac OS X
 
 TinyASR: 4.4% word errors, 28.7x real time
