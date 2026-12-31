@@ -84,7 +84,8 @@ export function useSttBenchmark() {
                 for (const url of [settings.clipsUrl, settings.collectUrl]) {
                     if (url && !isLocalUrl(url)) throw new Error('clipsUrl and collect must be local addresses')
                 }
-                await activateKeepAwakeAsync(KEEP_AWAKE_TAG)
+                // Browsers refuse this in low power mode, and some do not have it. The benchmark runs without it.
+                await activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined)
                 await runBenchmark({
                     engines: engines.filter((engine) => settings.engineIds.includes(engine.id)),
                     clipCount: settings.clipCount,
