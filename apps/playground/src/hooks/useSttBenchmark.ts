@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import * as Clipboard from 'expo-clipboard'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
 
 import { runBenchmark, type EngineSummary, type RawReceipt } from '../sttBenchmark/runner'
+import { shareText } from '../sttBenchmark/share'
 import { enginesFor } from '../sttBenchmark/suite'
 
 const KEEP_AWAKE_TAG = 'stt-benchmark'
@@ -123,5 +125,18 @@ export function useSttBenchmark() {
         }
     }, [summaries])
 
-    return { cancel, engines, error, exportReceipts, finishedRuns, run, running, status, summaries }
+    /** Resolves to false when the browser refuses. */
+    const copyResults = useCallback(async (): Promise<boolean> => {
+        const results = summaries.flatMap(({ engineName, fileSpeed, previewWer, receipt }) =>
+            receipt && fileSpeed !== null && previewWer !== null
+                ? [{ engineName, receipt, speed: fileSpeed, wordErrors: previewWer }]
+                : [],
+        )
+        if (results.length === 0) return false
+        const { device, file } = results[0].receipt
+        const name = device.tier === 'browser' ? device.os : `${device.name}, ${device.os} ${device.os_version}`
+        return Clipboard.setStringAsync(shareText(name, file.clips.length, results)).catch(() => false)
+    }, [summaries])
+
+    return { cancel, copyResults, engines, error, exportReceipts, finishedRuns, run, running, status, summaries }
 }

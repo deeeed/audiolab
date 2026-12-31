@@ -10,6 +10,7 @@ import whisperPackage from '../../node_modules/whisper.rn/package.json'
 import { cooldown, START_SIGNAL, stopIfAborted } from './cooldown'
 import { loadEngine, type FileResult, type LiveResult, type LoadedEngine } from './engines'
 import { downloadModel, prepareClip, type PreparedClip } from './files'
+import { describeBrowser } from './share'
 import { countWordErrors, MANIFEST, MANIFEST_SHA256, pickClips, type SttClip, type SttEngineInfo } from './suite'
 
 type ClipRow = { id: string; wav_sha256: string } & FileResult & Partial<LiveResult>
@@ -118,10 +119,8 @@ function engineVersion(engine: SttEngineInfo): { package_version: string; runtim
 function describeDevice(soc: string | null): RawReceipt['device'] {
     const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     if (Platform.OS === 'web') {
-        const chrome = /Chrome\/(\d+)/.exec(navigator.userAgent)
-        const browser = chrome ? `Chrome ${chrome[1]}` : 'Browser'
-        const os = /Mac OS X|Windows|Android|Linux|iPhone|iPad/.exec(navigator.userAgent)?.[0] ?? 'unknown'
-        return { tier: 'browser', slug: slug(browser), name: browser, model: null, soc: null, os: `${browser} on ${os}`, os_version: chrome?.[1] ?? 'unknown' }
+        const { name, version, os } = describeBrowser(navigator.userAgent)
+        return { tier: 'browser', slug: slug(name), name, model: null, soc: null, os: `${name} on ${os}`, os_version: version }
     }
     // Device.deviceName is the owner's name for the phone, so it stays out.
     const name = Device.modelName ?? 'Unknown phone'
