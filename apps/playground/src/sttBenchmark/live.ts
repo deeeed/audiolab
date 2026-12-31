@@ -58,7 +58,7 @@ async function runEngine(engine: SttEngineInfo, clips: SttClip[], restS: number,
         for (const clip of clips) {
             stopIfAborted(signal)
             const prepared = await prepareClip(clip, options.clipsUrl, signal)
-            const sound = options.sound ? await openSound(prepared, options.onSoundError) : null
+            const sound = options.sound ? await openSound(prepared, options.onSoundError).catch(options.onSoundError) : null
             const silence = () => sound?.close()
             signal.addEventListener('abort', silence)
             const durationMs = clip.duration_s * 1000

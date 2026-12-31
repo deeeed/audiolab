@@ -9,8 +9,9 @@ import {
 import type { TinyAsrModel, TinyAsrSession } from '@siteed/tinyasr.rn'
 import { Asset } from 'expo-asset'
 
-import { loadTinyAsrModel, SAMPLE_RATE } from '../sttBenchmark/engines'
+import { loadTinyAsrModel } from '../sttBenchmark/engines'
 import { downloadModel } from '../sttBenchmark/files'
+import { SAMPLE_RATE } from '../sttBenchmark/liveClock'
 import { stepDetail } from '../sttBenchmark/progress'
 import { ENGINES, type SttEngineInfo } from '../sttBenchmark/suite'
 import { decodeMonoPcm16Wav } from '../utils/wav'

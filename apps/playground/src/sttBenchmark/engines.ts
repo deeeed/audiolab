@@ -5,37 +5,16 @@ import { Platform } from 'react-native'
 import { initWhisper } from 'whisper.rn/index'
 
 import { toNativePath } from '../utils/fileUtils'
-import { stopIfAborted } from './cooldown'
 import { localName, modelFolder, takeModelFile, type ModelBytes, type PreparedClip } from './files'
+import { LiveClock, SAMPLE_RATE, type FileResult, type LivePace, type LiveResult } from './liveClock'
 import type { SttEngineInfo } from './suite'
 
-export const SAMPLE_RATE = 16000
 export const THREADS = 4
-const LIVE_CHUNK = SAMPLE_RATE / 10
 const MOONSHINE_ARCH: Record<string, MoonshineModelArch> = {
     'small-streaming-en': 'small-streaming',
     'medium-streaming-en': 'medium-streaming',
     tiny: 'tiny',
     base: 'base',
-}
-
-export interface FileResult {
-    text: string
-    wall_ms: number
-}
-
-export interface LiveResult extends FileResult {
-    /** Audio heard plus compute time until the first words. */
-    first_text_ms: number | null
-}
-
-/** Gives the audio at the speed of speech, as a microphone would. Without it, a live test runs as fast as it can. */
-export interface LivePace {
-    signal: AbortSignal
-    onStart: () => void
-    /** After each piece of audio. `backlogMs` is how long ago the end of that piece was spoken. An engine
-     *  can be done with the audio and still hold its words back, so this says nothing about when words appear. */
-    onPiece: (text: string, heardMs: number, backlogMs: number) => void
 }
 
 export interface LoadedEngine {
@@ -45,43 +24,6 @@ export interface LoadedEngine {
     file(clip: PreparedClip): Promise<FileResult>
     live?(clip: PreparedClip, pace?: LivePace): Promise<LiveResult>
     release(): Promise<void>
-}
-
-class LiveClock {
-    private readonly startedAt = performance.now()
-    private firstTextMs: number | null = null
-    private heardMs = 0
-
-    constructor(private readonly pace?: LivePace) {
-        pace?.onStart()
-    }
-
-    async feed(samples: Float32Array, send: (chunk: Float32Array) => Promise<string>): Promise<void> {
-        for (let start = 0; start < samples.length; start += LIVE_CHUNK) {
-            const chunk = samples.slice(start, start + LIVE_CHUNK)
-            this.heardMs += (chunk.length / SAMPLE_RATE) * 1000
-            if (this.pace) {
-                const early = this.heardMs - (performance.now() - this.startedAt)
-                if (early > 0) await new Promise((resolve) => setTimeout(resolve, early))
-                stopIfAborted(this.pace.signal)
-            }
-            const text = await send(chunk)
-            this.saw(text)
-            this.pace?.onPiece(text, this.heardMs, performance.now() - this.startedAt - this.heardMs)
-        }
-    }
-
-    saw(text: string): void {
-        if (this.firstTextMs === null && text.trim()) {
-            const elapsedMs = performance.now() - this.startedAt
-            this.firstTextMs = this.pace ? elapsedMs : this.heardMs + elapsedMs
-        }
-    }
-
-    result(text: string): LiveResult {
-        this.saw(text)
-        return { text: text.trim(), wall_ms: performance.now() - this.startedAt, first_text_ms: this.firstTextMs }
-    }
 }
 
 async function timed(run: () => Promise<string>): Promise<FileResult> {
@@ -189,14 +131,16 @@ async function loadMoonshine(engine: SttEngineInfo, modelBytes: ModelBytes): Pro
                   await fresh()
                   const lines = new Map<string, string>()
                   let failure: string | undefined
+                  let clock: LiveClock | undefined
+                  const text = () => [...lines.values()].filter(Boolean).join(' ')
                   const stop = transcriber.addListener((event) => {
                       if (event.error) failure = event.error
                       if (event.line) lines.set(event.line.lineId, event.line.text.trim())
+                      if (pace) clock?.saw(text())
                   })
-                  const text = () => [...lines.values()].filter(Boolean).join(' ')
                   try {
                       await transcriber.start()
-                      const clock = new LiveClock(pace)
+                      clock = new LiveClock(pace)
                       await clock.feed(samples, async (chunk) => {
                           await transcriber.addAudio(Array.from(chunk), SAMPLE_RATE)
                           return text()
@@ -206,7 +150,8 @@ async function loadMoonshine(engine: SttEngineInfo, modelBytes: ModelBytes): Pro
                       // The last events cross the bridge after stop() resolves. Waiting is not engine time.
                       await new Promise((resolve) => setTimeout(resolve, 250))
                       if (failure) throw new Error(failure)
-                      return { ...measured, text: text() }
+                      // Someone who watches does wait for those words, so a paced test counts them when they arrive.
+                      return pace ? clock.settled(text()) : { ...measured, text: text() }
                   } finally {
                       stop()
                   }

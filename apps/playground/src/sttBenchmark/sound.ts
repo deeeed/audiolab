@@ -1,9 +1,9 @@
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio'
 import { Platform } from 'react-native'
 
-import { SAMPLE_RATE } from './engines'
 import type { PreparedClip } from './files'
 import { encodeWav } from './flac'
+import { SAMPLE_RATE } from './liveClock'
 
 const LOAD_LIMIT_MS = 3000
 
@@ -41,7 +41,7 @@ export async function openSound({ path, samples }: PreparedClip, onError: () => 
     while (!player.isLoaded) {
         if (performance.now() - startedAt > LOAD_LIMIT_MS) {
             close()
-            throw new Error('The sound of the recording did not load. Turn the sound off and try again.')
+            throw new Error('The sound of the recording did not load.')
         }
         await new Promise((resolve) => setTimeout(resolve, 20))
     }

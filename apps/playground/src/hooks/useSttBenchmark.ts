@@ -107,6 +107,7 @@ export function useSttBenchmark() {
             }
             try {
                 if (chosen.length === 0) throw new Error('None of the chosen engines can run this test here')
+                if (!Number.isInteger(settings.clipCount) || settings.clipCount < 1) throw new Error('The number of clips must be a whole number')
                 for (const url of [settings.clipsUrl, settings.collectUrl]) {
                     if (url && !isLocalUrl(url)) throw new Error('clipsUrl and collect must be local addresses')
                 }
