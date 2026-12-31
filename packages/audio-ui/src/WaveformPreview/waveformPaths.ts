@@ -22,8 +22,8 @@ export interface WaveformPathOptions {
 export interface WavePathOptions extends WaveformPathOptions {
     /**
      * Side of the first point: even goes up, odd goes down. In a rolling window
-     * pass the id of the first point, so that a peak keeps its side when older
-     * points drop out.
+     * pass the id the first point has when counting back from the last one, so
+     * that a peak keeps its side when older points drop out.
      */
     phase?: number
 }
@@ -211,7 +211,8 @@ export function buildWaveformRegions({
     }
 
     const count = inactive.length
-    const playhead = Math.round(playedX)
+    // NaN, from a ratio over a duration that is still 0, counts as not played.
+    const playhead = playedX >= width ? width : Math.round(playedX) || 0
     let start = 0
     for (let index = 1; index <= count; index++) {
         const flag = inactive[index - 1]!

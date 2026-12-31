@@ -96,9 +96,14 @@ export interface WaveformPreviewProps extends WaveformDisplayOptions {
 const DEFAULT_BAR_COLOR = '#7C3AED'
 const DEFAULT_SILENT_BAR_COLOR = '#C4B5FD'
 
-function firstPointId(dataPoints: WaveformPoint[]): number {
-    const id = dataPoints[0]?.id
-    return typeof id === 'number' && Number.isInteger(id) ? id : 0
+/**
+ * Counted back from the last point, since live windows can start with padding
+ * whose ids do not follow the audio.
+ */
+function wavePhase(dataPoints: WaveformPoint[]): number {
+    const last = dataPoints.length - 1
+    const id = dataPoints[last]?.id
+    return typeof id === 'number' && Number.isInteger(id) ? id - last : 0
 }
 
 export function WaveformPreview({
@@ -159,7 +164,7 @@ export function WaveformPreview({
             : (playedBarColor ?? barColor)
     }
 
-    const phase = firstPointId(dataPoints)
+    const phase = wavePhase(dataPoints)
     const wavePaths = useMemo(() => {
         const options = {
             bars,

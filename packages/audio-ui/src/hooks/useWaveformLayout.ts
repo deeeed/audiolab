@@ -59,7 +59,8 @@ function scaleAmplitude(
 ): number {
     // Written this way round so that NaN counts as silence.
     if (!(peak > 0 && value > 0)) return 0
-    const ratio = Math.max(0, Math.min(1, value / peak))
+    // Can exceed 1: the caller clamps, after applying the sensitivity.
+    const ratio = value / peak
     switch (mode) {
         case 'linear':
             return ratio

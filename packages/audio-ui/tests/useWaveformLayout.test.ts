@@ -50,6 +50,16 @@ test('sensitivity multiplies the scaled amplitude and clamps at the height', () 
     assert.deepEqual(heights([{ amplitude: 5 }]), [HEIGHT])
 })
 
+test('applies sensitivity before clamping amplitudes above the range', () => {
+    const points = [{ amplitude: 0.2 }, { amplitude: 0.4 }]
+    const options = {
+        amplitudeRange: { min: 0, max: 0.2 },
+        amplitudeScale: 'linear' as const,
+        sensitivity: 0.5,
+    }
+    assert.deepEqual(heights(points, options), [HEIGHT / 2, HEIGHT])
+})
+
 test('ignores a sensitivity that is not finite and positive', () => {
     const expected = heights(SPEECH)
     for (const sensitivity of [0, -2, NaN, Infinity]) {

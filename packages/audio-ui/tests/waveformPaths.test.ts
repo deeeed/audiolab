@@ -128,3 +128,23 @@ test('is a single region when the whole waveform has one color', () => {
         { inactive: false, played: true, clip },
     ])
 })
+
+test('treats an unknown playback position as not played', () => {
+    const input = { inactive: [false], width: 100, height: 10 }
+    assert.deepEqual(
+        buildWaveformRegions({ ...input, playedX: NaN }),
+        buildWaveformRegions(input)
+    )
+})
+
+test('covers a fractional width at full playback', () => {
+    const regions = buildWaveformRegions({
+        inactive: [false],
+        width: 280.33,
+        height: 10,
+        playedX: 280.33,
+    })
+    assert.deepEqual(regions, [
+        { inactive: false, played: true, clip: 'M0 0H280.33V10H0Z' },
+    ])
+})
