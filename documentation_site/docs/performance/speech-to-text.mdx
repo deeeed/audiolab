@@ -9,7 +9,21 @@ import {Comparison, Leaderboards, Models, Receipts, VersionChart} from '@site/sr
 
 These results compare the speech recognition engines you can use with AudioLab. Every engine transcribes the same 200 English sentences from LibriSpeech test-clean, on the device itself.
 
-You can repeat it on your phone. Open **More → Speech-to-Text Benchmark** in the [playground app](../playground.md).
+To repeat it, open the [live web playground](https://deeeed.github.io/audiolab/playground/) or a [build from source](../playground.md#run-it-from-source), then choose **More**, then **Speech-to-Text Benchmark**. The web version runs TinyASR, Parakeet 110M and the first generation Moonshine models. The App Store and Google Play still have version 2.4.0, which doesn't include the benchmark.
+
+The code is in [deeeed/audiolab](https://github.com/deeeed/audiolab) on GitHub, and TinyASR for React Native is on npm as [`@siteed/tinyasr.rn`](https://www.npmjs.com/package/@siteed/tinyasr.rn).
+
+## Versions tested
+
+The 40 published receipts cover these AudioLab packages at the versions below. npm has newer releases, which these results don't cover.
+
+| Package | Measured | Latest on npm, not measured |
+| --- | --- | --- |
+| `@siteed/tinyasr.rn` | `0.1.0` | [`0.1.1`](https://www.npmjs.com/package/@siteed/tinyasr.rn/v/0.1.1) |
+| `@siteed/moonshine.rn` | `0.5.2` | [`0.5.3`](https://www.npmjs.com/package/@siteed/moonshine.rn/v/0.5.3) |
+| `@siteed/sherpa-onnx.rn` | `3.1.2` | [`3.1.3`](https://www.npmjs.com/package/@siteed/sherpa-onnx.rn/v/3.1.3) |
+
+On the Mac, Moonshine and Sherpa-ONNX ran the same engines outside the npm packages. The receipts also include Whisper and Parakeet MLX, which are not AudioLab packages. [Each receipt](#receipts) names what ran.
 
 ## Phone or computer
 

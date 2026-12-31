@@ -60,10 +60,10 @@ Receipts never change. Each carries a hash of its content, `publish` never overw
 - **Moonshine 0.1.6 needs a new transcriber for every clip.** One reused transcriber started 6 of 50 clips with a "Yeah" nobody said, and the check rejected the run.
 - **Speed is withheld on a busy computer**: a load above 0.35 per core at the start, or other programs using more than 0.15 of the cores during the run. In Chrome, that measurement starts when the cooldown ends.
 - **Parakeet MLX needs a Python with `parakeet-mlx`.** Pass it to `rerun.sh host` as `--parakeet-mlx-python`. Without it, name the other engines with `--engine`.
-- **Parakeet TDT loads as `zipformer2` on phones.** `sherpa-onnx.rn` 3.1.2 gives `nemo_transducer` a single CTC file there.
+- **Parakeet TDT loads as `zipformer2` on phones.** `sherpa-onnx.rn` 3.1.2 gives `nemo_transducer` a single CTC file there. `sherpa-onnx.rn` 3.1.3 loads it as `nemo_transducer`.
 - **Speeds in the app are measured from JavaScript**, so they include the bridge, as in a real app.
 - **Moonshine on web runs other models.** The package maps `small-streaming` to tiny and `medium-streaming` to base, so web receipts name those.
-- **The small Sherpa Zipformer (`en-20M-2023-02-17`) is not in the list.** Its ONNX export gets the first word wrong in most clips: 19.6% word errors against 3.94% published, with sherpa-onnx 1.13.8 and 2.0.4, in INT8 and FP32.
+- **The small Sherpa Zipformer (`en-20M-2023-02-17`) is not in the list.** With the published ONNX files, it gets the first word wrong in most clips: 19.6% word errors against 3.94% published, with sherpa-onnx 1.13.8 and 2.0.4, in INT8 and FP32.
 - **Moonshine base in Chrome, whole clip, has no published result.** In 3 of 5 runs it returned nothing for one of two short clips (`8555-292519-0002`, `672-122797-0049`), and the check rejects those.
 - **Moonshine has two modes.** By default it cuts audio at pauses, which costs accuracy on these clips. Its published figure is for whole clips, so only the whole-clip run is held against it. A receipt records the options that ran, and `score` refuses it when they differ from `engines.json`.
 - **The Moonshine build on PyPI lacks the fixes of `@siteed/moonshine.rn`.** Pass `--moonshine-library` to `rerun.sh host` with a `libmoonshine.dylib` built from the pinned source plus `packages/moonshine.rn/patches`.

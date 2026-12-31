@@ -31,6 +31,10 @@ Audio processing monorepo for React Native and Expo — recording, analysis, vis
   <p><a href="https://deeeed.github.io/audiolab">https://deeeed.github.io/audiolab</a></p>
 </div>
 
+## Speech-to-text on the device
+
+[`@siteed/tinyasr.rn`](packages/tinyasr.rn/) transcribes speech on iOS, Android and web. The [speech-to-text benchmark](https://deeeed.github.io/audiolab/docs/performance/speech-to-text/) compares it with Moonshine, Sherpa-ONNX and Whisper on an iPhone, a Pixel, a Mac and in Chrome. There is also a [speaker diarization benchmark](https://deeeed.github.io/audiolab/docs/performance/speaker-diarization/).
+
 ## Packages
 
 | Package | Description |
@@ -67,8 +71,6 @@ Full-featured demo app showcasing all packages — available on [App Store](http
 
 - [x] Dual audio stream (raw PCM + compressed)
 - [x] Call interruption handling
-- [x] On-device transcription via react-native-whisper
-- [x] Audio analysis in C++ (via react-native-essentia)
 - [x] Cross-platform device detection and selection
 - [x] Zero-latency recording (`prepareRecording` API)
 - [x] Sherpa-ONNX integration into audio-studio
