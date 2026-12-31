@@ -155,6 +155,18 @@ export const storeAudioFile = async ({
     }
 }
 
+/** Puts a deleted record back. Fails if the name was taken in the meantime, also by another tab. */
+export const restoreAudioFile = async (record: AudioFileRecord): Promise<void> => {
+    const db = await openDatabase({ dbName: 'AudioStorage', dbVersion: 1 })
+    const transaction = db.transaction('audioFiles', 'readwrite')
+    transaction.objectStore('audioFiles').add(record)
+
+    return new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onabort = () => reject(transaction.error)
+    })
+}
+
 /**
  * Retrieves an audio file and its metadata from IndexedDB.
  * @param {GetAudioFileParams} params - The file name.

@@ -22,8 +22,12 @@ export const useDeleteRecordings = () => {
             try {
                 const { removed, failed, restore } = await deleteFiles(recordings)
 
+                let restoring = false
                 const undo = async () => {
+                    if (restoring) return
+                    restoring = true
                     const result = await restore()
+                    restoring = false
                     if (result.failed > 0) {
                         show({
                             type: 'error',

@@ -15,9 +15,8 @@ import { getLogger } from '@siteed/react-native-logger'
 
 import {
     deleteAudioFile,
-    getAudioFile,
     listAudioFiles as listIndexedDBAudioFiles,
-    storeAudioFile,
+    restoreAudioFile,
 } from '../utils/indexedDB'
 import { emptyTrash, restoreRecording, trashRecording } from '../utils/recordingTrash'
 import { isWeb } from '../utils/utils'
@@ -163,7 +162,7 @@ export const AudioFilesProvider = ({
         []
     )
 
-    const listAudioFiles = useCallback(async () => {
+    const listAudioFiles = useCallback(async (removeOrphans: boolean) => {
         try {
             if (isWeb) {
                 const records = await listIndexedDBAudioFiles()
@@ -262,7 +261,7 @@ export const AudioFilesProvider = ({
                 )
 
                 // Clean up orphaned audio files
-                for (const file of fileList) {
+                for (const file of removeOrphans ? fileList : []) {
                     if (file.match(/\.(wav|mp3|opus|aac)$/)) {
                         const baseName = file.replace(/\.(wav|mp3|opus|aac)$/, '')
                         if (!processedFiles.has(baseName) && !file.includes('AV-Recording')) {
@@ -289,14 +288,16 @@ export const AudioFilesProvider = ({
     }, [deleteAudioAndMetadata])
 
 
-    const refreshFiles = useCallback(async () => {
+    const loadFiles = useCallback(async (removeOrphans: boolean) => {
         try {
-            const loadedFiles = (await listAudioFiles()) ?? []
+            const loadedFiles = (await listAudioFiles(removeOrphans)) ?? []
             setFiles(loadedFiles)
         } catch (error) {
             logger.error(`Failed to refresh files`, error)
         }
     }, [listAudioFiles])
+
+    const refreshFiles = useCallback(() => loadFiles(true), [loadFiles])
 
     const removeFile = useCallback(
         async (audioRecording: AudioRecording) => {
@@ -375,14 +376,13 @@ export const AudioFilesProvider = ({
                 // A recording that is already gone loses its row without being counted
                 if (isWeb) {
                     const record = stored.get(storageKeys.current.get(fileUri) ?? '')
-                    if (record) {
+                    // Another tab may have saved a new recording under the same name
+                    if (
+                        record?.metadata.createdAt === recording.createdAt &&
+                        record?.metadata.size === recording.size
+                    ) {
                         await deleteAudioFile({ fileName: record.fileName })
-                        undoSteps.push(async () => {
-                            if (await getAudioFile({ fileName: record.fileName })) {
-                                throw new Error(`${record.fileName} already exists`)
-                            }
-                            await storeAudioFile(record)
-                        })
+                        undoSteps.push(() => restoreAudioFile(record))
                     }
                     storageKeys.current.delete(fileUri)
                     URL.revokeObjectURL(fileUri)
@@ -408,8 +408,9 @@ export const AudioFilesProvider = ({
         let purgeTimer = setTimeout(purge, UNDO_WINDOW_MS)
 
         const restore = async (): Promise<RestoreFilesResult> => {
-            clearTimeout(purgeTimer)
             const steps = undoSteps
+            if (steps.length === 0) return { restored: 0, failed: 0 }
+            clearTimeout(purgeTimer)
             undoSteps = []
             const failedSteps: typeof steps = []
             for (const step of steps) {
@@ -420,7 +421,8 @@ export const AudioFilesProvider = ({
                     logger.error('Failed to restore a recording', error)
                 }
             }
-            await refreshFiles()
+            // Keep orphans: a recording in progress has no metadata yet
+            await loadFiles(false)
             if (failedSteps.length > 0) {
                 // Keep what is left for another try
                 undoSteps = failedSteps
@@ -435,7 +437,7 @@ export const AudioFilesProvider = ({
         }
 
         return { removed: undoSteps.length, failed, restore }
-    }, [refreshFiles])
+    }, [loadFiles])
 
     useEffect(() => {
         // Recordings deleted just before the app was closed

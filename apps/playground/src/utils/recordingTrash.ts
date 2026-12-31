@@ -66,14 +66,13 @@ export const trashRecording = async (
 export const restoreRecording = async (moved: TrashedFiles): Promise<void> => {
     const pending: TrashedFiles = []
     for (const file of moved) {
-        // Already back from an earlier attempt, or purged by the system
-        if (!(await FileSystem.getInfoAsync(file.to)).exists) continue
-        if ((await FileSystem.getInfoAsync(file.from)).exists) {
-            throw new Error(`${file.from} already exists`)
-        }
-        pending.push(file)
+        const trashed = (await FileSystem.getInfoAsync(file.to)).exists
+        const restored = (await FileSystem.getInfoAsync(file.from)).exists
+        if (trashed && restored) throw new Error(`${file.from} already exists`)
+        if (!trashed && !restored) throw new Error(`${file.to} was purged by the system`)
+        // Otherwise it is already back from an earlier attempt
+        if (trashed) pending.push(file)
     }
-    if (pending.length === 0) throw new Error('The deleted files are gone')
     await moveBack(pending)
 }
 
