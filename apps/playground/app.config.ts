@@ -121,7 +121,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             checkAutomatically: "ON_LOAD",
             useEmbeddedUpdate: true
         },
-        runtimeVersion: '2.4.0',
+        runtimeVersion: '2.5.0',
         owner: 'deeeed',
         plugins: [
             [
