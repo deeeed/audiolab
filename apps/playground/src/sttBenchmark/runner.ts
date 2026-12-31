@@ -9,7 +9,7 @@ import whisperVersion from '../../node_modules/whisper.rn/src/version.json'
 import whisperPackage from '../../node_modules/whisper.rn/package.json'
 import { cooldown, START_SIGNAL, stopIfAborted } from './cooldown'
 import { loadEngine, type FileResult, type LiveResult, type LoadedEngine } from './engines'
-import { downloadModel, dropModelFiles, prepareClip, type PreparedClip } from './files'
+import { downloadModel, prepareClip, type PreparedClip } from './files'
 import type { ProgressEvent, StepId } from './progress'
 import { describeBrowser } from './share'
 import { countWordErrors, MANIFEST, MANIFEST_SHA256, pickClips, type SttClip, type SttEngineInfo } from './suite'
@@ -232,7 +232,7 @@ async function runEngine(
 ): Promise<RawReceipt> {
     const report = (step: StepId, done: number, total: number) =>
         options.onProgress({ type: 'step', engineId: engine.id, step, done, total })
-    await downloadModel(engine, (done, total) => report('download', done, total), options.signal)
+    const modelBytes = await downloadModel(engine, (done, total) => report('download', done, total), options.signal)
     stopIfAborted(options.signal)
     await cooldown(
         restS,
@@ -246,7 +246,7 @@ async function runEngine(
     try {
         report('load', 0, 1)
         const file = await withPeak(async () => {
-            loaded = await loadEngine(engine)
+            loaded = await loadEngine(engine, modelBytes)
             return { engine: loaded, rows: await runClips(engine.id, 'file', clips, options, loaded.file) }
         })
         const { live: transcribeLive, loadMs, threads } = file.value.engine
@@ -300,6 +300,7 @@ async function runEngine(
 }
 
 async function prepareClips(clips: SttClip[], options: RunOptions): Promise<void> {
+    stopIfAborted(options.signal)
     let next = 0
     let done = 0
     // One failed clip stops the others, and nothing is left running that could report into the next run.
@@ -355,9 +356,6 @@ export async function runBenchmark(options: RunOptions): Promise<void> {
             const message = error instanceof Error ? error.message : String(error)
             options.onSummary({ ...base, receipt: null, previewWer: null, fileSpeed: null, liveSpeed: null, error: message })
             options.onProgress({ type: 'finished', engineId: engine.id, failed: true })
-        } finally {
-            // Also when a cancelled or failed download never got to the engine.
-            dropModelFiles()
         }
     }
 }

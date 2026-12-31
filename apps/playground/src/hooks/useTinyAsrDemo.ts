@@ -91,9 +91,9 @@ export function useTinyAsrDemo() {
         try {
             const engine = tinyAsrEngine()
             setStatus('Downloading the model')
-            await downloadModel(engine, (done, total) => setStatus(`Downloading the model, ${stepDetail('download', { done, total })}`))
+            const modelBytes = await downloadModel(engine, (done, total) => setStatus(`Downloading the model, ${stepDetail('download', { done, total })}`))
             setStatus('Loading the model')
-            const loaded = await loadTinyAsrModel(engine)
+            const loaded = await loadTinyAsrModel(engine, modelBytes)
             if (!mountedRef.current) {
                 await loaded.model.unload()
                 return

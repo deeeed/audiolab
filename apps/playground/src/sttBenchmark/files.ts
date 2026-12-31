@@ -18,6 +18,7 @@ const clipFolder = `${documents}stt-benchmark/clips/`
 
 /** Ends early when the run is cancelled. */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.resolve()
     return new Promise((resolve) => {
         const end = () => {
             clearTimeout(timer)
@@ -71,7 +72,9 @@ function toSamples(wav: Uint8Array): Float32Array {
 // Browsers have no documents folder. Memory serves one visit, and the browser's cache the next ones.
 const WEB_CACHE = 'stt-benchmark-v1'
 const webClips = new Map<string, Uint8Array>()
-const webModels = new Map<string, Uint8Array<ArrayBuffer>>()
+
+/** Web: the bytes of a model by checksum. Empty on phones, which read the files from disk. */
+export type ModelBytes = Map<string, Uint8Array<ArrayBuffer>>
 
 /** Private windows and full disks refuse the cache. Then the file is downloaded again next time. */
 async function readWebCache(url: string): Promise<Uint8Array<ArrayBuffer> | null> {
@@ -141,18 +144,20 @@ export function localName(file: SttModelFile): string {
 type OnBytes = (done: number, total: number) => void
 
 /** Gets the model files that are missing. `onBytes` counts all files together, also the ones already here. */
-export async function downloadModel(engine: SttEngineInfo, onBytes: OnBytes, signal?: AbortSignal): Promise<void> {
+export async function downloadModel(engine: SttEngineInfo, onBytes: OnBytes, signal?: AbortSignal): Promise<ModelBytes> {
+    const bytes: ModelBytes = new Map()
     const total = downloadBytes(engine)
     let before = 0
     onBytes(0, total)
     for (const file of engine.model.files) {
         const size = file.packed_bytes ?? file.bytes
-        const onFileBytes = (bytes: number) => onBytes(before + Math.min(bytes, size), total)
-        if (Platform.OS === 'web') webModels.set(file.sha256, await fetchModelFile(file, onFileBytes, signal))
+        const onFileBytes = (done: number) => onBytes(before + Math.min(done, size), total)
+        if (Platform.OS === 'web') bytes.set(file.sha256, await fetchModelFile(file, onFileBytes, signal))
         else await downloadNativeFile(engine, file, onFileBytes, signal)
         before += size
         onBytes(before, total)
     }
+    return bytes
 }
 
 async function downloadNativeFile(
@@ -222,15 +227,10 @@ async function fetchModelFile(
     return bytes
 }
 
-/** Web: hands over the bytes that downloadModel got, so they are not kept twice. */
-export function takeModelFile(file: SttModelFile): Uint8Array<ArrayBuffer> {
-    const bytes = webModels.get(file.sha256)
+/** Web: hands over the bytes of one file, so they are not kept twice. */
+export function takeModelFile(model: ModelBytes, file: SttModelFile): Uint8Array<ArrayBuffer> {
+    const bytes = model.get(file.sha256)
     if (!bytes) throw new Error(`${file.name} is not downloaded`)
-    webModels.delete(file.sha256)
+    model.delete(file.sha256)
     return bytes
-}
-
-/** Web: frees what a cancelled or failed run did not take. */
-export function dropModelFiles(): void {
-    webModels.clear()
 }
