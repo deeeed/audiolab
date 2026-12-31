@@ -1,14 +1,16 @@
 // playground/src/app/(tabs)/files.tsx
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { useFocusEffect, useRouter } from 'expo-router'
 import { FlatList, StyleSheet, View } from 'react-native'
+import { Portal, Text } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type {
     AppTheme } from '@siteed/design-system'
 import {
     Button,
+    ConfirmDialog,
     RefreshControl,
     Result,
     ScreenWrapper,
@@ -37,23 +39,26 @@ const getStyles = ({ theme, insets }: { theme: AppTheme, insets?: { bottom: numb
             paddingBottom: (insets?.bottom ?? 0) + 16,
             paddingTop: 0,
         },
-        recordingContainer: {
-            gap: 10,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            borderRadius: 8,
-            backgroundColor: theme.colors.surfaceVariant,
-        },
         headerContainer: {
             flexDirection: 'row',
             justifyContent: 'space-between',
             alignItems: 'center',
-            padding: 10,
-            marginBottom: 8,
+            gap: 8,
+            paddingHorizontal: theme.margin.s,
+            paddingTop: 10,
+        },
+        summary: {
+            flexShrink: 1,
+            color: theme.colors.onSurfaceVariant,
         },
         listContainer: {
             flex: 1,
             backgroundColor: theme.colors.background,
+        },
+        // The dialog centers itself, so its default side margin would push it off narrow screens
+        dialog: {
+            width: '90%',
+            marginHorizontal: 0,
         },
         clearButton: {
             backgroundColor: theme.dark ? '#CF6679' : 'red',
@@ -65,8 +70,13 @@ const getStyles = ({ theme, insets }: { theme: AppTheme, insets?: { bottom: numb
     })
 }
 
+const countRecordings = (count: number) =>
+    `${count} recording${count === 1 ? '' : 's'}`
+
 const FilesScreen = () => {
     const { show } = useToast()
+    const [confirmVisible, setConfirmVisible] = useState(false)
+    const [clearing, setClearing] = useState(false)
     const router = useRouter()
     const theme = useTheme()
     const { bottom, top } = useSafeAreaInsets()
@@ -111,11 +121,33 @@ const FilesScreen = () => {
                     `Failed to delete recording: ${recording.filename}`,
                     error
                 )
-                show({ type: 'error', message: 'Failed to load audio data' })
+                show({ type: 'error', message: 'Failed to delete recording' })
             }
         },
         [removeFile, show]
     )
+
+    const handleClear = useCallback(async () => {
+        setConfirmVisible(false)
+        setClearing(true)
+        try {
+            const { removed, failed } = await clearFiles()
+            if (failed > 0) {
+                show({
+                    type: 'error',
+                    message: `Removed ${countRecordings(removed)}`,
+                    subMessage: `${failed} could not be removed. Try again.`,
+                })
+            } else {
+                show({ type: 'success', message: `Removed ${countRecordings(removed)}` })
+            }
+        } catch (error) {
+            logger.error('Failed to clear recordings', error)
+            show({ type: 'error', message: 'Could not clear recordings. Try again.' })
+        } finally {
+            setClearing(false)
+        }
+    }, [clearFiles, show])
 
     if (!ready) {
         return (
@@ -158,13 +190,18 @@ const FilesScreen = () => {
                 }
                 ListHeaderComponent={
                     <View style={styles.headerContainer}>
+                        <Text variant="bodyMedium" style={styles.summary} testID="files-summary">
+                            {countRecordings(files.length)} · {formatBytes(totalAudioStorageSize)}
+                        </Text>
                         <Button
                             testID="clear-directory-button"
-                            onPress={clearFiles}
+                            onPress={() => setConfirmVisible(true)}
+                            disabled={clearing}
+                            loading={clearing}
                             style={styles.clearButton}
                             textColor={styles.clearButtonText.color}
                         >
-                            Clear Directory ({formatBytes(totalAudioStorageSize)})
+                            Clear Directory
                         </Button>
                     </View>
                 }
@@ -176,9 +213,27 @@ const FilesScreen = () => {
                             router.navigate(`(recordings)/${item.filename}`)
                         }}
                         actionText="Visualize"
+                        compact
+                        testID="recording-row"
                     />
                 )}
             />
+            <Portal>
+                <ConfirmDialog
+                    testID="clear-directory-dialog"
+                    visible={confirmVisible}
+                    title="Clear all recordings?"
+                    notice={`This permanently deletes ${countRecordings(files.length)} (${formatBytes(totalAudioStorageSize)}) from this device.`}
+                    confirmButton={{
+                        label: 'Delete all',
+                        onPress: handleClear,
+                        style: styles.clearButton,
+                        labelStyle: styles.clearButtonText,
+                    }}
+                    onDismiss={() => setConfirmVisible(false)}
+                    dialogStyle={styles.dialog}
+                />
+            </Portal>
         </View>
     )
 }

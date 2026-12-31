@@ -18,13 +18,18 @@ import {
 } from '../utils/indexedDB'
 import { isWeb } from '../utils/utils'
 
+export interface ClearFilesResult {
+    removed: number
+    failed: number
+}
+
 interface AudioFilesContextValue {
     ready: boolean
     files: AudioRecording[]
     totalAudioStorageSize: number
     refreshFiles: () => Promise<void>
     removeFile: (audioRecording: AudioRecording) => Promise<void>
-    clearFiles: () => Promise<void>
+    clearFiles: () => Promise<ClearFilesResult>
 }
 
 const AudioFilesContext = createContext<AudioFilesContextValue>({
@@ -33,7 +38,7 @@ const AudioFilesContext = createContext<AudioFilesContextValue>({
     totalAudioStorageSize: 0,
     refreshFiles: async () => {},
     removeFile: async () => {},
-    clearFiles: async () => {},
+    clearFiles: async () => ({ removed: 0, failed: 0 }),
 })
 
 const logger = getLogger('AudioFilesProvider')
@@ -254,9 +259,6 @@ export const AudioFilesProvider = ({
                     (result): result is AudioRecording => result !== null
                 )
             }
-        } catch (error) {
-            logger.error(`Failed to list audio files`, error)
-            return []
         } finally {
             setReady(true)
         }
@@ -265,7 +267,7 @@ export const AudioFilesProvider = ({
 
     const refreshFiles = useCallback(async () => {
         try {
-            const loadedFiles = (await listAudioFiles()) ?? []
+            const loadedFiles = await listAudioFiles()
             setFiles(loadedFiles)
         } catch (error) {
             logger.error(`Failed to refresh files`, error)
@@ -332,74 +334,72 @@ export const AudioFilesProvider = ({
         [deleteAudioAndMetadata, refreshFiles]
     )
 
-    const clearFiles = useCallback(async () => {
-        try {
-            if (isWeb) {
-                // First revoke all blob URLs to prevent memory leaks
-                files.forEach((file) => {
-                    if (file.fileUri?.startsWith('blob:')) {
-                        try {
-                            URL.revokeObjectURL(file.fileUri)
-                            logger.debug(`Revoked blob URL for ${file.filename}`)
-                        } catch (error) {
-                            logger.warn(`Failed to revoke blob URL for ${file.filename}`, error)
-                        }
+    const clearFiles = useCallback(async (): Promise<ClearFilesResult> => {
+        let total = files.length
+        const failedBaseNames = new Set<string>()
+
+        if (isWeb) {
+            const records = await listIndexedDBAudioFiles()
+            total = records.length
+
+            // One at a time: a worker error rejects every delete that is still pending
+            for (const { fileName } of records) {
+                try {
+                    await deleteAudioFile({ fileName })
+                } catch (error) {
+                    logger.error(`Failed to delete file: ${fileName}`, error)
+                }
+            }
+        } else {
+            const directoryUri = FileSystem.documentDirectory
+            if (!directoryUri) {
+                throw new Error(`No directoryUri found`)
+            }
+
+            // The document directory also holds downloaded models, so only touch recordings
+            const fileList = await FileSystem.readDirectoryAsync(directoryUri)
+            const audioFiles = fileList.filter((file) => /\.(wav|mp3|opus|aac)$/.test(file))
+            const metadataFiles = fileList.filter((file) => file.endsWith('.json'))
+
+            await Promise.all(
+                audioFiles.map(async (file) => {
+                    try {
+                        await FileSystem.deleteAsync(`${directoryUri}${file}`, { idempotent: true })
+                    } catch (error) {
+                        failedBaseNames.add(file.replace(/\.[^.]+$/, ''))
+                        logger.error(`Failed to delete file: ${file}`, error)
                     }
                 })
-                
-                // Then delete all files from IndexedDB
-                await listIndexedDBAudioFiles().then((records) => {
-                    return Promise.all(
-                        records.map(async (record) => {
-                            try {
-                                // Use the actual fileName from the record which has the correct extension
-                                await deleteAudioFile({
-                                    fileName: record.fileName,
-                                })
-                                logger.debug(`Deleted file with key: ${record.fileName}`)
-                            } catch (error) {
-                                logger.error(
-                                    `Failed to delete file: ${record.fileName}`,
-                                    error
-                                )
-                            }
-                        })
-                    )
-                })
-                
-                // Finally update the UI
-                setFiles([])
-            } else {
-                const directoryUri = FileSystem.documentDirectory
-                if (!directoryUri) {
-                    throw new Error(`No directoryUri found`)
-                }
-
-                const fileList =
-                    await FileSystem.readDirectoryAsync(directoryUri)
-                logger.debug(`Found files in directory`, fileList)
-                // delete all files
-                await Promise.all(
-                    fileList.map(async (file) => {
+            )
+            // Keep the metadata of audio that could not be deleted, so it stays listed
+            await Promise.all(
+                metadataFiles
+                    .filter((file) => !failedBaseNames.has(file.replace(/\.json$/, '')))
+                    .map(async (file) => {
                         try {
-                            logger.debug(`Deleting file: ${file}`)
-                            await FileSystem.deleteAsync(
-                                `${directoryUri}${file}`
-                            )
+                            await FileSystem.deleteAsync(`${directoryUri}${file}`, { idempotent: true })
                         } catch (error) {
-                            logger.error(
-                                `Failed to delete file: ${file}`,
-                                error
-                            )
+                            logger.error(`Failed to delete file: ${file}`, error)
                         }
                     })
-                )
-                await refreshFiles()
-            }
-        } catch (error) {
-            logger.error(`Failed to clear files`, error)
+            )
         }
-    }, [refreshFiles, files])
+
+        // Count from storage rather than trusting each delete call
+        const remaining = await listAudioFiles()
+        files.forEach(({ fileUri }) => {
+            if (fileUri?.startsWith('blob:')) {
+                URL.revokeObjectURL(fileUri)
+            }
+        })
+        setFiles(remaining)
+
+        return {
+            removed: Math.max(0, total - remaining.length),
+            // Audio without metadata is not listed, so count its failures too
+            failed: Math.max(remaining.length, failedBaseNames.size),
+        }
+    }, [listAudioFiles, files])
 
     useEffect(() => {
         refreshFiles()

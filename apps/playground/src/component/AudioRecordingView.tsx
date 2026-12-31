@@ -5,7 +5,7 @@ import { useFont } from '@shopify/react-native-skia'
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
-import { ActivityIndicator, Text } from 'react-native-paper'
+import { ActivityIndicator, IconButton, Text } from 'react-native-paper'
 
 import type {
     AppTheme } from '@siteed/design-system'
@@ -26,7 +26,7 @@ import { AudioVisualizer, MelSpectrogramVisualizer, useLiveMelSpectrogram } from
 
 import { baseLogger } from '../config'
 import { useAudio } from '../hooks/useAudio'
-import { isWeb } from '../utils/utils'
+import { formatBytes, formatDuration, isWeb } from '../utils/utils'
 import { SegmentAnalyzer } from './features/SegmentAnalyzer'
 import { FeatureSelection } from './FeatureSelection'
 import { RecordingStats } from './RecordingStats'
@@ -156,6 +156,38 @@ const getStyles = ({
         segmentDurationContainer: {
             marginBottom: 12,
         },
+        compactContainer: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingVertical: 6,
+            paddingHorizontal: 8,
+            backgroundColor: theme.colors.surface,
+            borderRadius: 8,
+            marginHorizontal: theme.margin.s,
+        },
+        compactInfo: {
+            flex: 1,
+            minWidth: 0,
+        },
+        compactTitle: {
+            fontWeight: '600',
+            color: theme.colors.onSurface,
+        },
+        compactMeta: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            columnGap: 12,
+        },
+        compactMetaText: {
+            color: theme.colors.onSurfaceVariant,
+        },
+        compactActions: {
+            flexDirection: 'row',
+        },
+        compactButton: {
+            margin: 0,
+        },
     })
 }
 
@@ -169,6 +201,8 @@ export interface AudioRecordingViewProps {
     resetTrigger?: unknown
     onActionPress?: () => void
     onDelete?: () => Promise<void>
+    /** One-line row for lists: no expandable stats, analysis or transcript. */
+    compact?: boolean
     testID?: string
 }
 export const AudioRecordingView = ({
@@ -180,6 +214,7 @@ export const AudioRecordingView = ({
     showTranscript,
     onActionPress,
     onDelete,
+    compact,
     testID,
 }: AudioRecordingViewProps) => {
     const { show } = useToast()
@@ -397,6 +432,73 @@ export const AudioRecordingView = ({
         }
     }
 
+    const handleExport = () => {
+        const isCompressed = activeFormat === 'compressed'
+        const fileUri = isCompressed ? recording.compression?.compressedFileUri : recording.fileUri
+        return isWeb ? handleSaveToDisk(fileUri, isCompressed) : handleShare(fileUri)
+    }
+
+    if (compact) {
+        const { compression } = recording
+        return (
+            <View style={styles.compactContainer} testID={testID}>
+                <IconButton
+                    mode="contained"
+                    icon={isPlaying ? 'pause' : 'play'}
+                    size={22}
+                    onPress={handlePlayPause}
+                    style={styles.compactButton}
+                    accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+                />
+                <View style={styles.compactInfo}>
+                    <Text variant="bodyMedium" numberOfLines={1} style={styles.compactTitle}>
+                        {recording.filename}
+                    </Text>
+                    <View style={styles.compactMeta}>
+                        <Text variant="bodySmall" numberOfLines={1} style={styles.compactMetaText}>
+                            {new Date(recording.createdAt ?? Date.now()).toLocaleString()}
+                        </Text>
+                        <Text variant="bodySmall" numberOfLines={1} style={styles.compactMetaText}>
+                            {[
+                                formatDuration(recording.durationMs),
+                                formatBytes(compression?.size ?? recording.size, 1),
+                                (compression?.format ?? 'wav').toUpperCase(),
+                            ].join(' · ')}
+                        </Text>
+                    </View>
+                </View>
+                <View style={styles.compactActions}>
+                    {onActionPress && (
+                        <IconButton
+                            icon="waveform"
+                            size={22}
+                            onPress={onActionPress}
+                            style={styles.compactButton}
+                            accessibilityLabel={actionText ?? 'Visualize'}
+                        />
+                    )}
+                    <IconButton
+                        icon={isWeb ? 'download' : 'share'}
+                        size={22}
+                        onPress={handleExport}
+                        style={styles.compactButton}
+                        accessibilityLabel={isWeb ? 'Save' : 'Share'}
+                    />
+                    {onDelete && (
+                        <IconButton
+                            icon="delete"
+                            size={22}
+                            iconColor={theme.colors.error}
+                            onPress={onDelete}
+                            style={styles.compactButton}
+                            accessibilityLabel="Delete"
+                        />
+                    )}
+                </View>
+            </View>
+        )
+    }
+
     return (
         <View style={styles.container} testID={testID}>
             <View style={styles.header}>
@@ -463,7 +565,7 @@ export const AudioRecordingView = ({
                     {!isWeb && (
                         <Button
                             mode="outlined"
-                            onPress={() => handleShare(activeFormat === 'compressed' ? recording.compression?.compressedFileUri : recording.fileUri)}
+                            onPress={handleExport}
                             icon="share"
                         >
                             Share
@@ -473,10 +575,7 @@ export const AudioRecordingView = ({
                     {isWeb && (
                         <Button
                             mode="outlined"
-                            onPress={() => handleSaveToDisk(
-                                activeFormat === 'compressed' ? recording.compression?.compressedFileUri : recording.fileUri,
-                                activeFormat === 'compressed'
-                            )}
+                            onPress={handleExport}
                             icon="download"
                         >
                             Save
