@@ -61,7 +61,7 @@ export default function TinyAsrScreen() {
             <View style={styles.section}>
                 <Text style={styles.title}>English on this device</Text>
                 <Text style={styles.body}>
-                    The first load downloads 35 MB. After that, transcription works offline and no audio leaves the device.
+                    The first load downloads 37 MB. After that, transcription works offline and no audio leaves the device.
                 </Text>
                 {loadMs === null ? (
                     <Button

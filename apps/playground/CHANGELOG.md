@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - Deleting one recording or clearing the directory offers **Undo** for 8 seconds.
 
 ### Changed
+- The TinyASR demo uses the new English model, which makes fewer errors. The benchmark keeps the model of its published results.
 - Clear Directory makes Cancel the default button. Files rows are 44 px tall, with duration, size, format and date on one line.
 
 ### Fixed

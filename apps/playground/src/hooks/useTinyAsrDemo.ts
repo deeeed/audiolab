@@ -6,23 +6,39 @@ import {
     type AudioDataEvent,
     type RecordingConfig,
 } from '@siteed/audio-studio'
-import type { TinyAsrModel, TinyAsrSession } from '@siteed/tinyasr.rn'
+import TinyAsr, { selectTinyAsrModelPack, type TinyAsrModel, type TinyAsrSession } from '@siteed/tinyasr.rn'
 import { Asset } from 'expo-asset'
 
 import { loadTinyAsrModel } from '../sttBenchmark/engines'
 import { downloadModel } from '../sttBenchmark/files'
 import { SAMPLE_RATE } from '../sttBenchmark/liveClock'
 import { stepDetail } from '../sttBenchmark/progress'
-import { ENGINES, type SttEngineInfo } from '../sttBenchmark/suite'
+import { ENGINES, type SttEngineInfo, type SttModelFile } from '../sttBenchmark/suite'
 import { decodeMonoPcm16Wav } from '../utils/wav'
 import { readFileAsArrayBuffer } from '../utils/fileUtils'
 
 const FEED_SAMPLES = SAMPLE_RATE / 10
 
-function tinyAsrEngine(): SttEngineInfo {
-    const engine = ENGINES.find((candidate) => candidate.family === 'TinyASR')
-    if (!engine) throw new Error('engines.json has no TinyASR entry')
-    return engine
+/** The recommended English model for the installed engine. The benchmark keeps the one of its published results. */
+function tinyAsrEngine(engineVersion: number): { engine: SttEngineInfo; language: string } {
+    const benchmark = ENGINES.find((candidate) => candidate.family === 'TinyASR')
+    if (!benchmark) throw new Error('engines.json has no TinyASR entry')
+    const selection = selectTinyAsrModelPack('en', { engineVersion })
+    // An update over the air can reach an app whose engine is too old for the new model.
+    if (selection?.pack.id !== 'en') return { engine: benchmark, language: 'en' }
+    const { pack, language } = selection
+    const recognizer: SttModelFile = {
+        name: pack.fileName.replace(/\.gz$/, ''),
+        url: pack.url,
+        bytes: pack.unpackedBytes,
+        sha256: '23bdcaa1fa8d67162e9445edf5940ab615dd761c69729337292efb5453e732bb',
+        md5: '3f987834a6d9e270903a74d864bfc0fd',
+        packed_bytes: pack.packedBytes,
+        packed_sha256: pack.sha256,
+        packed_md5: '10d44c780e39333875890e0bc3dbe267',
+    }
+    const [, vad] = benchmark.model.files
+    return { engine: { ...benchmark, model: { ...benchmark.model, name: pack.id, files: [recognizer, vad] } }, language }
 }
 
 const RECORDING_CONFIG: RecordingConfig = {
@@ -53,6 +69,7 @@ function message(error: unknown): string {
 export function useTinyAsrDemo() {
     const { startRecording, stopRecording } = useSharedAudioRecorder()
     const modelRef = useRef<TinyAsrModel | null>(null)
+    const languageRef = useRef('en')
     const sessionRef = useRef<TinyAsrSession | null>(null)
     const feedingRef = useRef<Promise<void>>(Promise.resolve())
     const heardMsRef = useRef(0)
@@ -90,7 +107,8 @@ export function useTinyAsrDemo() {
         setPhase('loading')
         setError(null)
         try {
-            const engine = tinyAsrEngine()
+            const { engineVersion } = await TinyAsr.getEngineInfo()
+            const { engine, language } = tinyAsrEngine(engineVersion)
             setStatus('Downloading the model')
             const modelBytes = await downloadModel(engine, (done, total) => setStatus(`Downloading the model, ${stepDetail('download', { done, total })}`))
             setStatus('Loading the model')
@@ -100,6 +118,7 @@ export function useTinyAsrDemo() {
                 return
             }
             modelRef.current = loaded.model
+            languageRef.current = language
             setLoadMs(loaded.loadMs)
             setPhase('ready')
         } catch (loadError) {
@@ -111,7 +130,7 @@ export function useTinyAsrDemo() {
     }, [])
 
     const openSession = useCallback(async (model: TinyAsrModel): Promise<TinyAsrSession> => {
-        const session = await model.createSession('en')
+        const session = await model.createSession(languageRef.current)
         session.addListener(() => setTranscript(session.getTranscript().text))
         sessionRef.current = session
         feedingRef.current = Promise.resolve()
@@ -177,7 +196,7 @@ export function useTinyAsrDemo() {
                     await closeSession(session, 'live file')
                 } else {
                     const startedAt = performance.now()
-                    const output = await model.transcribeSamples(samples, { language: 'en' })
+                    const output = await model.transcribeSamples(samples, { language: languageRef.current })
                     const elapsed = performance.now() - startedAt
                     setTranscript(output.text)
                     setResult({ source: 'file', text: output.text, audioMs: output.audioMs, speed: output.audioMs / elapsed })

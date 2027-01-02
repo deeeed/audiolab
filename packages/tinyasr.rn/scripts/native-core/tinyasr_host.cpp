@@ -89,8 +89,8 @@ int run(int argc, char **argv) {
   const double rssBefore = peakRssMib();
   const int beam = std::atoi(argv[7]);
   const std::string loaded = engine.loadModel(argv[2], argv[3], optional(argv[4]), std::atoi(argv[6]));
-  std::printf("{\"load\":%s,\"rssBeforeLoadMib\":%.1f,\"rssAfterLoadMib\":%.1f}\n", loaded.c_str(),
-              rssBefore, peakRssMib());
+  std::printf("{\"engine\":%s,\"load\":%s,\"rssBeforeLoadMib\":%.1f,\"rssAfterLoadMib\":%.1f}\n",
+              engine.info().c_str(), loaded.c_str(), rssBefore, peakRssMib());
   const std::string model = field(loaded, "modelId");
   for (int i = 8; i < argc; ++i) {
     const std::string wav = argv[i];

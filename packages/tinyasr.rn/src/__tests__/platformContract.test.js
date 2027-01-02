@@ -3,10 +3,11 @@ const path = require('node:path');
 
 const {
   findTinyAsrModelPacks,
+  selectTinyAsrModelPack,
   TINYASR_MODEL_PACKS,
   TINYASR_VAD_FILE,
 } = require('../models');
-const { PACKAGE_VERSION } = require('../version');
+const { PACKAGE_VERSION, TINYASR_ENGINE_VERSION } = require('../version');
 const { WASM_HOST_SOURCE } = require('../web/wasmHostSource');
 
 const root = path.resolve(__dirname, '../..');
@@ -18,6 +19,13 @@ const methods = [...spec.matchAll(/^ {2}(\w+)\(/gm)].map((match) => match[1]);
 
 test('the version constant follows package.json', () => {
   expect(PACKAGE_VERSION).toBe(packageJson.version);
+});
+
+test('the engine version constant follows the pinned header', () => {
+  const header = read('cpp/include/tinyasr.h');
+  expect(header).toContain(
+    `Version of the library (its API and the model files it reads): ${TINYASR_ENGINE_VERSION}.`
+  );
 });
 
 test('iOS and Android implement every method of the spec', () => {
@@ -92,20 +100,74 @@ test('the bridges raise only documented error codes', () => {
 });
 
 test('the catalog lists the official packs', () => {
-  expect(TINYASR_MODEL_PACKS).toHaveLength(38);
+  expect(TINYASR_MODEL_PACKS).toHaveLength(39);
   expect(TINYASR_VAD_FILE.url).toMatch(
     /^https:\/\/huggingface\.co\/TelegramMessenger\/TinyASR\/resolve\/[a-f0-9]{40}\/models\/silero_vad\.onnx\.gz$/
   );
-  expect(findTinyAsrModelPacks('en').map((pack) => pack.id)).toEqual([
+  // The bundled engine has to load every pack the catalog can recommend.
+  for (const pack of TINYASR_MODEL_PACKS) {
+    expect(pack.minEngineVersion).toBeLessThanOrEqual(TINYASR_ENGINE_VERSION);
+  }
+});
+
+test('the recommended pack comes first', () => {
+  const ids = (...args) => findTinyAsrModelPacks(...args).map(({ id }) => id);
+  expect(ids('en')).toEqual([
+    'en',
     'en-fa',
     'en-km',
     'en-es-it-pt',
     'en-ru-uk',
     'uz',
   ]);
-  expect(findTinyAsrModelPacks('UZ')[0]?.id).toBe('uz');
-  expect(findTinyAsrModelPacks('sr-latn')[0]?.id).toBe('bg-sr-hr-bs-sl-mk');
-  expect(findTinyAsrModelPacks('xx')).toEqual([]);
+  expect(ids('en', { engineVersion: 10 })).toEqual([
+    'en-ru-uk',
+    'en-fa',
+    'en-km',
+    'en-es-it-pt',
+    'uz',
+  ]);
+  expect(ids('en-GB')).toEqual(['en']);
+  expect(ids('UZ')[0]).toBe('uz');
+  expect(ids('sr-latn')[0]).toBe('bg-sr-hr-bs-sl-mk');
+  expect(ids('xx')).toEqual([]);
+  // map passes the index as the second argument.
+  expect(['en', 'ru'].map(findTinyAsrModelPacks).map(([p]) => p.id)).toEqual([
+    'en',
+    'en-ru-uk',
+  ]);
+});
+
+test('a language or locale selects one pack and the code to recognize with', () => {
+  const select = (...args) => {
+    const selection = selectTinyAsrModelPack(...args);
+    return selection && [selection.pack.id, selection.language];
+  };
+  expect(select('en')).toEqual(['en', 'en-US']);
+  expect(select('en_gb')).toEqual(['en', 'en-GB']);
+  expect(select('en-NZ')).toEqual(['en', 'en-US']);
+  // An older native library under newer JavaScript cannot load the English pack.
+  expect(select('en-GB', { engineVersion: 10 })).toEqual(['en-ru-uk', 'en']);
+  expect(select('en', { engineVersion: 9 })).toBeNull();
+  expect(select('ru')).toEqual(['en-ru-uk', 'ru']);
+  expect(select('es-MX')).toEqual(['en-es-it-pt', 'es']);
+  expect(select('zh-Hant-TW')).toEqual(['zh', 'zh-Hant']);
+  expect(select('sr_latn')).toEqual(['bg-sr-hr-bs-sl-mk', 'sr-Latn']);
+  // The Persian pack replaced en-fa, and gu-bn-… also knows Bengali.
+  expect(select('fa')).toEqual(['fa', 'fa']);
+  expect(select('bn')).toEqual(['bn', 'bn']);
+  expect(select('xx')).toBeNull();
+  expect(select('')).toBeNull();
+});
+
+test('every offered code is one the pack recognizes', () => {
+  const normalize = (code) => code.toLowerCase().replace(/_/g, '-');
+  for (const pack of TINYASR_MODEL_PACKS) {
+    const known = pack.languages.map(normalize);
+    for (const code of pack.offeredLanguages) {
+      expect(known).toContain(normalize(code));
+    }
+  }
 });
 
 test('bundlers for browsers get the web entry', () => {

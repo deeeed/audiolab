@@ -1,6 +1,6 @@
 {
   "name": "@siteed/tinyasr.rn",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "React Native bindings for TinyASR on-device speech recognition on iOS, Android and web",
   "source": "./src/index.ts",
   "main": "./lib/commonjs/index.js",
@@ -126,19 +126,19 @@
     }
   },
   "tinyasrVersion": "0.1.0",
-  "tinyasrBuild": "0.1.0-siteed.1",
+  "tinyasrBuild": "0.1.0-siteed.2",
   "_tinyasrCommit": "The upstream commit the submodule gitlink pins. Upstream has no tags yet.",
-  "tinyasrCommit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+  "tinyasrCommit": "17d480f8b9fba8cce6e46d91e4c66a339df0e00a",
   "tinyasrArtifacts": {
     "ios": {
-      "xcframeworkSha256": "4b282f9f715804c51a774e6a22888c397300eb3a2c1b0735d102195eb71bd8ae"
+      "xcframeworkSha256": "81ee44d9460e72cef42f0ac4a3d4be75c2b2214a9091c4c7874f0ceb25f7cda4"
     },
     "android": {
-      "aarSha256": "e7425ca814ee630b0a718d2f356fa8f9e0405ec50631879ac42ff50feca7d953"
+      "aarSha256": "2167a47402a8fd338bb58efb08a5bcfed4fc8720c4f4fb9584526e0ce1ff493a"
     },
     "web": {
-      "wasmSha256": "ac6689a7bdc82b0df7b497c15eab9fb003e10dbf3572365a106ee01b836e17a2",
-      "relaxedWasmSha256": "a776d183329f8122c20a2aa2c4596759db8e1ff9935c4b245936e90d33d222e7"
+      "wasmSha256": "51edbf97c5bab36c0a621b62adad0807dafdb5cb3eefdff560a309bc003aa123",
+      "relaxedWasmSha256": "a99cef1acdbc3866c67c1871cf0045f79b1797835deea5a2a9507148151ee35f"
     }
   },
   "prettier": {
