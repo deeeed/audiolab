@@ -21,27 +21,48 @@ yarn add @siteed/tinyasr.rn
 | --- | --- | --- |
 | iOS | iOS 16.4, the New Architecture, a device or an Apple Silicon simulator | `pod install` downloads a checksum-pinned xcframework |
 | Android | API 24, the New Architecture; `arm64-v8a`, `armeabi-v7a` or `x86_64` | Gradle downloads a checksum-pinned AAR |
-| Web | WebAssembly SIMD and workers | Loads `tinyasr.wasm` (about 0.8 MB) from jsDelivr, or [from your server](#web) |
+| Web | WebAssembly SIMD and workers | Loads `tinyasr.wasm` (about 1 MB) from jsDelivr, or [from your server](#web) |
 
 Expo apps need a development or release build. Expo Go does not include the native code. The package needs no config plugin.
 
 ## Get the models
 
-The package contains no models. `TINYASR_MODEL_PACKS` lists the official recognizers with their languages, sizes and SHA-256, and `findTinyAsrModelPacks('en')` returns the ones for a language, smallest first. Each recognizer also needs Silero VAD.
+The package contains no models. `selectTinyAsrModelPack` gives the recommended recognizer for a language or locale, and the language code to use with it. Each recognizer also needs Silero VAD.
 
 ```ts
 import {
-  findTinyAsrModelPacks,
+  selectTinyAsrModelPack,
   TINYASR_LANGUAGE_DETECTOR_FILE, // optional: language identification
   TINYASR_PARAGRAPH_FILE, // optional: paragraphs
   TINYASR_VAD_FILE,
 } from '@siteed/tinyasr.rn';
 
-const [pack] = findTinyAsrModelPacks('en');
-console.log(pack.url, pack.packedBytes, pack.sha256);
+const selection = selectTinyAsrModelPack('en-GB');
+if (!selection) throw new Error('TinyASR does not know this language');
+const { pack, language } = selection;
+console.log(language, pack.url, pack.packedBytes, pack.sha256);
 ```
 
+| You ask for | Pack | `language` |
+| --- | --- | --- |
+| `en` | `en` | `en-US` |
+| `en-GB` | `en` | `en-GB` |
+| `en-NZ`, a variant it doesn't know | `en` | `en-US`, the default variant |
+| `ru` | `en-ru-uk` | `ru` |
+| `zh-Hant-TW` | `zh` | `zh-Hant` |
+
+`TINYASR_MODEL_PACKS` lists all official recognizers, and `findTinyAsrModelPacks('en')` the ones for a language, with the recommended one first.
+
 On iOS and Android, download the files, for example with `expo-file-system`, and pass their paths. The engine writes the unpacked model beside a `.gz` file the first time and uses it from then on. On web, pass the URL, or the bytes if you cache them yourself.
+
+### Over-the-air updates
+
+Each pack has a `minEngineVersion`. If your app gets JavaScript updates, for example with `expo-updates`, the JavaScript can be newer than the native library in the installed app. Select with the version of that library, so you never download a model it can't load:
+
+```ts
+const { engineVersion } = await TinyAsr.getEngineInfo();
+const selection = selectTinyAsrModelPack('en', { engineVersion });
+```
 
 ## Transcribe a file
 
@@ -56,7 +77,7 @@ const model = await TinyAsr.loadModel({
 
 const controller = new AbortController();
 const result = await model.transcribeFile(wavPath, {
-  language: 'en',
+  language, // from selectTinyAsrModelPack
   onProgress: ({ progress }) => console.log(progress),
   signal: controller.signal,
 });
@@ -67,11 +88,11 @@ await model.unload();
 
 iOS and Android read 16 kHz WAV files. Web decodes any format the browser knows. `transcribeSamples` takes audio you already have in memory. For more than about a minute of audio on a phone, use a file: samples are copied through JavaScript, which blocks it for about 0.2 seconds per minute.
 
-You choose the language; TinyASR doesn't guess it. `model.languages` has the codes. `context` makes names and rare words more likely:
+You choose the language; TinyASR doesn't guess it. `model.languages` has the codes, and a plain code such as `en` means the first variant. `context` makes names and rare words more likely:
 
 ```ts
 await model.transcribeFile(wavPath, {
-  language: 'en',
+  language,
   context: { title: 'Call with Siteed about AudioLab' },
 });
 ```
@@ -81,7 +102,7 @@ await model.transcribeFile(wavPath, {
 Feed mono 16 kHz audio as `Float32Array`, `Int16Array` or base64 PCM:
 
 ```ts
-const session = await model.createSession('en');
+const session = await model.createSession(language);
 
 session.addListener((event) => {
   switch (event.type) {
@@ -102,6 +123,8 @@ const transcript = await session.finish();
 
 `finish()` makes the last words final and frees the session. `release()` frees it without a result. Several sessions can share one model.
 
+`isEndOfTurn` means an `endOfTurnProbability` above 0.5. The `en` pack gives lower values than the others, so for a voice assistant also answer after a longer silence, or [use another pack](#speed).
+
 With a paragraph model, `finish()` also sends a `replace` event with the whole transcript in paragraphs.
 
 ## Identify the language
@@ -111,10 +134,10 @@ const detector = await TinyAsr.loadLanguageDetector({
   model: `${directory}/${TINYASR_LANGUAGE_DETECTOR_FILE.fileName}`,
   vad: `${directory}/${TINYASR_VAD_FILE.fileName}`,
 });
-const { language, probability } = await detector.detectFile(wavPath, model.languages);
+const { language, probability } = await detector.detectFile(wavPath, ['en-GB', 'ru']);
 ```
 
-Pass the languages you can recognize as candidates. `language` is `null` when there is no speech.
+Pass the languages the user is likely to speak, with one code for each. Fewer candidates give fewer mistakes. Then load the pack that `selectTinyAsrModelPack(language)` gives. `language` is `null` when there is no speech.
 
 ## Speed
 
@@ -124,7 +147,20 @@ Pass the languages you can recognize as candidates. `language` is `null` when th
 | `beam` | Beam width of the accurate passes. 4 by default; 1 is the fastest. |
 | `lowCpu` in `createSession` | Fewer re-decodes of the live text, for slow devices. |
 
+The `en` pack makes fewer errors but is slower. Measured on a Mac with version 0.2.0:
+
+| | `en` | `en-ru-uk` |
+| --- | --- | --- |
+| Word errors, 200 LibriSpeech test-clean clips, file | 4.15% | 4.96% |
+| CPU time per second of live audio, native, 2 threads | 0.54 s | 0.28 s |
+| Live, WebAssembly, one thread, busy machine | 0.9x real time, 1.4x with `lowCpu` | 2.1x, 3.2x with `lowCpu` |
+| End of turn found after 36 separate sentences | 20 | 34 |
+
+For live text on web or on slow phones, or to answer at the end of a turn, try `en-ru-uk` too: `findTinyAsrModelPacks('en').find((pack) => pack.id === 'en-ru-uk')`, with the language `en`.
+
 A live session decodes the open sentence again and again, so it needs much more CPU than a file, and up to about 450 MB of memory on the desktop. Use `transcribeFile` when you don't need live text.
+
+Measured with version 0.1.0 and the `en-ru-uk` pack:
 
 | 66 s of English speech, release build | File | Live, fed as fast as possible |
 | --- | --- | --- |

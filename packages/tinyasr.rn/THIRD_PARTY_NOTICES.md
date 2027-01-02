@@ -8,7 +8,7 @@ The code in this package is MIT licensed. It contains or downloads the following
 
 - Compiled without changes into the iOS, Android and web binaries, at the commit in `package.json` under `tinyasrCommit`.
 - `cpp/include/tinyasr.h` and `cpp/include/tinylid.h` are copies of its headers.
-- The model files that `TINYASR_MODEL_PACKS` and the other catalog entries link to have the same license. The package does not contain them. Keep this notice if you ship them with your app.
+- The model files that `TINYASR_MODEL_PACKS` and the other catalog entries link to have the same license. The package does not contain them. The English file `en.tzf.gz` also contains TinyASR's own punctuation model. Keep this notice if you ship them with your app.
 
 ## Training data: YODAS v3
 

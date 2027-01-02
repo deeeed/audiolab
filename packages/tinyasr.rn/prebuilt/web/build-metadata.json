@@ -1,8 +1,8 @@
 {
   "tinyasrVersion": "0.1.0",
-  "tinyasrBuild": "0.1.0-siteed.1",
-  "tinyasrCommit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+  "tinyasrBuild": "0.1.0-siteed.2",
+  "tinyasrCommit": "17d480f8b9fba8cce6e46d91e4c66a339df0e00a",
   "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
-  "wasmSha256": "ac6689a7bdc82b0df7b497c15eab9fb003e10dbf3572365a106ee01b836e17a2",
-  "relaxedWasmSha256": "a776d183329f8122c20a2aa2c4596759db8e1ff9935c4b245936e90d33d222e7"
+  "wasmSha256": "51edbf97c5bab36c0a621b62adad0807dafdb5cb3eefdff560a309bc003aa123",
+  "relaxedWasmSha256": "a99cef1acdbc3866c67c1871cf0045f79b1797835deea5a2a9507148151ee35f"
 }
